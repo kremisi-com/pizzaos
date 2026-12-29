@@ -15,7 +15,7 @@ it("richiede una sessione valida anche sul dominio generale, senza wildcards", a
   const read = vi.fn().mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(Response.json(null)).mockResolvedValueOnce(Response.json({ user: { id: "test" } }));
   vi.stubGlobal("fetch", read);
   const visit = (path: string, host = new URL(origin).host) =>
-    middleware(new NextRequest(origin + path, { headers: { host, cookie: "session=1" } }));
+    middleware(new NextRequest(origin + path, { headers: { host, cookie: "session=1", "x-pizzaos-sandbox-actor": "forged" } }));
   expect((await visit("/poc")).status).toBe(404);
   expect((await visit("/invito", "roma.sandbox.pizzaos.app")).status).toBe(404);
   expect((await visit("/invito")).status).toBe(200);
@@ -24,6 +24,9 @@ it("richiede una sessione valida anche sul dominio generale, senza wildcards", a
   expect(failure.headers.has("location")).toBe(false);
   expect(await failure.text()).toContain("Controlla la sessione");
   expect((await visit("/ordina")).headers.get("location")).toBe(origin + "/invito");
-  expect((await visit("/ordina")).status).toBe(200);
+  const allowed = await visit("/ordina");
+  expect(allowed.status).toBe(200);
+  expect(allowed.headers.get("x-middleware-request-x-pizzaos-sandbox-actor")).toBe("test");
+  expect((await visit("/invito")).headers.has("x-middleware-request-x-pizzaos-sandbox-actor")).toBe(false);
   expect(read).toHaveBeenCalledTimes(3);
 });

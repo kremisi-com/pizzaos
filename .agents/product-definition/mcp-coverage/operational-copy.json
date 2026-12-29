@@ -85,23 +85,35 @@
         },
         {
           "path": "apps/client/app/layout.tsx",
-          "digest": "d400980a66272ddfffd1ee59841f8690bb470677339ccc9529a25b7c482adcec"
+          "digest": "fcb0eda6b0fdee83253dd924648662ce173305849602e4ce09844d48ab97e6c6"
         },
         {
           "path": "apps/client/app/page.tsx",
           "digest": "9e07e9678f5cdf5a96eed647161178e591a024b1a2917170057386cdb9b642ce"
         },
         {
+          "path": "apps/client/src/composition/customer-orders-shell.tsx",
+          "digest": "13897d4e9787cf4da69784e6701bb4e3299f33ecc3fb6a8e9da006a09760903d"
+        },
+        {
           "path": "apps/client/src/composition/individual-ordering-shell.tsx",
-          "digest": "a5e2b06cbd8b748908a511c4aea3985a1fac2092c92b36943359476a8ba48eb7"
+          "digest": "3adb87d133a07994865d5775ccd4121b86b54063b8221422bb37a862cd0ba44a"
+        },
+        {
+          "path": "apps/client/src/composition/ordering-data/provider.tsx",
+          "digest": "60ad1a5855d06240626e68cd526a4041dc01222458e3c902101e64796fb8dafa"
         },
         {
           "path": "apps/client/src/composition/ordering-data/resources.ts",
-          "digest": "9809f08c992d0ff3e84c5f240d6c0d49df27778df1c47b3830515d133e93b7c7"
+          "digest": "7025846b286d12cfb4f0f629724994b7b8006adfb0f42f1ac8648d540939b559"
         },
         {
           "path": "apps/client/src/composition/session-mode.ts",
-          "digest": "34bb2838a06bb620dcc57b227099d86d2f58f7fe324b369efbe590314a3ababe"
+          "digest": "fdc8e04b162762ea5b3aa9dde7ea240375f84f02289ed60399cab4461f1e3a12"
+        },
+        {
+          "path": "apps/client/src/composition/shared-cart-bootstrap.ts",
+          "digest": "5ce9da9ef99c0c378160ed8259e33dc782908ba8f2f46c5912cc2ae588242324"
         },
         {
           "path": "apps/client/src/composition/use-customer-order-updates.ts",
@@ -112,12 +124,32 @@
           "digest": "37cd9887933d031d86ae309e9492ae2ded786c048abff4294795dfba50ecc862"
         },
         {
+          "path": "apps/client/src/features/individual-ordering/checkout-attempt.ts",
+          "digest": "7d1a087f86d3cd9162027cc5aa6ea806774abe48e12981c5aa2eb74da23cb613"
+        },
+        {
           "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
-          "digest": "1e411722d32cf742f7589b85f4443ba33ee47a866e01f11acbf0be55fa4aef16"
+          "digest": "17358195998db8c3cb5abf42cfb7765a2a913327e6cc4fa9be5424f63dd44f47"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/order-addition-payment.tsx",
+          "digest": "5ee32e78aa42d8af1e3a1aa37efe55adb9f4fb50a78925f8c4fb669811b01cf1"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/order-modification-screen.tsx",
+          "digest": "0dc220de10620880d67fe4ee326c060cb9346dfacc242fd9ea210b0bcb657c89"
         },
         {
           "path": "apps/client/src/features/individual-ordering/draft.ts",
-          "digest": "8c0e141a18f1c36d35f8ec3db30b054492f314b6f63c370843d31af302f1ee67"
+          "digest": "ad38de4135f71903cc3051f5429d406e045966dc796fb948abdb6003c3b5c384"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/index.ts",
+          "digest": "3139596d4cff4f0e08c7e9a8aa9e322905e0cf1b9b7bdecc85f7825edcc34a95"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/order-modification.ts",
+          "digest": "416bea8a06692fd61d498a100fc90b08b13e837a341797d64c328197fb95da26"
         },
         {
           "path": "apps/client/src/features/orders/components/operational-orders-screen.tsx",

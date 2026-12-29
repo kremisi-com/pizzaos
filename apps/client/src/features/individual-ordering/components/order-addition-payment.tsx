@@ -1,5 +1,6 @@
 "use client";
 
+import { orderStorageKey } from "../draft";
 import { productType, type IndividualAdditionQuote, type IndividualAdditionRequest, type IndividualApi, type IndividualLine, type IndividualOrder, type IndividualProduct } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isIndividualCart, copyIndividualCart } from "../draft";
@@ -44,7 +45,7 @@ export function OrderAdditionPayment({ api, order, lines, products = [], stripeA
   const pending = order.additions?.find(item => !item.applied && ["requires_action", "processing"].includes(item.payment));
   const signature = JSON.stringify([lines, order.revision, revision]);
   const quote = verified?.signature === signature ? verified.value : null;
-  const keyName = `pizzaos.individual-addition-request.${order.id}`;
+  const keyName = orderStorageKey(`pizzaos.individual-addition-request.${order.id}`);
 
   useEffect(() => { current.current = true; return () => { current.current = false; }; }, []);
   useEffect(() => {
@@ -82,7 +83,7 @@ export function OrderAdditionPayment({ api, order, lines, products = [], stripeA
 
   function forget() {
     attemptRef.current = null; setAttempt(null);
-    try { localStorage.removeItem(keyName); localStorage.removeItem(`pizzaos.individual-addition.${order.id}`); } catch { /* No payment credentials are stored. */ }
+    try { localStorage.removeItem(keyName); localStorage.removeItem(orderStorageKey(`pizzaos.individual-addition.${order.id}`)); } catch { /* No payment credentials are stored. */ }
   }
   async function settle(resume: boolean) {
     if (inFlight.current || !api.additions || (!resume && (!quote || disabled || pending || attemptRef.current))) return;

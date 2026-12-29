@@ -20,7 +20,10 @@ const superseded = () => Object.assign(new Error("Non è stato possibile recuper
 const identity = (value: IndividualSession) => JSON.stringify([value.actor?.id ?? null, value.superadmin, [...value.storeIds].sort()]);
 
 /** One instance per mounted browser application; never share this state on the server. */
-export function createOrderingData(ports: { individual: IndividualApi; groups: GroupOrderingApi }): OrderingData {
+export function createOrderingData(ports: { individual: IndividualApi; groups: GroupOrderingApi },
+  sandbox?: { actorId: string; onChange: () => void }): OrderingData {
+  let retired = false;
+  const checkActive = () => { if (retired) throw superseded(); };
   let epoch = 0;
   let previousIdentity: string | undefined;
   let accessFailed = false;
@@ -47,12 +50,28 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
     catalogs.clear(); publicCatalogs.clear(); contexts.clear();
     subscribers.forEach(changed => changed());
   };
+  const verifyAccount = (actorId: string | undefined) => {
+    checkActive();
+    if (sandbox && actorId !== sandbox.actorId) {
+      retired = true;
+      reset();
+      sandbox.onChange();
+      throw superseded();
+    }
+  };
+  const readOrderSession = async () => {
+    checkActive();
+    const result = await ports.individual.session();
+    verifyAccount(result.actor?.id);
+    return result;
+  };
   const revoke = (failure: unknown) => {
     if (!accessFailed && failure && typeof failure === "object" && "code" in failure && ["unauthorized", "forbidden"].includes(String(failure.code))) {
       accessFailed = true; reset();
     }
   };
   const read = <T>(value: Resource<T>, load: () => Promise<T>, accepted?: (result: T) => void): Promise<T> => {
+    if (retired) return Promise.reject(superseded());
     if (value.ready) return Promise.resolve(value.value as T);
     if (value.pending) return value.pending;
     const requestEpoch = epoch;
@@ -83,9 +102,12 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
     if (requestEpoch !== epoch) throw superseded();
   };
   const mutate = <Args extends unknown[], Result>(operation: (...args: Args) => Promise<Result>) => async (...args: Args): Promise<Result> => {
+    checkActive();
     const requestEpoch = epoch;
     try {
       if (identityNeedsVerification()) await verifyIdentity(requestEpoch);
+      if (sandbox) await readOrderSession();
+      if (epoch !== requestEpoch) throw superseded();
       return await operation(...args);
     }
     catch (failure) {
@@ -98,6 +120,7 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
     finally { dirtyBusiness(); }
   };
   const readThrough = <Args extends unknown[], Result>(operation: (...args: Args) => Promise<Result>) => async (...args: Args): Promise<Result> => {
+    checkActive();
     const requestEpoch = epoch;
     try {
       if (identityNeedsVerification()) await verifyIdentity(requestEpoch);
@@ -120,6 +143,7 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
       }
     }),
     session: () => read(session, ports.individual.session, current => {
+      verifyAccount(current.actor?.id);
       const nextIdentity = identity(current);
       if (previousIdentity !== undefined && previousIdentity !== nextIdentity) {
         accessFailed = false;
@@ -132,7 +156,11 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
     stores: () => read(stores, ports.individual.stores),
     catalog: id => read(entry(catalogs, id), () => ports.individual.catalog(id)),
     ...(ports.individual.publicCatalog ? { publicCatalog: (id: string) => read(entry(publicCatalogs, id), () => ports.individual.publicCatalog!(id)) } : {}),
-    orders: readThrough(ports.individual.orders), quote: readThrough(ports.individual.quote),
+    orders: readThrough(async (...args: Parameters<IndividualApi["orders"]>) => {
+      const result = await ports.individual.orders(...args);
+      if (sandbox) for (const order of result) verifyAccount(order.customerId);
+      return result;
+    }), quote: readThrough(ports.individual.quote),
     ...(ports.individual.cartPrices ? { cartPrices: readThrough(ports.individual.cartPrices) } : {}),
     ...(ports.individual.additionQuote ? { additionQuote: readThrough(ports.individual.additionQuote) } : {}),
     checkout: mutate(ports.individual.checkout), reconcile: mutate(ports.individual.reconcile),
@@ -159,7 +187,7 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
     reconcileShare: mutate(ports.groups.reconcileShare), refundShare: mutate(ports.groups.refundShare),
   };
   return {
-    individual, groups, reset, readOrderSession: ports.individual.session,
+    individual, groups, reset, readOrderSession,
     getSessionEpoch: () => epoch,
     subscribeSession: changed => { subscribers.add(changed); return () => { subscribers.delete(changed); }; },
     peekSession: () => session.ready ? session.value : undefined,

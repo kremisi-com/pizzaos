@@ -1,5 +1,6 @@
 "use client";
 
+import { orderStorageKey } from "../features/individual-ordering";
 import { createCustomerEngagementApi } from "./api/customer-profile-api";
 import { ProfileCommunications } from "../features/customer-profile";
 import type { GroupOrderingApi, IndividualApi, IndividualOrder } from "@pizzaos/domain";
@@ -10,6 +11,7 @@ import { beginOrderModification, IndividualStripeFields, type ConfirmIndividualP
 import { createGroupOrderingApi } from "./api/group-ordering-api";
 import { createOrderPushApi } from "./api/order-push-api";
 import { createCustomerDeliveryTrackingApi, createCustomerTipApi, createIndividualApi } from "./api/individual-api";
+import { useOptionalOrderingData } from "./ordering-data";
 import { useCustomerOrderUpdates } from "./use-customer-order-updates";
 import { reorderCustomerOrder } from "./reorder-customer-order";
 
@@ -31,7 +33,7 @@ function CustomerOrderAdditions({ api, groups, order }: { api: IndividualApi; gr
       }
       beginOrderModification(localStorage, current);
       const recovering = current.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment))
-        || localStorage.getItem(`pizzaos.individual-addition-request.${current.id}`);
+        || localStorage.getItem(orderStorageKey(`pizzaos.individual-addition-request.${current.id}`));
       window.location.assign(recovering ? "/ordina/checkout" : "/ordina/carrello");
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Non è stato possibile aprire la modifica ordine."); }
     finally { inFlight.current = false; setBusy(false); }
@@ -82,7 +84,9 @@ function ExistingOrderPayment({ api, order, onChanged }: { api: IndividualApi; o
 }
 
 export function CustomerOrdersShell({ followOnly = false }: { followOnly?: boolean }) {
-  const api = useMemo(() => createIndividualApi(), []);
+  const data = useOptionalOrderingData();
+  const api = useMemo(() => data && typeof document !== "undefined" && document.body.dataset.sandboxOperational === "1"
+    ? { ...data.individual, session: data.readOrderSession } : createIndividualApi(), [data]);
   const engagement = useMemo(() => createCustomerEngagementApi(), []);
   const pushApi = useMemo(() => createOrderPushApi(), []);
   const trackingApi = useMemo(() => createCustomerDeliveryTrackingApi(), []);

@@ -1,11 +1,15 @@
 import { currentDeliveryCoordinates } from "@pizzaos/domain";
 import type { IndividualCart, IndividualDraft, MealSelection, MenuSelection, PromotionSelection } from "@pizzaos/domain";
 
-function draftKey(): string | null {
-  const key = "pizzaos.individual-cart.v1";
+export function orderStorageKey(key: string): string {
   if (typeof document === "undefined" || document.body.dataset.sandboxOperational !== "1") return key;
   const scope = document.body.dataset.sandboxCart;
-  return scope && /^[a-f0-9]{64}$/.test(scope) ? key + "." + scope : null;
+  if (!scope || !/^[a-f0-9]{64}$/.test(scope)) throw new CartContextChangedError();
+  return "sandbox." + scope + "." + key;
+}
+
+function draftKey(): string | null {
+  try { return orderStorageKey("pizzaos.individual-cart.v1"); } catch { return null; }
 }
 export class CartContextChangedError extends Error {
   constructor(message = "Il carrello è condiviso o ha un trasferimento in corso. Riapri il carrello prima di continuare.") { super(message); }
@@ -107,8 +111,8 @@ function normalizeImportedCartReferences(cart: IndividualCart): IndividualCart {
 
 /** Persist browser-owned composition and the anonymous price capability. */
 export function writeIndividualDraft(storage: Pick<Storage, "setItem"> & Partial<Pick<Storage, "getItem">>, cart: IndividualCart, now = new Date()): void {
-  if (storage.getItem?.("pizzaos.order-modification.v1")) throw new CartContextChangedError("È in corso una modifica ordine. Riapri il carrello prima di continuare.");
-  if (storage.getItem?.(`pizzaos.group-active.${cart.storeId}`) || storage.getItem?.(`pizzaos.cart-transition.${cart.storeId}`)) throw new CartContextChangedError();
+  if (storage.getItem?.(orderStorageKey("pizzaos.order-modification.v1"))) throw new CartContextChangedError("È in corso una modifica ordine. Riapri il carrello prima di continuare.");
+  if (storage.getItem?.(orderStorageKey(`pizzaos.group-active.${cart.storeId}`)) || storage.getItem?.(orderStorageKey(`pizzaos.cart-transition.${cart.storeId}`))) throw new CartContextChangedError();
   const draft: IndividualDraft = { version: 1, updatedAt: now.toISOString(), cart: copyIndividualCart(cart) };
   if (draft.cart.address && !currentDeliveryCoordinates(draft.cart.address.coordinatesAt, now.getTime())) delete draft.cart.address;
   const key = draftKey();

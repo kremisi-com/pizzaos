@@ -20,12 +20,14 @@ export async function middleware(request: NextRequest) {
 async function routeRequest(request: NextRequest) {
   const sandbox = sandboxMode(request.headers);
   const route = request.nextUrl.pathname;
+  const routedHeaders = new Headers(request.headers);
+  routedHeaders.delete("x-pizzaos-invitation");
+  routedHeaders.delete("x-pizzaos-sandbox-actor");
   if (sandbox === "blocked") return new NextResponse(null, { status: 404 });
   if (sandbox === "operational") {
     if (route === "/invito") {
-      const headers = new Headers(request.headers);
-      headers.set("x-pizzaos-invitation", "1");
-      return NextResponse.next({ request: { headers } });
+      routedHeaders.set("x-pizzaos-invitation", "1");
+      return NextResponse.next({ request: { headers: routedHeaders } });
     }
     const origin = sandboxDemoOrigins.client;
     if (route.startsWith("/accesso")) return NextResponse.redirect(new URL("/invito", origin));
@@ -40,6 +42,8 @@ async function routeRequest(request: NextRequest) {
         { status: 503, headers: { "content-type": "text/html; charset=utf-8", "retry-after": "5" } }
       );
     }
+    routedHeaders.set("x-pizzaos-sandbox-actor", session.actorId);
+    if (route === "/termini") return NextResponse.next({ request: { headers: routedHeaders } });
   } else if (route === "/invito") return new NextResponse(null, { status: 404 });
   if (sandbox === "demo") {
     if (request.method !== "GET" && request.method !== "HEAD") return new NextResponse(null, { status: 404 });
@@ -66,8 +70,6 @@ async function routeRequest(request: NextRequest) {
     if (reference) clean.hash = (targeted ? "ritorno-ordine=" : "ritorno-satispay=") + encodeURIComponent(reference);
     return NextResponse.redirect(clean, { headers: { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } });
   }
-  const routedHeaders = new Headers(request.headers);
-  routedHeaders.delete("x-pizzaos-invitation");
   routedHeaders.delete("x-pizzaos-private-order-page");
   if (["/ordina/ordini", "/ordina/checkout", "/accesso", "/accesso/telefono"].includes(pathname)) {
     routedHeaders.set("x-pizzaos-private-order-page", "1");

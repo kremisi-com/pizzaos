@@ -22,7 +22,7 @@ export async function getExperienceMode(source: Pick<Headers, "get">, cookieHead
   } catch { return "live"; }
 }
 
-export async function readSandboxSession(source: Headers): Promise<"active" | "anonymous" | "unavailable"> {
+export async function readSandboxSession(source: Headers): Promise<{ actorId: string } | "anonymous" | "unavailable"> {
   const secret = process.env.PIZZAOS_PROXY_SECRET;
   const cookie = source.get("cookie");
   if (!secret || sandboxMode(source) !== "operational") return "unavailable";
@@ -36,6 +36,6 @@ export async function readSandboxSession(source: Headers): Promise<"active" | "a
     if (!response.ok) return "unavailable";
     const session = await response.json() as { user?: { id?: string } } | null;
     if (session === null) return "anonymous";
-    return typeof session?.user?.id === "string" && session.user.id.length > 0 ? "active" : "unavailable";
+    return typeof session?.user?.id === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(session.user.id) ? { actorId: session.user.id } : "unavailable";
   } catch { return "unavailable"; }
 }

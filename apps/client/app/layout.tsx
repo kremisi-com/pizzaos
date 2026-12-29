@@ -42,8 +42,9 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
   const sandbox = mode !== "off";
   const invitation = mode === "operational" && requestHeaders.get("x-pizzaos-invitation") === "1";
   if (mode === "blocked" || (mode === "demo" && !demo)) redirect(sandboxDemoOrigins.landing);
-  const operationalSession = mode === "operational" && jar.get("__Host-pizzaos-sandbox")?.value;
-  const cartScope = operationalSession ? createHash("sha256").update("sandbox-cart:" + operationalSession).digest("hex") : undefined;
+  const sandboxActor = mode === "operational" && !invitation ? requestHeaders.get("x-pizzaos-sandbox-actor") ?? undefined : undefined;
+  if (mode === "operational" && !invitation && !sandboxActor) redirect("/invito");
+  const cartScope = sandboxActor ? createHash("sha256").update("sandbox-account-cart:" + sandboxActor).digest("hex") : undefined;
   const session = mode === "demo" && jar.get("__Host-pizzaos.demo-session")?.value;
   const scope = session ? createHash("sha256").update("sandbox-view:" + session).digest("hex") : undefined;
 
@@ -64,7 +65,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
           flexDirection: "column"
         }}
       >
-        <OrderingDataProvider enabled={!invitation && !demo && site === "ready"}>
+        <OrderingDataProvider sandboxActor={sandboxActor} enabled={!invitation && !demo && site === "ready"}>
         <ClientThemeProvider enabled={!invitation && !demo && site === "ready"} initialStore={themeStore}>
         {demo && <aside className={demoStyles.banner} aria-label="Modalità demo"><p><strong>Modalità demo</strong> · Dati fittizi e pagamenti simulati</p><SignOutButton /></aside>}
         <main style={{ flex: 1 }}>

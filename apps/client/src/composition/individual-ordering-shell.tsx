@@ -1,5 +1,6 @@
 "use client";
 
+import { orderStorageKey } from "../features/individual-ordering";
 import { PizzaLoading } from "@/features/loading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IndividualOrderingScreen, type IndividualOrderingView } from "../features/individual-ordering/components/individual-ordering-screen";
@@ -32,7 +33,7 @@ function restoreCachedOrdering(data: OrderingData) {
   if (!context || !store) return null;
   try {
     return { selected, context, initialData: { session, stores, store, cart },
-      modification: readOrderModification(localStorage), cartGeneration: localStorage.getItem(`pizzaos.cart-generation.${selected}`) ?? "" };
+      modification: readOrderModification(localStorage), cartGeneration: localStorage.getItem(orderStorageKey(`pizzaos.cart-generation.${selected}`)) ?? "" };
   } catch { return null; }
 }
 
@@ -98,7 +99,7 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
     window.addEventListener("popstate", sync);
     const refreshContext = () => { data.invalidate(); requestContext(false); };
     const storageChanged = (event: StorageEvent) => {
-      if (event.key?.startsWith("pizzaos.group-active.") || event.key?.startsWith("pizzaos.cart-generation.")) {
+      if (event.key?.startsWith(orderStorageKey("pizzaos.group-active.")) || event.key?.startsWith(orderStorageKey("pizzaos.cart-generation."))) {
         data.invalidate(); requestContext(true);
       }
     };
@@ -123,10 +124,10 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
           rememberSharedCartStore(selected);
           setSelectedStoreId(selected);
           let previous: string | null = null;
-          try { previous = localStorage.getItem(`pizzaos.group-active.${selected}`); } catch { /* Server context still works. */ }
+          try { previous = localStorage.getItem(orderStorageKey(`pizzaos.group-active.${selected}`)); } catch { /* Server context still works. */ }
           if (previous && !context.activeId) resetIndividualCart(selected);
           else rememberActiveGroup(selected, context.activeId);
-          try { setCartGeneration(localStorage.getItem(`pizzaos.cart-generation.${selected}`) ?? ""); } catch { /* Context still loads without local storage. */ }
+          try { setCartGeneration(localStorage.getItem(orderStorageKey(`pizzaos.cart-generation.${selected}`)) ?? ""); } catch { /* Context still loads without local storage. */ }
         }
         setSharedContext(context);
         setContextEpoch(epoch);

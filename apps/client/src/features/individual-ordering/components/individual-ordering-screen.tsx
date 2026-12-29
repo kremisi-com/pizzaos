@@ -1,5 +1,6 @@
 "use client";
 
+import { orderStorageKey } from "../draft";
 import { PrivacyLinks, useOrderDocuments } from "@/features/privacy";
 import { OrderNoteLabel, OrderNoteInput, OrderNoteTextarea } from "@pizzaos/ui";
 import {planningFailure} from "@pizzaos/domain";
@@ -75,7 +76,7 @@ function errorText(error: unknown): string {
 }
 
 function readGeneration(storeId: string): string | null {
-  try { return localStorage.getItem(`pizzaos.cart-generation.${storeId}`); } catch { return null; }
+  try { return localStorage.getItem(orderStorageKey(`pizzaos.cart-generation.${storeId}`)); } catch { return null; }
 }
 
 export type IndividualOrderingView = "all" | "menu" | "cart" | "checkout";
@@ -386,10 +387,10 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
     if (!screenMounted.current) return false;
     if (!contextReadyRef.current && !allowPendingContext) return false;
     try {
-      if (localStorage.getItem("pizzaos.order-modification.v1")) {
+      if (localStorage.getItem(orderStorageKey("pizzaos.order-modification.v1"))) {
         setError("È in corso una modifica ordine. Riapri il carrello prima di continuare."); return false;
       }
-      if (cartGeneration.current !== readGeneration(cartRef.current.storeId) || localStorage.getItem(`pizzaos.group-active.${cartRef.current.storeId}`) || localStorage.getItem(`pizzaos.cart-transition.${cartRef.current.storeId}`)) {
+      if (cartGeneration.current !== readGeneration(cartRef.current.storeId) || localStorage.getItem(orderStorageKey(`pizzaos.group-active.${cartRef.current.storeId}`)) || localStorage.getItem(orderStorageKey(`pizzaos.cart-transition.${cartRef.current.storeId}`))) {
         setError(new CartContextChangedError().message); return false;
       }
     } catch { /* In-memory ordering remains available when storage is denied. */ }

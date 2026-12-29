@@ -1,3 +1,4 @@
+import { orderStorageKey } from "../features/individual-ordering";
 import type { GroupOrderingApi, GroupSnapshot, IndividualApi, IndividualCart, IndividualLine } from "@pizzaos/domain";
 import { acknowledgeIndividualDraft, readCheckoutAttempt, readIndividualDraft, readOrderModification, writeIndividualDraft } from "../features/individual-ordering";
 import { cartLineUnitPrice } from "../features/cart";
@@ -24,19 +25,19 @@ interface PendingTransfer {
 }
 const inFlight = new Map<string, Promise<GroupSnapshot>>();
 const memoryTransfers = new Map<string, PendingTransfer>();
-const transferKey = (scope: string) => `pizzaos.group-transfer.${scope}`;
-const transitionKey = (storeId: string) => `pizzaos.cart-transition.${storeId}`;
+const transferKey = (scope: string) => orderStorageKey(`pizzaos.group-transfer.${scope}`);
+const transitionKey = (storeId: string) => orderStorageKey(`pizzaos.cart-transition.${storeId}`);
 const STORE_KEY = "pizzaos.group-store.v1";
 
 export function readSharedCartStoreId(): string | null {
-  try { return sessionStorage.getItem(STORE_KEY); } catch { return null; }
+  try { return sessionStorage.getItem(orderStorageKey(STORE_KEY)); } catch { return null; }
 }
 export function rememberSharedCartStore(storeId: string): void {
-  try { sessionStorage.setItem(STORE_KEY, storeId); } catch { /* Only a non-authoritative store hint. */ }
+  try { sessionStorage.setItem(orderStorageKey(STORE_KEY), storeId); } catch { /* Only a non-authoritative store hint. */ }
 }
 export function rememberActiveGroup(storeId: string, groupId: string | null): void {
   try {
-    const key = `pizzaos.group-active.${storeId}`;
+    const key = orderStorageKey(`pizzaos.group-active.${storeId}`);
     if (groupId) localStorage.setItem(key, groupId); else localStorage.removeItem(key);
   } catch { /* The service remains authoritative. */ }
 }
@@ -177,13 +178,13 @@ export function resetIndividualCart(storeId: string): void {
   rememberActiveGroup(storeId, null);
   for (const [scope, transfer] of memoryTransfers) if (transfer.storeId === storeId) retireTransfer(scope, transfer);
   try {
-    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter((key): key is string => Boolean(key?.startsWith("pizzaos.group-transfer.")));
+    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter((key): key is string => Boolean(key?.startsWith(orderStorageKey("pizzaos.group-transfer."))));
     for (const key of keys) {
       try { const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "null"); if (raw && typeof raw === "object" && "storeId" in raw && raw.storeId === storeId) localStorage.removeItem(key); } catch { /* Malformed unrelated records do not grant access. */ }
     }
     const previous = readSharedCartDraft();
     if (!previous || previous.storeId === storeId) writeIndividualDraft({ setItem: (key, value) => localStorage.setItem(key, value) }, { storeId, lines: [], mode: "pickup", slotId: null, notes: "" });
-    localStorage.setItem(`pizzaos.cart-generation.${storeId}`, crypto.randomUUID());
+    localStorage.setItem(orderStorageKey(`pizzaos.cart-generation.${storeId}`), crypto.randomUUID());
     localStorage.removeItem(transitionKey(storeId));
   } catch { /* The route still reloads the authoritative context if storage is unavailable. */ }
 }
