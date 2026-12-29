@@ -15,8 +15,84 @@
 }
 .page {
   min-height: 100dvh;
-  background: radial-gradient(ellipse at 90% 0%, #ffe8d9, transparent 52%), #f3f6ef;
-  padding: clamp(12px, 4vw, 48px) 12px;
+  padding: clamp(16px, 3vw, 30px) max(14px, env(safe-area-inset-right)) 22px max(14px, env(safe-area-inset-left));
+}
+.preview {
+  padding: 18px 12px;
+  margin-top: 12px;
+  border-radius: 20px;
+  container-type: inline-size;
+}
+.page, .preview {
+  --ink: #0a384f;
+  --green: #b74424;
+  --line: #0a384f24;
+  --soft: #faf3e9;
+  color: var(--ink);
+  isolation: isolate;
+  position: relative;
+  background: #fcf8f2;
+}
+.page::before, .preview::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: min(45%, 460px);
+  height: 190px;
+  background: #ddb785;
+  mask: var(--pizzaos-brand-pattern) top right / 560px auto repeat;
+  clip-path: ellipse(95% 85% at 100% 0%);
+  opacity: .14;
+  z-index: -1;
+}
+.card[data-intro="true"] {
+  border: none;
+  padding: 0;
+  gap: 6px;
+  background: none;
+  box-shadow: none;
+}
+.card[data-intro="true"] h1 {
+  font-size: clamp(26px, 6.4cqi, 42px);
+  font-weight: 800;
+  padding-inline: 3%;
+  letter-spacing: -.035em;
+}
+.card .restaurant, .card .hint {
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.card .restaurant {
+  padding-inline: 3%;
+  font-size: clamp(17px, 3.8cqi, 23px);
+  font-weight: 500;
+}
+.restaurant svg {
+  color: #b74424;
+  height: 1.15em;
+  width: 1.15em;
+}
+.card .hint {
+  padding: 18px 0 4px;
+  font-size: clamp(14px, 2.45cqi, 16px);
+  line-height: 1.5;
+}
+.card[data-intro="true"] .sticky {
+  position: static;
+  background: white;
+  margin-top: -16px;
+  border: 0;
+  padding: 14px 3% max(18px, env(safe-area-inset-bottom));
+  border-radius: 0 0 20px 20px;
+}
+.card[data-intro="true"] .sticky button {
+  background: #b74424;
+  min-height: 52px;
+  font-size: 18px;
+  font-weight: 700;
+  gap: 12px;
 }
 .center,
 .card {
@@ -36,15 +112,10 @@
 }
 .mobile {
   max-width: 390px;
-}
-.logo {
-  font-size: 26px;
-  letter-spacing: -1.3px;
-  font-weight: 800;
-  margin: 0 0 20px 6px;
-}
-.logo span {
-  color: #dc4419;
+  --sheet-width: 390px;
+  --sheet-position: auto auto 0;
+  --sheet-radius: 26px 26px 0 0;
+  --sheet-handle: "";
 }
 .stack,
 .card,
@@ -166,7 +237,7 @@
 }
 .center button:enabled:hover,
 .card button:enabled:hover {
-  box-shadow: 0 0 0 3px #8ac6a85e;
+  box-shadow: 0 0 0 3px var(--soft);
 }
 .actions,
 .sticky {
@@ -188,7 +259,7 @@
 }
 .sticky button:last-child {
   flex: 1;
-  background: #183c34;
+  background: var(--green);
 }
 .grid,
 .plans,
@@ -215,24 +286,6 @@
 .progress [data-done="true"] {
   border-color: var(--green);
   font-weight: 600;
-}
-.offer {
-  display: grid;
-  gap: 8px;
-  padding: clamp(16px, 5cqi, 32px);
-  color: #fff;
-  border-radius: 20px;
-  background: linear-gradient(125deg, #113e35, #075841);
-}
-.kicker {
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-size: 14px;
-  color: #ffca9b;
-}
-.offer strong {
-  font-size: clamp(17px, 4cqi, 23px);
 }
 .note {
   background: var(--soft);
@@ -312,10 +365,5 @@
   .card button,
   .card a {
     display: none;
-  }
-  .offer,
-  .kicker {
-    background: white;
-    color: black;
   }
 }

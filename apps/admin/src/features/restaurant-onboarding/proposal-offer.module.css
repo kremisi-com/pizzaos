@@ -1,0 +1,322 @@
+.logo {
+  display: block;
+  width: clamp(134px, 34cqi, 210px);
+  margin: 0 auto clamp(20px, 4cqi, 30px);
+}
+.offer {
+  --navy: #0a384f;
+  --action: #b74424;
+  --gold: #f1c389;
+  --divider: #0a384f26;
+  container-type: inline-size;
+  color: var(--navy);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.hero, .banner {
+  background: #063b4e url("./proposal-pizzeria.webp") right -2px bottom -3px / 34% auto no-repeat;
+  border-radius: clamp(16px, 3.2cqi, 22px);
+  padding: clamp(18px, 4.5cqi, 30px) 34% clamp(18px, 4.5cqi, 30px) clamp(16px, 4.5cqi, 32px);
+  color: white;
+}
+.hero {
+  min-height: 39cqi;
+  display: grid;
+  align-content: center;
+  gap: clamp(13px, 2.8cqi, 20px);
+}
+.kicker {
+  color: var(--gold);
+  font-weight: 700;
+  letter-spacing: .095em;
+  text-transform: uppercase;
+  font-size: clamp(12px, 2.7cqi, 17px);
+}
+.hero ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--gap);
+  --gap: clamp(12px, 2.85cqi, 20px);
+}
+.hero li {
+  position: relative;
+  padding-left: 1.26em;
+  font-size: clamp(16px, 3.75cqi, 25px);
+  font-weight: 700;
+  line-height: 1.32;
+  text-wrap: pretty;
+}
+.hero li::before, .hero li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: .44em;
+  width: .5em;
+  height: .5em;
+  box-sizing: border-box;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+}
+.hero li:first-child::before {
+  background: var(--gold);
+}
+.hero li:not(:last-child)::after {
+  left: calc(.25em - 1px);
+  top: .92em;
+  height: calc(100% + var(--gap) - .45em);
+  width: 2px;
+  border: none;
+  border-radius: 0;
+  background: var(--gold);
+}
+.hero b {
+  font-size: 1.22em;
+  line-height: 1;
+  color: var(--gold);
+  letter-spacing: -.025em;
+}
+.hero p {
+  color: white;
+  font-size: clamp(13px, 2.45cqi, 17px);
+}
+.facts {
+  border-radius: 20px;
+  background: white;
+  margin-top: clamp(12px, 2.5cqi, 18px);
+  padding: 4px 3.5%;
+  font-size: clamp(14px, 2.55cqi, 17px);
+}
+.facts dl > div {
+  border-color: var(--divider);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(48%);
+  gap: 8px;
+  padding-block: 12px;
+}
+.facts dt {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2.7cqi, 18px);
+}
+.facts dd {
+  text-align: right;
+  font-weight: 700;
+}
+.facts section {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--divider);
+}
+.facts .open, .dialog summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--navy);
+  font-weight: 700;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  width: 100%;
+  gap: 10px;
+  padding: 17px 0;
+  font-size: clamp(16px, 3.1cqi, 21px);
+  text-align: left;
+}
+.facts:has(> p) {
+  border-radius: 20px 20px 0 0;
+}
+.facts .open:has(~ p) {
+  border-radius: 0;
+  border-bottom: 1px solid var(--divider);
+}
+.dialog {
+  --pad: clamp(14px, 4vw, 24px);
+  container-type: inline-size;
+  background: #fff;
+  color: var(--navy);
+  border: 0;
+  padding: 0;
+  border-radius: var(--sheet-radius, 26px);
+  margin: var(--sheet-position, auto);
+  width: min(94vw, var(--sheet-width, 560px));
+  max-width: 100%;
+  max-height: 90dvh;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.dialog::backdrop {
+  background: rgb(7 31 45 / 68%);
+}
+:global(html):has(.dialog[open]) {
+  overflow: hidden;
+}
+.dialog header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  padding: 12px var(--pad);
+}
+.dialog h2 {
+  font-size: clamp(20px, 5.6cqi, 29px);
+  line-height: 1.16;
+  font-weight: 800;
+  letter-spacing: -.035em;
+}
+.dialog .close {
+  color: var(--navy);
+  background: #faf3e9;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  flex: none;
+}
+.scroll {
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  padding: 0 var(--pad) 14px;
+}
+.banner {
+  min-height: 27cqi;
+  background-size: 29% auto;
+  padding: 4% 29% 4% 4.5%;
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.banner strong {
+  color: var(--gold);
+  font-size: clamp(24px, 6cqi, 32px);
+  line-height: 1.15;
+}
+.banner p {
+  font-weight: 500;
+  color: white;
+  font-size: clamp(14px, 3.4cqi, 17px);
+  line-height: 1.45;
+}
+.dialog details + details {
+  border-top: 1px solid var(--divider);
+}
+.dialog details summary {
+  color: var(--navy);
+  font-weight: 700;
+  padding: 10px 2px;
+  font-size: clamp(16px, 4.2cqi, 20px);
+  min-height: 54px;
+  outline-offset: -3px;
+  list-style: none;
+}
+.dialog summary::-webkit-details-marker {
+  display: none;
+}
+.dialog summary span {
+  display: grid;
+  place-items: center;
+  color: var(--action);
+  background: #fcf4e8;
+  flex: none;
+  width: 2.2em;
+  height: 2.2em;
+  border-radius: 50%;
+}
+.dialog summary > svg {
+  margin-left: auto;
+}
+.dialog details[open] summary > svg {
+  transform: rotate(180deg);
+}
+.dialog ul {
+  padding: 0 0 12px;
+  margin: 0;
+  list-style: none;
+  font-size: clamp(14px, 3.6cqi, 16px);
+}
+.dialog details ul {
+  padding-left: clamp(46px, 12cqi, 56px);
+}
+.dialog li {
+  padding-bottom: 6px;
+  display: flex;
+  gap: 6px;
+}
+.dialog li svg {
+  color: var(--action);
+  width: 1.2em;
+  height: 1.4em;
+  stroke-width: 3;
+}
+.dialog footer {
+  border-top: 1px solid var(--divider);
+  padding: 12px var(--pad) max(14px, env(safe-area-inset-bottom));
+}
+.dialog .back {
+  width: 100%;
+  color: white;
+  font-size: 17px;
+  background: var(--action);
+  min-height: 50px;
+  gap: 10px;
+}
+.back svg {
+  transform: rotate(180deg);
+}
+@container (max-width: 480px) {
+  .hero {
+    background-size: 37% auto;
+    background-position: right -7cqi bottom -3px;
+    padding-right: 30%;
+  }
+  .facts dt svg {
+    width: 18px;
+  }
+}
+.dialog::before {
+  content: var(--sheet-handle, none);
+  background: #0a384f33;
+  border-radius: 8px;
+  margin: 9px auto 0;
+  width: 42px;
+  height: 4px;
+  flex: none;
+}
+@media (max-width: 640px) {
+  .dialog {
+    width: 100%;
+    max-height: 92dvh;
+    margin: auto 0 0;
+    border-radius: 26px 26px 0 0;
+  }
+  .dialog::before {
+    content: "";
+  }
+  .dialog header {
+    padding-block: 6px 12px;
+  }
+}
+.facts .print {
+  display: none;
+}
+@media print {
+  .facts .print {
+    display: block;
+  }
+  .facts .print li {
+    break-inside: avoid;
+  }
+  .offer .hero, .hero b, .kicker, .hero p {
+    color: black;
+    background: white;
+  }
+  .offer .open, .offer .dialog {
+    display: none;
+  }
+}
