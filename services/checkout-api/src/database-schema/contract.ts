@@ -104,6 +104,7 @@ export const requiredIndexes = {
   "checkout_idempotency_pkey": {"unique":true,"definition":"CREATE UNIQUE INDEX checkout_idempotency_pkey ON checkout_idempotency USING btree (customer_id, idempotency_key)"},
   "checkout_orders_pkey": {"unique":true,"definition":"CREATE UNIQUE INDEX checkout_orders_pkey ON checkout_orders USING btree (id)"},
   "checkout_route_usage_pkey": {"unique":true,"definition":"CREATE UNIQUE INDEX checkout_route_usage_pkey ON checkout_route_usage USING btree (day)"},
+  "customer_document_evidence_pkey": {"unique":true,"definition":"CREATE UNIQUE INDEX customer_document_evidence_pkey ON customer_document_evidence USING btree (user_id, action, version)"},
   "customer_engagement_document_lookup": {"unique":false,"definition":"CREATE INDEX customer_engagement_document_lookup ON customer_engagement_documents USING gin (document jsonb_path_ops)"},
   "customer_engagement_documents_pkey": {"unique":true,"definition":"CREATE UNIQUE INDEX customer_engagement_documents_pkey ON customer_engagement_documents USING btree (kind, id)"},
   "customer_engagement_kind": {"unique":false,"definition":"CREATE INDEX customer_engagement_kind ON customer_engagement_documents USING btree (kind)"},

@@ -55,7 +55,8 @@ describe("comunicazioni e campagne: contratto indipendente", () => {
     for (const extra of [{ pizzaosMarketing: { expected: false, value: true } }, { customerId: bob.id }, { storeId: "store-b" }, { version: 2 },
       ...["31/04", "29/02/2000", "00/12", "30/02", "1/2"].map(dayMonth => ({ birthday: { expected: null, value: { dayMonth, consent: true } } })),
       { birthday: { expected: null, value: { dayMonth: "29/02", consent: false } } }]) {
-      await expect(service.savePreferences(alice, "store-a", Object.assign({}, command, extra))).rejects.toThrow();
+      const forged: unknown = { ...command, ...extra };
+      await expect(service.savePreferences(alice, "store-a", forged as import("@pizzaos/domain").StoreMarketingCommand)).rejects.toThrow();
     }
     expect(await service.preferences(alice, "store-a")).toMatchObject({ revision: 0, email: false, birthday: null });
   });
