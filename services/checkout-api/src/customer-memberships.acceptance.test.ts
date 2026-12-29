@@ -1,6 +1,7 @@
 // @vitest-environment node
 // Independent acceptance tests: approved requirements/public contracts only.
 import Fastify from "fastify";
+import rateLimit from "@fastify/rate-limit";
 import { authorizeOrderingSiteRoute } from "./ordering-sites";
 import { describe, expect, it, vi } from "vitest";
 import type { CustomerPlanInput, IndividualActor } from "@pizzaos/domain";
@@ -45,10 +46,25 @@ function fixture() {
   return { repository, service, provider, published, activate, dump: () => structuredClone(state), setRemote: (value: MembershipProviderState) => { remote = value; }, loseCreateResponse: () => { createUncertain = true; } };
 }
 
+it("disattiva il rinnovo anche se il rimborso del periodo resta in verifica", async () => {
+  const f = fixture();
+  const plan = await f.published();
+  f.activate();
+  const { membership } = await f.service.purchase(alice, "store-a", plan.id, "buy");
+  expect((await f.service.refund(admin, "store-a", membership.id, "pending")).refundPending).toBe(true);
+  const stopped = await f.service.cancelRenewal(alice, "store-a", membership.id, "stop");
+  expect(stopped).toMatchObject({ cancelAtPeriodEnd: true, refundPending: true });
+  expect(f.provider.cancel).toHaveBeenCalledWith("provider-1", "stop");
+  await f.service.reconcileJob(alice.id, "store-a");
+  expect(f.provider.cancel).toHaveBeenCalledTimes(1);
+  expect(f.provider.refund).toHaveBeenCalledTimes(2);
+});
+
 it("respinge un acquisto da una scheda con identità precedente prima di creare il piano", async () => {
   const f = fixture();
   const plan = await f.published();
   const app = Fastify();
+  await app.register(rateLimit, { max: 7 });
   registerCustomerMembershipRoutes(app, { memberships: f.service, authenticate: async () => bob });
   const origin = "https://store-a.example.test";
   const headers = { origin, "x-pizzaos-origin": origin };
@@ -58,6 +74,17 @@ it("respinge un acquisto da una scheda con identità precedente prima di creare 
     expect((await app.inject({ url, method: "POST", headers, payload })).statusCode).toBe(409);
     expect(await f.service.current(bob, "store-a")).toBeNull();
     expect((await app.inject({ url, method: "POST", headers, payload: { ...payload, expectedActorId: bob.id } })).statusCode).toBe(200);
+    const path = "/v1/pilot/stores/store-a/customer-membership";
+    const pending = await f.service.current(bob, "store-a");
+    expect(pending?.status).toBe("pending");
+    expect((await app.inject({ url: path + "?expectedActorId=alice" })).statusCode).toBe(409);
+    expect((await app.inject({ url: path + "?expectedActorId=bob" })).statusCode).toBe(200);
+    for (const action of ["cancel", "reconcile"]) {
+      const stale = { expectedActorId: alice.id, ...(action === "cancel" ? { requestId: "stop" } : {}) };
+      expect((await app.inject({ url: path + "/" + pending?.id + "/" + action, method: "POST", headers, payload: stale })).statusCode).toBe(409);
+    }
+    expect(f.provider.read).not.toHaveBeenCalled();
+    expect(f.provider.cancel).not.toHaveBeenCalled();
   } finally { await app.close(); }
 });
 
@@ -69,6 +96,7 @@ describe("recesso online", () => {
     const plan = await f.published();
     const { membership } = await f.service.purchase(alice, "store-a", plan.id, "purchase");
     const app = Fastify();
+    await app.register(rateLimit, { max: 7 });
     const origin = "https://store-a.example.test";
     app.addHook("preHandler", async request => {
       const storeId = request.headers["x-pizzaos-origin"] === origin ? "store-a" : "store-b";
@@ -89,6 +117,10 @@ describe("recesso online", () => {
       expect((await app.inject({ url, method: "POST", headers: { ...headers, origin: other["x-pizzaos-origin"] }, payload: command })).statusCode).toBe(403);
       expect((await app.inject({ url, method: "POST", headers, payload: { ...command, name: null } })).statusCode).toBe(400);
       expect((await app.inject({ url, method: "POST", headers, payload: command })).statusCode).toBe(200);
+      // Isolate the burst from requests rejected earlier in the origin hook.
+      const readList = () => app.inject({ url: list, headers, remoteAddress: "127.0.0.2" });
+      for (let count = 0; count < 7; count++) expect((await readList()).statusCode).toBe(200);
+      expect((await readList()).statusCode).toBe(429);
     } finally { await app.close(); }
   });
 

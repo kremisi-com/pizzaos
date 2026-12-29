@@ -42,9 +42,9 @@ export function createCustomerMembershipApi(): CustomerMembershipApi {
     withdrawalStores: () => request("customer-withdrawal-stores"),
     withdrawals: id => request(path(id, "customer-withdrawals")),
     withdraw: (id, membershipId, input) => request(path(id, `customer-membership/${encodeURIComponent(membershipId)}/withdraw`), "POST", input),
-    plans: id => request(path(id, "customer-plans")), current: id => request(path(id, "customer-membership")),
+    plans: id => request(path(id, "customer-plans")), current: (id, expectedActorId) => request(path(id, "customer-membership") + "?expectedActorId=" + encodeURIComponent(expectedActorId)),
     purchase: (id, planId, requestId, expectedActorId) => request(path(id, "customer-membership/purchase"), "POST", { planId, requestId, expectedActorId }),
-    reconcile: (id, membershipId) => request(path(id, `customer-membership/${encodeURIComponent(membershipId)}/reconcile`), "POST", {}),
-    cancelRenewal: (id, membershipId, requestId) => request(path(id, `customer-membership/${encodeURIComponent(membershipId)}/cancel`), "POST", { requestId })
+    reconcile: (id, membershipId, expectedActorId) => request(path(id, `customer-membership/${encodeURIComponent(membershipId)}/reconcile`), "POST", { expectedActorId }),
+    cancelRenewal: (id, membershipId, requestId, expectedActorId) => request(path(id, `customer-membership/${encodeURIComponent(membershipId)}/cancel`), "POST", { requestId, expectedActorId })
   };
 }

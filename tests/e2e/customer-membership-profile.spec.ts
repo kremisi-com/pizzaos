@@ -28,7 +28,7 @@ test("profilo abbonamento: recupero risposta persa, sconto canonico, disdetta e 
     expect((await quote()).subtotalCents).toBe(800);
     // Keep an old read visible until the customer explicitly recovers the lost command response.
     let allowCurrentRead = false;
-    await page.route("**/stores/roma/customer-membership", async route => {
+    await page.route("**/stores/roma/customer-membership?expectedActorId=alice", async route => {
       if (!allowCurrentRead && route.request().method() === "GET") await route.fulfill({ status: 200, contentType: "application/json", body: "null" });
       else await route.continue();
     });
@@ -48,7 +48,7 @@ test("profilo abbonamento: recupero risposta persa, sconto canonico, disdetta e 
     await expect(panel.getByText("Attivo", { exact: true })).toBeVisible();
     allowCurrentRead = true;
     expect((await quote())).toMatchObject({ subtotalCents: 640, promotions: { membership: { name: "Piano configurato nel test", discountCents: 160 } } });
-    const membershipResponse = await page.request.get(`${base}/stores/roma/customer-membership`);
+    const membershipResponse = await page.request.get(`${base}/stores/roma/customer-membership?expectedActorId=alice`);
     const membership = await membershipResponse.json() as CustomerMembership;
     const list = await operator.request.get(`${base}/stores/roma/customer-memberships/admin`);
     expect((await list.json() as (CustomerMembership & { customerId: string })[]).filter(item => item.customerId === "alice")).toHaveLength(1);
@@ -90,6 +90,10 @@ test("profilo abbonamento: recupero risposta persa, sconto canonico, disdetta e 
     expect((await quote()).subtotalCents).toBe(800);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: "test-results/checkout-profile/membership-profile-390.png", fullPage: true });
+    await context.addCookies([{ name: "pizzaos-e2e-actor", value: "bob", url: origin }]);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(panel.getByText("Account cambiato. Ricarica il profilo.")).toBeVisible();
+    await expect(panel.getByText("Rimborsato", { exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally { await operator.close(); }
 });

@@ -25,7 +25,7 @@
         },
         {
           "path": "apps/client/src/composition/api/customer-profile-api.ts",
-          "digest": "0eb7f1c873deaac511d2d48f1cd34c4d766bd5bdd2db0d296778b60f786bb5fc"
+          "digest": "a9c034129bf81f52b029dcd5c7431ad31c7d5f652e0c4bc17422108878b1f4c9"
         },
         {
           "path": "apps/client/src/composition/food-profile-shell.tsx",
@@ -33,7 +33,7 @@
         },
         {
           "path": "apps/client/src/features/customer-profile/benefit-panels.tsx",
-          "digest": "51d38f02b4c3bfabf77d7e8cd23fd2689c361f6de90a022a820154c044aaf00e"
+          "digest": "39eaca2bc28e996e89a48970c3438eff6895270b4bf8b1c55bc02adec231e2d6"
         },
         {
           "path": "apps/client/src/features/customer-profile/index.ts",
@@ -45,7 +45,7 @@
         },
         {
           "path": "packages/domain/src/customer-memberships.ts",
-          "digest": "8dbdb649c113bb468b23bcf07b7b350d5b3adb988922906242a6dec46703541b"
+          "digest": "7788bc30841623269d3ff5756511c927307ab6cad2f5e8871657c2ed57397049"
         },
         {
           "path": "packages/domain/src/customer-privacy.ts",
@@ -77,11 +77,11 @@
         },
         {
           "path": "services/checkout-api/src/customer-memberships/http.ts",
-          "digest": "e30f0a46f23ad338fa223773866a9e177527f5348de6d6f494a5e357cedeb982"
+          "digest": "8f7fa00ee022625055512ef5710d3cd5cfec95b656cbb4d5024b75a79a58eb5e"
         },
         {
           "path": "services/checkout-api/src/customer-memberships/service.ts",
-          "digest": "0a78b0b45bb00c1e6ade20fb976db63c91e4a484f07498499665feb5553e64aa"
+          "digest": "5df92da7c6741e72e4fb39beb2df3ca41d749164349d4ed94f31bb111bba28f5"
         },
         {
           "path": "services/checkout-api/src/customer-privacy/export.ts",

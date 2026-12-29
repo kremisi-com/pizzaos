@@ -66,8 +66,16 @@ export function createCustomerMembershipService(options: MembershipServiceOption
   }
   async function recover(current: StoredCustomerMembership): Promise<CustomerMembershipPurchase> {
     let remote: MembershipProviderState;
-    if (current.refundRequestId && !current.refundFailed && current.reference) remote = await options.provider.refund(current.refundReference ?? current.reference, current.refundRequestId);
-    else if (current.cancelRequestId && !current.cancelAtPeriodEnd && current.reference) remote = await options.provider.cancel(current.reference, current.cancelRequestId);
+    if (current.cancelRequestId && !current.cancelAtPeriodEnd && current.reference && current.status !== "refunded") {
+      // Stop renewal first. A pending refund is reconciled independently on the next job.
+      try { remote = await options.provider.cancel(current.reference, current.cancelRequestId); }
+      catch (error) {
+        // A successful refund may have already cancelled the subscription at the provider.
+        if (!current.refundRequestId || current.refundFailed) throw error;
+        remote = await options.provider.refund(current.refundReference ?? current.reference, current.refundRequestId);
+      }
+    }
+    else if (current.refundRequestId && !current.refundFailed && current.reference) remote = await options.provider.refund(current.refundReference ?? current.reference, current.refundRequestId);
     else if (current.reference) remote = await options.provider.read(current.reference);
     else remote = await options.provider.create({ membershipId: current.id, customerId: current.customerId, email: current.email, storeId: current.storeId, plan: current.plan, requestId: current.purchaseRequestId, ...(current.stripeAccount ? { stripeAccount: current.stripeAccount } : {}) });
     return apply(current.customerId, current.storeId, current.id, remote, current);

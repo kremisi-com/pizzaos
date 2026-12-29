@@ -14,6 +14,8 @@ L’ammissione della disdetta è atomica con la richiesta. L’esito esterno è 
 
 ## Eccezioni
 
+Se una disdetta coincide con un rimborso in verifica il servizio richiede prima lo stop del rinnovo. Continua a riconciliare il rimborso con la chiave originaria. Una disdetta richiesta resta da verificare finché il provider non conferma. La consultazione del piano, il recupero del pagamento e la disdetta verificano anche l’identità attesa dalla scheda aperta.
+
 In presenza di una [ricevuta di recesso](customer-withdrawals.md) attuale o storica, il ciclo non elimina la prova nemmeno dopo scadenza o rimborso. La pratica passa in verifica. La sede deve indicare quali dati sono ancora necessari, motivazione e termine. La sola lettura della ricevuta non prova l’esito economico. Non è prevista la chiusura automatica di questo vincolo. Nei casi di inattività commerciale una prenotazione scaduta senza beneficio o invio non impedisce la cancellazione. Gli invii di esito incerto restano da verificare.
 
 In Dashboard PizzaOS il SuperAdmin consulta Richieste privacy. Una richiesta di assistenza conclusa può essere chiusa. Le cancellazioni in verifica riportano il motivo e sono rivalutate automaticamente. La coda non consente di forzare l’eliminazione. Verificare fuori dalla coda le dipendenze incerte e risolverle nel sistema proprietario.

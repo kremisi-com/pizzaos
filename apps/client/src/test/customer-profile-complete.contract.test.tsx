@@ -80,7 +80,7 @@ function fixture(verificationEnabled = false) {
     }
     if (url.endsWith("/customer-plans")) return reply([]);
     if (url.endsWith("/customer-withdrawals")) return reply({ actorId: "alice", storeId: url.split("/").at(-2), name: "Alice", contracts: [] });
-    if (url.endsWith("/customer-membership")) return reply(null);
+    if (url.endsWith("/customer-membership?expectedActorId=alice")) return reply(null);
     if (url.includes("/push?")) return reply({ enabled: false, publicKey: null, subscribed: false });
     throw new Error(`Unexpected request: ${method} ${url}`);
   });

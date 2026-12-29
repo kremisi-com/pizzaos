@@ -15,10 +15,10 @@ export interface CustomerMembershipPurchase { membership: CustomerMembership; cl
 export interface CustomerMembershipApi extends CustomerWithdrawalApi {
   withdrawalStores(): Promise<string[]>;
   plans(storeId: string): Promise<CustomerPlan[]>;
-  current(storeId: string): Promise<CustomerMembership | null>;
+  current(storeId: string, expectedActorId: string): Promise<CustomerMembership | null>;
   purchase(storeId: string, planId: string, requestId: string, expectedActorId: string): Promise<CustomerMembershipPurchase>;
-  reconcile(storeId: string, membershipId: string): Promise<CustomerMembershipPurchase>;
-  cancelRenewal(storeId: string, membershipId: string, requestId: string): Promise<CustomerMembership>;
+  reconcile(storeId: string, membershipId: string, expectedActorId: string): Promise<CustomerMembershipPurchase>;
+  cancelRenewal(storeId: string, membershipId: string, requestId: string, expectedActorId: string): Promise<CustomerMembership>;
 }
 export interface CustomerPlansAdminApi extends StoreWithdrawalApi {
   plans(storeId: string): Promise<CustomerPlan[]>;

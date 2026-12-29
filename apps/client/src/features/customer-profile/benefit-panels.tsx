@@ -132,6 +132,14 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, stri
   const operationVersion = useRef(0); const writing = useRef(false);
   const marker = `pizzaos.membership-recovery.${encodeURIComponent(actorId)}.${encodeURIComponent(storeId)}`;
   const ready = useCallback((value: ConfirmIndividualPayment | null) => { confirm.current = value; setCardReady(Boolean(value)); }, []);
+  const showFailure = useCallback((value: unknown) => {
+    if (value && typeof value === "object" && "code" in value && (value.code === "revision_conflict" || value.code === "unauthorized")) {
+      setMembership(null); onMembership(null); setPlans(null); setPaymentPlan(null);
+      // Keep any unresolved request in the original customer's session storage.
+      recovery.current = null; cancellation.current = null;
+    }
+    setError(failure(value));
+  }, [onMembership]);
   function remember(value: Recovery | null) { recovery.current = value; try { if (value) sessionStorage.setItem(marker, JSON.stringify(value)); else sessionStorage.removeItem(marker); } catch { /* Memory recovery remains available. */ } }
   useEffect(() => {
     live.current = true;
@@ -143,14 +151,14 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, stri
   useEffect(() => {
     let active = true;
     const observedVersion = operationVersion.current;
-    void Promise.all([api.plans(storeId), api.current(storeId)]).then(([offers, current]) => {
+    void Promise.all([api.plans(storeId), api.current(storeId, actorId)]).then(([offers, current]) => {
       if (!active || writing.current || observedVersion !== operationVersion.current) return;
       setPlans(offers); setMembership(current); onMembership(current); setError("");
       if (current?.status === "pending" || current?.status === "past_due") setPaymentPlan(current.plan.id);
       else if (current && !current.refundPending) { recovery.current = null; setPaymentPlan(null); try { sessionStorage.removeItem(marker); } catch { /* Optional recovery marker. */ } }
-    }).catch(value => { if (active && !writing.current && observedVersion === operationVersion.current) setError(failure(value)); }).finally(() => { if (active) setLoading(false); });
+    }).catch(value => { if (active && !writing.current && observedVersion === operationVersion.current) showFailure(value); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [api, storeId, refreshVersion, retry, onMembership, marker]);
+  }, [api, storeId, refreshVersion, retry, onMembership, marker, actorId, showFailure]);
   async function purchase(planId: string) {
     if (!confirm.current || writing.current) return;
     writing.current = true; operationVersion.current++;
@@ -159,15 +167,15 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, stri
       const saved = recovery.current;
       if (saved && saved.planId !== planId) throw new Error("Verifica prima il pagamento del piano precedente.");
       const original = saved ?? { requestId: crypto.randomUUID(), planId, ...(membership?.status === "pending" || membership?.status === "past_due" ? { membershipId: membership.id } : {}) }; remember(original);
-      let result = original.membershipId ? await api.reconcile(storeId, original.membershipId) : await api.purchase(storeId, planId, original.requestId, actorId);
+      let result = original.membershipId ? await api.reconcile(storeId, original.membershipId, actorId) : await api.purchase(storeId, planId, original.requestId, actorId);
       if (!live.current) return;
       remember({ ...original, membershipId: result.membership.id }); setMembership(result.membership);
-      if (result.clientSecret) { await confirm.current(result.clientSecret, ...(result.stripeAccount ? [{ stripeAccount: result.stripeAccount }] as const : [])); result = await api.reconcile(storeId, result.membership.id); }
+      if (result.clientSecret) { await confirm.current(result.clientSecret, ...(result.stripeAccount ? [{ stripeAccount: result.stripeAccount }] as const : [])); result = await api.reconcile(storeId, result.membership.id, actorId); }
       if (!live.current) return;
       setMembership(result.membership); onMembership(result.membership);
       if (["active", "expired", "refunded"].includes(result.membership.status)) { remember(null); setPaymentPlan(null); }
       else setError("Pagamento non ancora confermato. Verifica lo stato prima di un nuovo acquisto.");
-    } catch (value) { if (live.current) setError(failure(value)); }
+    } catch (value) { if (live.current) showFailure(value); }
     finally { writing.current = false; if (live.current) setBusy(false); }
   }
   async function prepare(planId: string) {
@@ -187,7 +195,7 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, stri
       if (!live.current) return;
       if (value && typeof value === "object" && "code" in value
         && (value.code === "ordering_suspended" || value.code === "payment_method_unavailable")) remember(null);
-      setError(failure(value));
+      showFailure(value);
     }
     finally { writing.current = false; if (live.current) setBusy(false); }
   }
@@ -197,16 +205,16 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, stri
     if (writing.current) return;
     writing.current = true; operationVersion.current++;
     setBusy(true); setError("");
-    try { const result = await api.reconcile(storeId, id); if (live.current) { setMembership(result.membership); onMembership(result.membership); if (["active", "expired", "refunded"].includes(result.membership.status)) { remember(null); setPaymentPlan(null); } } }
-    catch (value) { if (live.current) setError(failure(value)); }
+    try { const result = await api.reconcile(storeId, id, actorId); if (live.current) { setMembership(result.membership); onMembership(result.membership); if (["active", "expired", "refunded"].includes(result.membership.status)) { remember(null); setPaymentPlan(null); } } }
+    catch (value) { if (live.current) showFailure(value); }
     finally { writing.current = false; if (live.current) setBusy(false); }
   }
   async function cancel() {
     if (writing.current || !membership || !window.confirm("Interrompere il rinnovo? I benefici restano disponibili fino alla scadenza del periodo pagato.")) return;
     writing.current = true; operationVersion.current++;
     cancellation.current ??= crypto.randomUUID(); setBusy(true); setError("");
-    try { const next = await api.cancelRenewal(storeId, membership.id, cancellation.current); if (live.current) { setMembership(next); onMembership(next); } }
-    catch (value) { if (live.current) setError(failure(value)); }
+    try { const next = await api.cancelRenewal(storeId, membership.id, cancellation.current, actorId); if (live.current) { setMembership(next); onMembership(next); } }
+    catch (value) { if (live.current) showFailure(value); }
     finally { writing.current = false; if (live.current) setBusy(false); }
   }
   const active = membership?.status === "active";
