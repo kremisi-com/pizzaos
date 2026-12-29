@@ -85,7 +85,7 @@
         },
         {
           "path": "apps/client/app/layout.tsx",
-          "digest": "06fd634a8fd30c90eae8375b4ffa43fb48e8a0a18bf5b11d35bde53bd14295ef"
+          "digest": "d400980a66272ddfffd1ee59841f8690bb470677339ccc9529a25b7c482adcec"
         },
         {
           "path": "apps/client/app/page.tsx",
@@ -113,7 +113,11 @@
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
-          "digest": "68d2d3ecf7e12221b8676fb852a6659955fc23dc969b72a289ac6a87e2990b38"
+          "digest": "1e411722d32cf742f7589b85f4443ba33ee47a866e01f11acbf0be55fa4aef16"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/draft.ts",
+          "digest": "8c0e141a18f1c36d35f8ec3db30b054492f314b6f63c370843d31af302f1ee67"
         },
         {
           "path": "apps/client/src/features/orders/components/operational-orders-screen.tsx",

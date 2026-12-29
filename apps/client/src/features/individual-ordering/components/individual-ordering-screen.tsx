@@ -89,10 +89,16 @@ export interface IndividualOrderingBootstrap {
 type OrderingScreenProps = { readOrderSession?: IndividualApi["session"]; orderPoll?: number; view?: IndividualOrderingView; api: IndividualApi; contactApi?: CustomerContactApi; promotionsApi?: PromotionsApi; storePromotionsApi?: StorePromotionsClientApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; menuTelemetryApi?: MenuTelemetryApi; refreshVersion?: number; connection?: string; storefront?: boolean; onStoreChanged?: (storeId: string) => void; contextReady?: boolean; initialData?: IndividualOrderingBootstrap; preferredStoreId?: string };
 
 export function IndividualOrderingScreen(props: OrderingScreenProps) {
+  const [binding, setBinding] = useState({ api: props.api, generation: 0 });
   const [expired, setExpired] = useState(false);
   const expire = useCallback(() => setExpired(true), []);
+  if (props.api !== binding.api) {
+    setBinding({ api: props.api, generation: binding.generation + 1 });
+    setExpired(false);
+    return null;
+  }
   if (expired) return <a className={styles.linkButton} href="/accesso">Accedi</a>;
-  return <OrderingSession {...props} expire={expire} />;
+  return <OrderingSession key={binding.generation} {...props} expire={expire} />;
 }
 
 function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all", api, contactApi, promotionsApi, storePromotionsApi, preferencesApi, pushApi, menuTelemetryApi, refreshVersion = 0, connection = "", storefront = false, onStoreChanged, contextReady = true, initialData, preferredStoreId }: OrderingScreenProps & { expire: () => void }) {

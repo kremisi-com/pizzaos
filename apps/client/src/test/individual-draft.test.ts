@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IndividualCart } from "@pizzaos/domain";
 import { createCheckoutAttempt, readCheckoutAttempt, writeCheckoutAttempt } from "../features/individual-ordering/checkout-attempt";
-import { readIndividualDraft, writeIndividualDraft } from "../features/individual-ordering/draft";
+import { acknowledgeIndividualDraft, readIndividualDraft, writeIndividualDraft } from "../features/individual-ordering/draft";
 
 const key = "pizzaos.individual-cart.v1";
 const created = new Date("2026-11-05T18:00:00.000Z");
@@ -17,6 +17,32 @@ class StorageFake {
 }
 
 describe("individual draft persistence", () => {
+  it("isola i carrelli Sandbox dopo il cambio di sessione senza ripiegare sul carrello generale", () => {
+    const storage = new StorageFake();
+    writeIndividualDraft(storage, cart);
+    const general = storage.getItem(key);
+    document.body.dataset.sandboxOperational = "1";
+    try {
+      expect(readIndividualDraft(storage)).toBeNull();
+      expect(() => writeIndividualDraft(storage, cart)).toThrow();
+      document.body.dataset.sandboxCart = "a".repeat(64);
+      const first = { ...cart, notes: "Bozza A" };
+      writeIndividualDraft(storage, first);
+      expect(readIndividualDraft(storage)).toEqual(first);
+      document.body.dataset.sandboxCart = "b".repeat(64);
+      expect(readIndividualDraft(storage)).toBeNull();
+      acknowledgeIndividualDraft(storage, first);
+      writeIndividualDraft(storage, { ...cart, notes: "Bozza B" });
+      expect(readIndividualDraft(storage)?.notes).toBe("Bozza B");
+      document.body.dataset.sandboxCart = "a".repeat(64);
+      expect(readIndividualDraft(storage)).toEqual(first);
+      expect(storage.getItem(key)).toBe(general);
+    } finally {
+      delete document.body.dataset.sandboxOperational;
+      delete document.body.dataset.sandboxCart;
+    }
+  });
+
   it("normalizza i riferimenti del catalogo importato senza modificare note, scadenza o retry originali", () => {
     const storage = new StorageFake();
     const imported: IndividualCart = { ...cart, notes: "legacy-20261202-noel", lines: [{

@@ -1,7 +1,12 @@
 import { currentDeliveryCoordinates } from "@pizzaos/domain";
 import type { IndividualCart, IndividualDraft, MealSelection, MenuSelection, PromotionSelection } from "@pizzaos/domain";
 
-const KEY = "pizzaos.individual-cart.v1";
+function draftKey(): string | null {
+  const key = "pizzaos.individual-cart.v1";
+  if (typeof document === "undefined" || document.body.dataset.sandboxOperational !== "1") return key;
+  const scope = document.body.dataset.sandboxCart;
+  return scope && /^[a-f0-9]{64}$/.test(scope) ? key + "." + scope : null;
+}
 export class CartContextChangedError extends Error {
   constructor(message = "Il carrello è condiviso o ha un trasferimento in corso. Riapri il carrello prima di continuare.") { super(message); }
 }
@@ -62,25 +67,27 @@ export function isIndividualCart(value: unknown): value is IndividualCart {
 
 /** Reading never renews the seven-day lifetime. Malformed and expired drafts are discarded. */
 export function readIndividualDraft(storage: Pick<Storage, "getItem" | "removeItem"> & Partial<Pick<Storage, "setItem">>, now = new Date()): IndividualCart | null {
+  const key = draftKey();
+  if (!key) return null;
   try {
-    const raw = storage.getItem(KEY);
+    const raw = storage.getItem(key);
     if (!raw) return null;
     const draft = JSON.parse(raw) as Partial<IndividualDraft>;
     const updatedAt = typeof draft.updatedAt === "string" ? Date.parse(draft.updatedAt) : NaN;
     if (draft.version !== 1 || !Number.isFinite(updatedAt) || updatedAt > now.getTime()
       || now.getTime() - updatedAt >= MAX_AGE || !isIndividualCart(draft.cart)) {
-      storage.removeItem(KEY);
+      storage.removeItem(key);
       return null;
     }
     if (draft.cart.address && !currentDeliveryCoordinates(draft.cart.address.coordinatesAt, now.getTime())) {
       delete draft.cart.address;
-      storage.removeItem(KEY);
+      storage.removeItem(key);
       // Persist only the sanitized draft, without restarting its seven-day clock.
-      try { storage.setItem?.(KEY, JSON.stringify(draft)); } catch { /* Keep the cart in memory. */ }
+      try { storage.setItem?.(key, JSON.stringify(draft)); } catch { /* Keep the cart in memory. */ }
     }
     return normalizeImportedCartReferences(draft.cart);
   } catch {
-    try { storage.removeItem(KEY); } catch { /* Storage may be unavailable in private browsing. */ }
+    try { storage.removeItem(key); } catch { /* Storage may be unavailable in private browsing. */ }
     return null;
   }
 }
@@ -104,13 +111,17 @@ export function writeIndividualDraft(storage: Pick<Storage, "setItem"> & Partial
   if (storage.getItem?.(`pizzaos.group-active.${cart.storeId}`) || storage.getItem?.(`pizzaos.cart-transition.${cart.storeId}`)) throw new CartContextChangedError();
   const draft: IndividualDraft = { version: 1, updatedAt: now.toISOString(), cart: copyIndividualCart(cart) };
   if (draft.cart.address && !currentDeliveryCoordinates(draft.cart.address.coordinatesAt, now.getTime())) delete draft.cart.address;
-  storage.setItem(KEY, JSON.stringify(draft));
+  const key = draftKey();
+  if (!key) throw new CartContextChangedError();
+  storage.setItem(key, JSON.stringify(draft));
 }
 
 /** Clear only the composition acknowledged by a server transfer; keep concurrent edits. */
 export function acknowledgeIndividualDraft(storage: Pick<Storage, "getItem" | "removeItem">, transferred: IndividualCart): void {
+  const key = draftKey();
+  if (!key) return;
   const current = readIndividualDraft(storage);
-  if (current && JSON.stringify(copyIndividualCart(current)) === JSON.stringify(copyIndividualCart(transferred))) storage.removeItem(KEY);
+  if (current && JSON.stringify(copyIndividualCart(current)) === JSON.stringify(copyIndividualCart(transferred))) storage.removeItem(key);
 }
 
 export function copyIndividualCart(cart: IndividualCart): IndividualCart {

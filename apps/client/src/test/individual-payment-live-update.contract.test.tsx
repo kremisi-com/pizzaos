@@ -264,12 +264,16 @@ describe("conferma carta individuale con rilettura concorrente", () => {
 
   it("conserva i dati carta se il controllo finale cambia il totale e richiede una nuova conferma", async () => {
     const { api } = fixture();
-    const { fields } = await prepareFirstCheckout(api);
+    const { view, fields } = await prepareFirstCheckout(api);
     const changed = { ...quote, fingerprint: "changed-total", totalCents: 900, subtotalCents: 900 };
     vi.mocked(api.quote).mockResolvedValue(changed);
     await waitFor(() => expect(screen.getByRole("button", { name: /Conferma e paga/ })).toHaveProperty("disabled", false));
     fireEvent.click(screen.getByRole("button", { name: /Conferma e paga/ }));
     await screen.findAllByText("Il totale è cambiato. Controlla il riepilogo e conferma di nuovo.");
+    const reads = vi.mocked(api.orders).mock.calls.length;
+    view.rerender(<IndividualOrderingScreen api={api} contactApi={savedCustomerContact} view="checkout" orderPoll={1} />);
+    await waitFor(() => expect(api.orders).toHaveBeenCalledTimes(reads + 1));
+    expect(screen.getAllByText("Il totale è cambiato. Controlla il riepilogo e conferma di nuovo.").length).toBeGreaterThan(0);
     expect(api.checkout).not.toHaveBeenCalled(); expect(stripe.confirm).not.toHaveBeenCalled();
     expectOriginalFields(fields); expectNoCardStorage();
     await waitFor(() => expect(screen.getByRole("button", { name: /Conferma e paga.*9,00/ })).toHaveProperty("disabled", false));

@@ -42,6 +42,8 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
   const sandbox = mode !== "off";
   const invitation = mode === "operational" && requestHeaders.get("x-pizzaos-invitation") === "1";
   if (mode === "blocked" || (mode === "demo" && !demo)) redirect(sandboxDemoOrigins.landing);
+  const operationalSession = mode === "operational" && jar.get("__Host-pizzaos-sandbox")?.value;
+  const cartScope = operationalSession ? createHash("sha256").update("sandbox-cart:" + operationalSession).digest("hex") : undefined;
   const session = mode === "demo" && jar.get("__Host-pizzaos.demo-session")?.value;
   const scope = session ? createHash("sha256").update("sandbox-view:" + session).digest("hex") : undefined;
 
@@ -53,6 +55,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
       <body
         className={getThemeClass(surface)}
         data-sandbox-operational={mode === "operational" ? "1" : undefined}
+        data-sandbox-cart={cartScope}
         data-sandbox-demo={scope}
         style={{
           ...(getClientThemeStyleVariables(themeStore?.clientPalette) as CSSProperties),
