@@ -1,6 +1,6 @@
 "use client";
 
-import { DELIVERY_ADDRESS_QUERY_MAX_LENGTH, DELIVERY_ADDRESS_QUERY_MIN_LENGTH } from "@pizzaos/domain";
+import { hasDeliveryPoint, DELIVERY_ADDRESS_QUERY_MAX_LENGTH, DELIVERY_ADDRESS_QUERY_MIN_LENGTH } from "@pizzaos/domain";
 import type { DeliveryAddressSuggestion, IndividualApi, IndividualDeliveryAddress } from "@pizzaos/domain";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import styles from "./delivery-address-field.module.css";
@@ -19,11 +19,7 @@ const locationMessages = {
   resolved: "Controlla che via e civico siano corretti.",
 };
 
-/** Older drafts can contain a typed address with coordinates still at their default. */
-export function hasDeliveryPoint(address: IndividualDeliveryAddress | undefined): boolean {
-  return Boolean(address?.text.trim() && Math.abs(address.latitude) <= 90 && Math.abs(address.longitude) <= 180
-    && (address.latitude !== 0 || address.longitude !== 0));
-}
+export { hasDeliveryPoint };
 
 export function DeliveryAddressField({ storeId, address, search, locate, onChange, disabled }: {
   storeId: string;

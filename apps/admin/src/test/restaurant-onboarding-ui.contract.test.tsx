@@ -455,6 +455,24 @@ it("riconcilia una copia senza ripetere la scrittura dopo la perdita della rispo
   expect(duplicateStore.mock.calls[2]).toEqual(["sede-a", { mode: "status", requestId: apply.requestId }]);
 });
 
+it.each(["pilot", "sandbox"] as const)("verifica il target %s prima di richiedere i consumi AI", async releaseTarget => {
+  const platform = vi.fn(async () => ({ releaseTarget, restaurants: [store], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
+  const monitoring = platformMonitoringFixture();
+  monitoring.aiUsage.mockRejectedValue(new Error("Errore di lettura AI"));
+  render(<RestaurantPlatformProvider actorId="root" api={{ platform, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn(),
+    ...monitoring }}>
+    <RestaurantPlatformScreen section="dashboard" />
+  </RestaurantPlatformProvider>);
+  await screen.findByText(store.name);
+  if (releaseTarget === "sandbox") {
+    expect(monitoring.aiUsage).not.toHaveBeenCalled();
+    expect(screen.queryByText("Consumo AI")).toBeNull();
+  } else {
+    expect(await screen.findByText("Errore di lettura AI")).toBeTruthy();
+    expect(monitoring.aiUsage).toHaveBeenCalledOnce();
+  }
+});
+
 it("shows a separate platform dashboard and waits for confirmed renewal changes", async () => {
   let latest = store;
   const platform = vi.fn(async () => ({ restaurants: [latest], collectedCents: 9900, outstandingCents: 0, upcomingRenewals: 1 }));

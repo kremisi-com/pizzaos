@@ -1,5 +1,6 @@
 "use client";
 
+import { isOperationalSandbox } from "./sandbox-capabilities";
 import type { UpdateScope, UpdateSignal, UpdatesState } from "@pizzaos/domain";
 import { useUpdates, type LiveSubscription } from "@pizzaos/realtime";
 import { useCallback, useRef, useState } from "react";
@@ -18,7 +19,7 @@ export function usePilotUpdates(scopes: readonly UpdateScope[], changed: (signal
   }, [key, rider]);
   useUpdates({
     authorize, enabled: scopes.length > 0,
-    polling: typeof document !== "undefined" && document.body.dataset.sandboxOperational === "1",
+    polling: isOperationalSandbox(),
     onPoll,
     onChange(signals) {
       // The first snapshot of a rider connection refreshes the list silently.
