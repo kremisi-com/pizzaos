@@ -1,6 +1,7 @@
 import type { AgentReport, AgentRun } from "@pizzaos/domain";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { DelegationAction, DelegationSummary, ExecutionContext, readyNow } from "./delegation";
 import styles from "./agents.module.css";
 
 const sections = ["Panoramica", "Attività", "Decisioni", "Obiettivi", "Cronologia"] as const;
@@ -118,9 +119,15 @@ function ReportBrowser({ reports, historical, setHistorical, sentry }: {
   const [owner, setOwner] = useState("");
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
+  const [onlyReady, setOnlyReady] = useState(false);
+  const execution = useContext(ExecutionContext);
+  const latest = index === 0 ? execution : undefined;
+  const live = section === "Attività" ? latest : undefined;
   const report = reports[index];
   const priorities = ["P0", "P1", "P2", "P3", "Futuro"];
-  const tasks = [...report.tasks].sort((a, b) => priorities.indexOf(a.priority) - priorities.indexOf(b.priority));
+  const rows = latest?.state.tasks.filter(row => row.delegation);
+  const tasks = (rows ? rows.map(row => row.task) : [...report.tasks])
+    .sort((a, b) => priorities.indexOf(a.priority) - priorities.indexOf(b.priority));
   const open = tasks.filter(task => task.status !== "Completata");
   const decisions = tasks.filter(task => task.status === "Da decidere");
   const name = (id: string) => report.agents.find(agent => agent.id === id)?.name;
@@ -129,9 +136,14 @@ function ReportBrowser({ reports, historical, setHistorical, sentry }: {
     setOwner(agent);
     setStatus("");
     setQuery("");
+    setOnlyReady(false);
     setSection(next);
   }
-  const filtered = (section === "Decisioni" ? decisions : tasks).filter(task =>
+  const entries = (section === "Decisioni" ? decisions : tasks).map(task => ({
+    task, row: live && rows?.find(row => row.task.id === task.id)
+  }));
+  const filtered = entries.filter(({ task, row }) =>
+    (!onlyReady || (live && row && readyNow(live.state, row))) &&
     (!status || (status === "Aperte" ? task.status !== "Completata" : status === task.status))
     && (!owner || task.owner === owner || task.collaborators.some(id => id === owner))
     && [task.id, task.title, task.status, task.priority].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
@@ -140,9 +152,9 @@ function ReportBrowser({ reports, historical, setHistorical, sentry }: {
       {sections.map(item => <button key={item} aria-pressed={section === item} onClick={() => show(item)}>{item}</button>)}
     </nav>
     <div className={styles.meta}>
-      <span>{index ? "Rapporto storico" : "Ultimo rapporto"} · {date.format(new Date(report.capturedAt))} · Roma · {report.revision}</span>
+      {!live && <span>{index ? "Rapporto storico" : "Ultimo rapporto"} · {date.format(new Date(report.capturedAt))} · Roma · {report.revision}</span>}
       {index > 0 && <button onClick={() => { setHistorical(undefined); show("Panoramica"); }}>Torna al più recente</button>}
-      <span>Solo lettura · Assegnazioni proposte</span>
+      <span>{live ? "Esecuzione sul pilota" : "Solo lettura · Assegnazioni proposte"}</span>
     </div>
     {section === "Panoramica" && <>
       <section className={styles.lead}>
@@ -178,18 +190,22 @@ function ReportBrowser({ reports, historical, setHistorical, sentry }: {
             <option key={item}>{item}</option>)}
         </select>
         <input type="search" aria-label="Cerca attività" placeholder="Cerca ID, attività o stato" value={query} onChange={event => setQuery(event.target.value)} />
+        {live && <label><input type="checkbox" checked={onlyReady} onChange={event => setOnlyReady(event.target.checked)} /> Delegabili ora</label>}
       </div>
       {selected && <section className={styles.detail}><h2>{selected.name}</h2><p>{selected.mission}</p>{selected.assessment}
         {selected.reviewedAt && <p><small>{date.format(new Date(selected.reviewedAt))} · {selected.revision}</small></p>}
       </section>}
+      {live?.error && <p role="alert">{live.error}</p>}
       {!filtered.length && <p>Nessuna attività corrispondente.</p>}
-      {filtered.map(task => <details className={styles.detail} key={task.id}>
+      {filtered.map(({ task, row }) => <details className={styles.detail} key={task.id}>
         <summary><b>{task.priority} · {task.id}</b> {task.title}
           <span>{name(task.owner)} · {task.status}</span>
+          {row && <DelegationSummary row={row} />}
         </summary>
         <p>{task.criterion}</p>
         <p>Dipendenze · {task.dependencies}</p>
         {!!task.collaborators.length && <p>Collaboratori · {task.collaborators.map(name).join(", ")}</p>}
+        {row && <DelegationAction row={row} />}
       </details>)}
     </>}
     {section === "Obiettivi" && report.objectives.map(goal => <div className={styles.detail} key={goal}>{goal}</div>)}

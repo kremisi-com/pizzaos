@@ -1,6 +1,8 @@
 # @pizzaos/domain
 
-ExecutionState include Planning per Vision e Roadmap del pilota. ExecutionChange
+ExecutionState include Planning per Vision e Roadmap del pilota. TaskDelegation
+descrive la parte umana e quella delegabile degli incarichi del foglio.
+ExecutionChange
 espone soltanto i comandi del lettore designato. Le attestazioni del publisher
 restano sul contratto privato del servizio.
 

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { automatic, conflict, duplicate, finding, ownerPlan, project, additionalTasks, reviewRequest, reassess } from "./planning";
 import type { PlanningEvent } from "@pizzaos/domain";
 import { agent } from "./agent-reports";
+import { delegationFor } from "./execution-delegation";
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/);
 const base = { operation: z.uuid(), expected: z.int().nonnegative() };
@@ -75,7 +76,10 @@ export function snapshot(sheets: Task[], history: ExecutionEvent[], day: string,
       const proposal = planning.proposals.find(p => p.id === task.id);
       const review = planning.reviews.find(r => r.id === task.id);
       const item = proposal ?? review;
-      const scope = createHash("sha256").update(JSON.stringify(review ? [review.id,planning.visionRevision] : item ? [task, item, planning.visionRevision] : task)).digest("hex");
+      const delegation = item ? undefined : delegationFor(task);
+      const requirements = review ? [review.id, planning.visionRevision]
+        : item ? [task, item, planning.visionRevision] : [task, delegation];
+      const scope = createHash("sha256").update(JSON.stringify(requirements)).digest("hex");
       const event = history.find(e => "id" in e.value && e.value.id === task.id);
       const grant = proposal && ["auto","approved"].includes(proposal.decision);
       const invalid = item && (item.vision !== planning.visionRevision || (proposal && (
@@ -83,11 +87,13 @@ export function snapshot(sheets: Task[], history: ExecutionEvent[], day: string,
       const last = event && "id" in event.value ? event.value : undefined;
       const renewed = proposal && proposal.revision > (event?.revision ?? 0);
       const old: ExecutionRecord | undefined = renewed ? grant ? { id:task.id, scope, stage:"authorized", corrections:0 } : undefined : last;
-      const eligible = item ? !invalid && Boolean(review || grant) : ["In corso", "Da avviare"].includes(task.status) && task.priority !== "Futuro";
-      const current: ExecutionRecord | undefined = old && ((item ? (invalid || old.scope !== scope) && (inProgress(old) || old.stage === "authorized") : old.scope !== scope && (eligible || old.stage !== "completed"))
+      const eligible = item ? !invalid && Boolean(review || grant)
+        : delegation?.kind !== "human" && ["In corso", "Da avviare"].includes(task.status) && task.priority !== "Futuro";
+      const current: ExecutionRecord | undefined = old && ((item ? (invalid || old.scope !== scope) && (inProgress(old) || old.stage === "authorized") : old.scope !== scope && (eligible || old.stage !== "completed" || task.status !== "Completata"))
           || ((inProgress(old) || old.stage === "authorized") && changed.has(task.id)))
         ? { ...old, stage: "blocked", reason: "Requisiti modificati" } : old;
-      return { task, eligible, scope, revision: renewed ? proposal.revision : event?.revision ?? 0, current, waiting: prerequisites(task, tasks) };
+      return { task, delegation, eligible, scope, revision: renewed ? proposal.revision : event?.revision ?? 0,
+        current, waiting: prerequisites(task, tasks) };
     }) };
 }
 
@@ -106,8 +112,10 @@ export function transition(state: ExecutionState, change: Change): ExecutionEven
   const review = state.planning.reviews.find(p => p.id === task.id);
   const queued = current?.stage === "authorized";
   if (change.action === "authorize") {
-    if (proposal || review || !row.eligible || active || queued || (current?.stage === "completed" && current.scope === row.scope)) conflict();
-    return { id: change.id, scope: row.scope, stage: "authorized", corrections: 0 };
+    if (proposal || review || !row.eligible || row.waiting.length || active || queued ||
+      (current?.stage === "completed" && current.scope === row.scope)) conflict();
+    return { id: change.id, scope: row.scope, stage: "authorized", corrections: 0,
+      ...(row.delegation?.kind === "mixed" ? { partial: true as const } : {}) };
   }
   if (!current || !(active || queued)) conflict();
   if (change.action === "revoke") return { ...current, stage: "revoked" };
@@ -116,6 +124,8 @@ export function transition(state: ExecutionState, change: Change): ExecutionEven
   if (!row.eligible || row.waiting.length) conflict();
   if (change.action === "start") {
     if (review || (proposal && (change.readOnly || (proposal.decision === "auto" && change.risk !== "light")))) conflict();
+    if (row.delegation?.kind === "mixed" && !change.readOnly) conflict();
+    if (row.delegation?.kind === "agent" && row.delegation.readOnly !== change.readOnly) conflict();
     if (!queued || !state.planning.interventionOpen || state.tasks.some(t => inProgress(t.current))
       || ![task.owner, ...task.collaborators].includes(change.agent)) conflict();
     return { ...current, stage: "running", agent: change.agent, risk: change.risk, readOnly: change.readOnly };

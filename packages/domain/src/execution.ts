@@ -18,6 +18,7 @@ export interface ExecutionRecord {
   agent?: AgentId;
   risk?: "light" | "standard";
   readOnly?: boolean;
+  partial?: true;
   corrections: number;
   pr?: number;
   head?: string;
@@ -32,6 +33,11 @@ export interface ExecutionEvent {
   day: string;
   value: ExecutionRecord | { paused: boolean };
 }
+export type TaskDelegation =
+  | { kind: "human"; human: string }
+  | { kind: "mixed"; human: string; criterion: string }
+  | { kind: "agent"; readOnly: boolean };
+
 export interface ExecutionState {
   planning: Planning;
   paused: boolean;
@@ -44,6 +50,7 @@ export interface ExecutionState {
     scope: string;
     revision: number;
     current?: ExecutionRecord;
+    delegation?: TaskDelegation;
     eligible: boolean;
     waiting: string[];
   }[];

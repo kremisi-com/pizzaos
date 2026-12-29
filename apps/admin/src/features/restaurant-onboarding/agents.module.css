@@ -28,7 +28,7 @@
 .board b { display: inline-block; font-size: .82rem; padding: 3px 7px; background: var(--pizzaos-brand-sand); color: var(--pizzaos-brand-navy); border-radius: 6px; }
 .filters > * { padding: 10px 12px; max-width: 100%; }
 .detail { line-height: 1.5; }
-.detail summary span { display: block; margin: 5px 0 0 18px; }
+.detail summary > span:first-of-type { display: block; margin: 5px 0 0 18px; }
 .detail p { margin: 12px 0; }
 @media (max-width: 600px) {
   .tabs button { padding: 8px 6px; font-size: .88rem; }

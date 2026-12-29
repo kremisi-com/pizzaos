@@ -5,6 +5,10 @@
 GET e POST /platform/agents/execution solo pilota e SuperAdmin abilitato.
 Il contratto ExecutionChange richiede operation UUID ed expected della politica
 o della singola task con scope. Nessun aggiornamento parziale implicito.
+Il servizio verifica classificazione, criterio, dipendenze e revisione del
+consenso. Un incarico sconosciuto o modificato richiede verifica umana.
+Per una task mista il publisher riceve solo il criterio locale in lettura.
+L’esito dell’agente non modifica lo stato del foglio.
 Solo agents_execution sul MCP del publisher riceve le attestazioni di esecuzione.
 Il controllo /v1/pilot/execution/check risponde solo 204 o rifiuto per ID, PR
 e SHA. Un conflitto impone di rileggere il registro immutabile.

@@ -3,6 +3,9 @@
 ## Agenti AI
 
 Esecuzione autonoma separa il consenso per incarico dal rapporto giornaliero.
+Autorizza e Attività nell’ultimo rapporto usano la stessa coda del pilota.
+Il filtro Delegabili ora esclude dipendenze aperte e attività già autorizzate.
+Per una task mista il comando riguarda solo il criterio locale dell’agente.
 Il pannello mostra pausa, budget, attese e cronologia del pilota. Vision e
 Roadmap separano proposte e decisioni dagli incarichi importati. Il titolare
 del mandato regola avvii, revisioni, interventi, proposte e categorie automatiche.

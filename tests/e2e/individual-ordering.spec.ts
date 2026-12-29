@@ -452,7 +452,20 @@ test("il superadmin modifica il programma e annulla il preavviso del PC sul pilo
     canReadAgents: true, sentryPilot: true, restaurants: [], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0
   } }));
   await page.route("**/platform/agents/run", route => route.fulfill({ json: { run: null } }));
-  await page.route("**/platform/agents", route => route.fulfill({ json: [] }));
+  const tasks = [
+    { id: "T004", title: "Configurazione", priority: "P0", owner: "tech", collaborators: [],
+      criterion: "Verifica", dependencies: "—", status: "In corso" },
+    { id: "T005", title: "Collaudo telefono", priority: "P0", owner: "tech", collaborators: [],
+      criterion: "Prova del dispositivo", dependencies: "T004", status: "In corso" },
+    { id: "T032", title: "Notifiche", priority: "P1", owner: "tech", collaborators: [],
+      criterion: "Verifica", dependencies: "T013,T014", status: "Da avviare" },
+    { id: "T041", title: "Reparti", priority: "P1", owner: "tech", collaborators: [],
+      criterion: "Verifica", dependencies: "T040", status: "In corso" }
+  ];
+  await page.route("**/platform/agents", route => route.fulfill({ json: [{
+    capturedAt: "2026-12-28T22:00:00Z", revision: "abcdef12", objectives: ["Pilota"], summary: "Rapporto",
+    agents: [{ id: "tech", name: "Tecnologia", mission: "Verifica", assessment: "Attività" }], tasks
+  }] }));
   const plan = { enabled: true, wake: "08:00", start: "23:00", idle: 30, interval: 15, cutoff: 60, warning: 60 };
   const now = "2026-12-28T22:00:00Z";
   const state = { plan, revision: 1, night: "2026-12-29", hold: false, now, busy: false,
@@ -460,7 +473,7 @@ test("il superadmin modifica il programma e annulla il preavviso del PC sul pilo
   let revision = 0;
   let paused = false;
   let policy = 0;
-  let taskRevision = 0;
+  const grants = new Map<string, number>();
   const scope = "f".repeat(64);
   const history: object[] = [];
   await page.route("**/platform/agents/execution", route => {
@@ -468,8 +481,9 @@ test("il superadmin modifica il programma e annulla il preavviso del PC sul pilo
       const change = route.request().postDataJSON();
       revision++;
       if (change.id) {
-        expect(change).toMatchObject({ action: "authorize", id: "T001", scope, expected: 0 });
-        taskRevision = revision;
+        expect(change).toMatchObject({ action: "authorize", scope, expected: 0 });
+        expect(grants.has(change.id)).toBe(false);
+        grants.set(change.id, revision);
       } else {
         expect(change).toMatchObject({ action: "pause", expected: policy });
         paused = true;
@@ -481,13 +495,16 @@ test("il superadmin modifica il programma e annulla il preavviso del PC sul pilo
     return route.fulfill({ json: { paused, policy, today: 0, open: false, history, planning: {
       vision:{ goals:"Prima pizzeria",priorities:"P0",constraints:"Pilota" }, visionRevision:0, limitsRevision:0,
       limits:{ total:16, reviews:4, interventions:12, proposals:3, categories:["Grafica"] },
-      history:[], proposals:[], reviews:[], reviewsToday:0, interventionsToday:0, reviewOpen:false, interventionOpen:false,
+      history:[], proposals:[], reviews:[], reviewsToday:0, interventionsToday:0, reviewOpen:false, interventionOpen:true,
       version:0,catalog:""
-    }, tasks: [
-      { revision: taskRevision, scope, waiting: [], eligible: true, task: { id: "T001", title: "Test", priority: "P0",
-        owner: "tech", collaborators: [], criterion: "Verifica", dependencies: "—" },
-        current: taskRevision ? { stage: "authorized" } : undefined }
-    ] } });
+    }, tasks: tasks.map(task => ({
+      task, revision: grants.get(task.id) ?? 0, scope, waiting: task.id === "T032" ? ["T013", "T014"] : [],
+      eligible: task.id !== "T004",
+      delegation: task.id === "T004" ? { kind: "human", human: "Configura i numeri" }
+        : task.id === "T005" ? { kind: "mixed", human: "Ricevi i codici", criterion: "Verifica le scadenze locali" }
+        : { kind: "agent", readOnly: false },
+      current: grants.has(task.id) ? { stage: "authorized" } : undefined
+    })) } });
   });
   await page.route("**/platform/agents/power", route => {
     if (route.request().method() === "POST") {
@@ -511,9 +528,22 @@ test("il superadmin modifica il programma e annulla il preavviso del PC sul pilo
   await execution.getByText("Categorie automatiche · Avvii al giorno").click();
   await expect(execution.getByRole("spinbutton", { name:"Revisioni al giorno" })).toHaveValue("4");
   await execution.locator("summary").filter({ hasText: /^Autorizza$/ }).click();
-  await execution.getByText("P0 · T001 · Test").click();
-  await execution.getByRole("button", { name: "Autorizza" }).click();
+  await expect(execution.getByText("Richiede intervento umano")).toBeVisible();
+  await expect(execution.getByText("In attesa di T013, T014")).toBeVisible();
+  await execution.getByRole("checkbox", { name: "Delegabili ora" }).check();
+  await expect(execution.getByText("Richiede intervento umano")).toHaveCount(0);
+  await execution.getByText("P0 · T005 · Collaudo telefono").click();
+  await expect(execution.getByText("Verifica le scadenze locali")).toBeVisible();
+  await execution.getByRole("button", { name: "Autorizza solo la parte dell’agente" }).click();
   await expect(execution.getByRole("button", { name: "Revoca" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Attività", exact: true }).click();
+  await expect(page.getByText("In coda", { exact: true })).toBeVisible();
+  await page.locator("summary").filter({ hasText: "P1 · T041 Reparti" }).click();
+  await page.getByRole("button", { name: "Autorizza", exact: true }).click();
+  await expect(execution.getByRole("button", { name: "Revoca" })).toHaveCount(2);
+  expect([...grants.keys()]).toEqual(["T005", "T041"]);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await execution.getByRole("button", { name: "Pausa" }).click();
   await expect(execution.getByRole("button", { name: "Riprendi" })).toBeVisible();
   const pc = page.getByRole("region", { name: "PC Andrea" });
