@@ -29,7 +29,7 @@
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/platform-environment.module.css",
-          "digest": "ba0d7c14c713fd33976dca5946763a8d9cdc39b12c8d8d2cf1a01680761d6ae0"
+          "digest": "d41d8b7f3e9e0e7e46bb5f782190bf2d0b1c653444efefb2845d63e6ea6c1515"
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/platform-environment.tsx",
@@ -41,7 +41,7 @@
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
-          "digest": "00c75c7601d22eb11d1c1f15fd9c2ecf74f775158bd02fc89957e8308c1b9c6d"
+          "digest": "4ce67b3eae35e55d9262220aaa6f0172afe149a73fbaf7527dfefeef11c5a73a"
         },
         {
           "path": "apps/client/src/composition/ordering-host.ts",

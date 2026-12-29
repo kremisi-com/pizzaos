@@ -477,6 +477,9 @@ test("SuperAdmin riconosce il Pilot senza aprire destinazioni commerciali", asyn
     await expect(list).toBeHidden();
     await expect(page).toHaveURL(url);
   }
+  await page.route("**/restaurant-onboarding/platform/proposals", route => route.fulfill({ status: 503, json: {} }));
+  await page.goto(adminOrigin + "/piattaforma/proposte?pizzeria=roma");
+  await expect(page.getByLabel("Ambiente: Pilot")).toBeVisible();
   classified = false;
   await page.reload();
   await expect(page.getByLabel("Ambiente: Pilot")).toHaveCount(0);

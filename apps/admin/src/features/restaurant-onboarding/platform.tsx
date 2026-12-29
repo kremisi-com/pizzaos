@@ -260,7 +260,12 @@ export function PrivateProposals({selected}:{selected:string}){
   const {actorId,api,view,readError}=usePlatform();
   if(readError)return <p role="alert">{readError}</p>;
   if(!view||!api.proposals)return <p role="status">Apro le proposte…</p>;
-  return <ProposalCenter key={actorId} api={api.proposals} view={view} selected={selected}/>;
+  return <>
+    {view.releaseTarget && <header className={consoleStyles.header}>
+      <PlatformEnvironment target={view.releaseTarget} />
+    </header>}
+    <ProposalCenter key={actorId} api={api.proposals} view={view} selected={selected}/>
+  </>;
 }
 
 function PeriodForm() {

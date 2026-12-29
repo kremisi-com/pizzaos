@@ -2,7 +2,8 @@
 
 ## Ambiente della console
 
-Il SuperAdmin vede l'ambiente nella testata di ogni sezione di piattaforma.
+Il SuperAdmin vede l'ambiente nella testata di ogni sezione di piattaforma,
+anche nella pagina dedicata alle proposte private.
 Aprendo il selettore consulta Pilot, Sandbox e Produzione con i rispettivi
 domini a regime. Le destinazioni inattive restano prive di collegamenti.
 La lettura della piattaforma fornisce `releaseTarget` dal servizio.

@@ -32,6 +32,7 @@
 .control[open] svg { transform: rotate(180deg); }
 
 .control ul {
+  box-sizing: border-box;
   position: absolute;
   inset-inline-end: 0;
   width: min(290px, 88vw);
