@@ -18,7 +18,7 @@ const test = base.extend<{ promotionService: void }>({
     const service = fork("../../tests/fixtures/individual-service.ts", {
       cwd: "services/checkout-api", execArgv: ["--import", "tsx"],
       env: { ...process.env, TSX_TSCONFIG_PATH: "../../tests/fixtures/tsconfig.json",
-        PIZZAOS_E2E_SERVICE_PORT: url.port, PIZZAOS_E2E_PROMOTION_BANNERS: "1" },
+        PIZZAOS_E2E_SERVICE_PORT: url.port, PIZZAOS_E2E_PROMOTION_BANNERS: "1", PIZZAOS_E2E_PRIOR_COMPLETION: "alice" },
     });
     const exited = once(service, "exit");
     try {

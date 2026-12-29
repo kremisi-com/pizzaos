@@ -10,7 +10,7 @@ export default defineConfig({ ...checkout, testMatch: ["checkout-profile.spec.ts
     {
       command: "pnpm --filter @pizzaos/checkout-api exec tsx ../../tests/fixtures/individual-service.ts",
       url: `${serviceOrigin}/health`,
-      env: { PIZZAOS_E2E_SERVICE_PORT: "3984", PIZZAOS_E2E_EMPTY_CONTACT: "1" },
+      env: { PIZZAOS_E2E_SERVICE_PORT: "3984", PIZZAOS_E2E_EMPTY_CONTACT: "1", PIZZAOS_E2E_PRIOR_COMPLETION: "bob" },
       timeout: 60_000,
       reuseExistingServer: false,
     },

@@ -128,6 +128,9 @@ test("checkout reale, avanzamento, storico e riordino mantengono un solo ordine"
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`ordine-in-corso-${width}.png`), fullPage: true });
   }
+  const before = await page.request.get(clientOrigin + "/api/pilot/v1/pilot/stores/roma/customer-communications");
+  expect(await before.json()).toMatchObject({ eligible: false, answered: false });
+  await expect(page.getByRole("form", { name: /Offerte e promozioni/ })).toHaveCount(0);
   for (const action of ["accept", "prepare", "ready", "complete"]) {
     const changed = await page.request.post(`${serviceOrigin}/v1/pilot/orders/${order.id}/actions`, {
       headers: { "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters", "x-pizzaos-origin": clientOrigin, origin: clientOrigin, cookie: "pizzaos-e2e-actor=operator" }, data: { action }

@@ -141,7 +141,7 @@ const memberships = createCustomerMembershipService({ repository: operational.re
   async refund(reference) { const value = membershipPayments.get(reference); if (!value) throw new Error("Pagamento fixture non trovato"); value.status = "refunded"; return value; }
 } });
 const engagementRepository = createMemoryEngagementRepository((storeId, customerId) =>
-  storeId === "roma" && ["alice", "bob"].includes(customerId) || Object.values(state.orders).some(order =>
+  storeId === "roma" && process.env.PIZZAOS_E2E_PRIOR_COMPLETION === customerId || Object.values(state.orders).some(order =>
     order.customerId === customerId && order.storeId === storeId && order.status === "completed" && !order.operator && !order.simulatedCard));
 const directory: CustomerDirectory = {
   async authorize(actor, storeId) { await service.menu?.imageAccess(actor, storeId); },
