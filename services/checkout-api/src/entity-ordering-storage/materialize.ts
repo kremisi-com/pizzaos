@@ -1,3 +1,4 @@
+import { marketingNoticeVersion } from "@pizzaos/domain";
 import { createHash } from "node:crypto";
 import type { OrderingSql } from "./sql";
 import { createDefaultWeeklyOrderSchedule, type IndividualStore } from "@pizzaos/domain";
@@ -136,8 +137,14 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   const reading = phase === "read";
   if ("storeId" in selection && selection.storeId) storeIds.add(selection.storeId);
   if (selection.kind === "store" && selection.operation === "duplicate" && selection.sourceStoreId) storeIds.add(selection.sourceStoreId);
-  if (selection.kind === "promotions" && ["completions", "automatic-coupon"].includes(selection.operation)) {
-    for (const id of await ids("SELECT id FROM ordering_entity_order_index WHERE store_id=$1 AND status='completed'" + (selection.customerId ? " AND customer_id=$2" : ""), selection.customerId ? [selection.storeId, selection.customerId] : [selection.storeId], "marketing-completions")) orderIds.add(id);
+  const profiling = selection.kind === "promotions" && (selection.operation === "completions" || selection.operation === "automatic-coupon" && selection.profiling);
+  if (profiling) {
+    for (const id of await ids(`SELECT o.id FROM ordering_entity_order_index o
+      JOIN customer_engagement_documents d ON d.kind='preferences' AND d.document->>'storeId'=o.store_id
+        AND d.document->>'customerId'=o.customer_id AND d.document->'version'=to_jsonb($2::integer)
+        AND d.document#>'{preferences,profiling}'='true'::jsonb
+      WHERE o.store_id=$1 AND o.status='completed' AND ($3::text IS NULL OR o.customer_id=$3)`,
+      [selection.storeId, marketingNoticeVersion, selection.customerId ?? null], "marketing-completions")) orderIds.add(id);
   }
   if ("orderId" in selection && selection.orderId && selection.kind !== "email") orderIds.add(selection.orderId);
   if (reading && selection.kind === "group" && selection.operation === "tenant") {
@@ -474,7 +481,8 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     }
     benefitsByStore[storeId] = { storeId, customerId, couponUsage, wallets, ...(erasurePending ? { erasurePending } : {}) };
     if (selection.kind === "promotions" && selection.operation === "wallet" && customerId) await loadRows("ordering-promotions-movements", "store_id=$2 AND customer_id=$3", [storeId, customerId]);
-    if (selection.kind === "analytics" || selection.kind === "promotions" && ["completions", "automatic-coupon"].includes(selection.operation)) await loadRows("ordering-analytics-entries", "store_id=$2", [storeId]);
+    if (selection.kind === "analytics") await loadRows("ordering-analytics-entries", "store_id=$2", [storeId]);
+    if (profiling) await loadRows("ordering-analytics-entries", "store_id=$2 AND order_id=ANY($3::text[])", [storeId, [...orderIds]]);
     if (selection.kind === "email-list") {
       await loadRows("ordering-operationalEmails-messages", "store_id=$2", [storeId]);
       await loadRows("ordering-operationalEmails-revisions", "store_id=$2", [storeId]);

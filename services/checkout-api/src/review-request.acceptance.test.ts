@@ -33,7 +33,7 @@ function fixture() {
   const options = { repository, sender, directory, admit, now: () => time };
   const service = createReviewRequestService(options);
   const order = (overrides: Partial<ReviewOrderCompletion> = {}): ReviewOrderCompletion => ({ orderId: "order-1", storeId: "store-a", customerId: alice.id, customerName: "Alice", storeName: "Sede A", timeZone: "Europe/Rome", completedAt: time.toISOString(), ...overrides });
-  const consent = (email: boolean, push = false, storeId = "store-a", customerId = alice.id) => repository.transact("preferences", JSON.stringify([storeId, customerId]), { storeId, customerId, preferences: { email, push } }, row => { row.preferences = { email, push }; });
+  const consent = (email: boolean, push = false, storeId = "store-a", customerId = alice.id) => repository.transact("preferences", JSON.stringify([storeId, customerId]), { storeId, customerId, version: 1, preferences: { email, push } }, row => { row.preferences = { email, push }; });
   const enable = (storeId = "store-a") => service.saveConfiguration(admin, storeId, { enabled: { expected: false, value: true }, googleReviewUrl: { expected: null, value: url } });
   const request = () => {
     const admitted = admit.mock.calls.at(-1);

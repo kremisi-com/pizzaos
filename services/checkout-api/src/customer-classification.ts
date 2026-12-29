@@ -1,3 +1,4 @@
+import { marketingNoticeVersion } from "@pizzaos/domain";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { CustomerClassification, CustomerClassificationWorkspace, CustomerFieldChange, IndividualActor, IndividualLine, IndividualProduct, IndividualStore } from "@pizzaos/domain";
 import type { OrderingService, OrderingState } from "./ordering-contract";
@@ -7,7 +8,7 @@ export const linkedCustomerAccountsSql = `
   SELECT customer_id FROM ordering_entity_order_index WHERE store_id=$1
   UNION SELECT customer_id FROM ordering_entity_records WHERE namespace='ordering-customerMemberships' AND store_id=$1
   UNION SELECT document->>'customerId' FROM customer_engagement_documents WHERE kind='preferences'
-    AND document->>'storeId'=$1 AND (document#>>'{preferences,email}'='true' OR document#>>'{preferences,push}'='true')
+    AND document->>'storeId'=$1 AND document->'version'=to_jsonb(${marketingNoticeVersion}::integer) AND (document#>>'{preferences,email}'='true' OR document#>>'{preferences,push}'='true')
   UNION SELECT jsonb_object_keys(document->'value'->'customers') FROM ordering_entity_records
     WHERE namespace='ordering-storeClassification' AND id=$1
 `;

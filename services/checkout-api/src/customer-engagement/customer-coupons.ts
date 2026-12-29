@@ -64,7 +64,7 @@ export function createCustomerCouponGateway(options: { repository: OrderingRepos
         const instant = now();
         return automaticCouponIn(state, { storeId, couponId, customerId, requestId, startsAt: instant.toISOString(),
           endsAt: new Date(instant.getTime() + validityDays * 86400000).toISOString(), expectedLastCompletedOrderId: input.expectedLastCompletedOrderId });
-      }, { kind: "promotions", operation: "automatic-coupon", storeId, customerId, couponId, marketingChannel: input.channel, at: now().toISOString() });
+      }, { kind: "promotions", operation: "automatic-coupon", storeId, customerId, couponId, marketingChannel: input.channel, profiling: !!input.expectedLastCompletedOrderId, at: now().toISOString() });
     },
     async list(actor, storeId) {
       return readOrdering(options.repository, (state: CouponState) => {

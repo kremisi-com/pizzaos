@@ -12,17 +12,13 @@ export function validBirthday(value: unknown): value is string {
     .toISOString().slice(5, 10) === match[2] + "-" + match[1];
 }
 export interface CustomerAccountProfile {
-  name: string; email: string; phone: string; birthDate: string | null; billing: CustomerBilling | null;
-  /** DD/MM only. Grants are independent of promotional channels. */
-  birthdayForPizzaOS?: boolean; birthdayStores?: string[];
+  name: string; email: string; phone: string; billing: CustomerBilling | null;
   accessMethods?: ("google" | "email")[];
   phoneVerificationStatus?: "legacy" | "verified" | "missing";
   phoneVerificationChannels?: import("./phone-verification").PhoneVerificationChannel[];
 }
 export interface CustomerProfileMutation {
   name?: CustomerFieldChange<string>; phone?: CustomerFieldChange<string>;
-  birthDate?: CustomerFieldChange<string | null>; birthdayForPizzaOS?: CustomerFieldChange<boolean>;
-  birthdayStores?: CustomerFieldChange<string[]>;
   billing?: CustomerFieldChange<CustomerBilling | null>;
   phoneVerificationId?: string;
 }
@@ -31,8 +27,22 @@ export interface CustomerProfileApi {
   save(input: CustomerProfileMutation): Promise<CustomerAccountProfile>;
 }
 export interface CustomerCommunicationPreferences { email: boolean; push: boolean; }
-export interface CustomerCommunicationMutation {
-  email?: CustomerFieldChange<boolean>; push?: CustomerFieldChange<boolean>;
+export const marketingNoticeVersion = 1;
+export interface StoreMarketingChoices extends CustomerCommunicationPreferences {
+  profiling: boolean;
+  birthday: { consent: true; dayMonth: string } | null;
+  answered: boolean;
+}
+export interface StoreMarketingPreferences extends StoreMarketingChoices {
+  customerId: string; storeId: string; revision: number; eligible: boolean;
+  version: typeof marketingNoticeVersion; pizzaosMarketing: false;
+}
+/** Only intentional changes. Null revokes birthday consent and removes the date. */
+export type CustomerCommunicationMutation = {
+  [K in keyof StoreMarketingChoices]?: CustomerFieldChange<StoreMarketingChoices[K]>;
+};
+export interface StoreMarketingCommand extends CustomerCommunicationMutation {
+  customerId: string; storeId: string; revision: number; version: typeof marketingNoticeVersion;
 }
 export interface CustomerCoupon {
   id: string; code: string; kind: "percent" | "fixed"; value: number; startsAt: string | null; endsAt: string | null;
@@ -40,7 +50,7 @@ export interface CustomerCoupon {
 }
 export interface CustomerDirectoryEntry {
   id: string; name: string; email: string; phone: string; birthDate: string | null;
-  communications: CustomerCommunicationPreferences;
+  birthdayRevision: number; communications: CustomerCommunicationPreferences;
 }
 export type CustomerCampaignChannel = "email" | "push";
 interface CampaignPromotionFields {
@@ -59,8 +69,8 @@ export interface CustomerBirthdayCampaign {
   revision: number; enabled: boolean; title: string; body: string; couponId: string | null; daysBefore: number; daysAfter: number;
 }
 export interface CustomerEngagementApi {
-  preferences(storeId: string): Promise<CustomerCommunicationPreferences>;
-  savePreferences(storeId: string, input: CustomerCommunicationMutation): Promise<CustomerCommunicationPreferences>;
+  preferences(storeId: string): Promise<StoreMarketingPreferences>;
+  savePreferences(storeId: string, input: StoreMarketingCommand): Promise<StoreMarketingPreferences>;
   coupons(storeId: string): Promise<CustomerCoupon[]>;
 }
 export interface CustomerMarketingApi {
@@ -73,7 +83,7 @@ export interface CustomerMarketingApi {
   reviewRequest(storeId: string): Promise<CustomerReviewRequestConfiguration>;
   saveReviewRequest(storeId: string, input: CustomerReviewRequestMutation): Promise<CustomerReviewRequestConfiguration>;
   customers(storeId: string): Promise<CustomerDirectoryEntry[]>;
-  correctBirthDate(storeId: string, customerId: string, input: CustomerFieldChange<string | null>): Promise<CustomerDirectoryEntry>;
+  correctBirthDate(storeId: string, customerId: string, input: CustomerFieldChange<string | null> & { revision: number }): Promise<CustomerDirectoryEntry>;
   assignCoupon(storeId: string, couponId: string, customerId: string, requestId: string): Promise<void>;
   campaigns(storeId: string): Promise<CustomerCampaign[]>;
   saveCampaign(storeId: string, input: CustomerCampaignInput): Promise<CustomerCampaign>;

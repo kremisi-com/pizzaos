@@ -13,26 +13,26 @@ import styles from "./customer-marketing.module.css";
 function BirthDateCorrection({ api, storeId, customer, onUpdated }: {
   api: CustomerMarketingApi; storeId: string; customer: CustomerDirectoryEntry; onUpdated(value: CustomerDirectoryEntry): void;
 }) {
-  const initial = useMemo(() => ({ revision: 0, birthDate: customer.birthDate }), [customer.birthDate]);
+  const initial = useMemo(() => ({ revision: customer.birthdayRevision, birthDate: customer.birthDate }), [customer.birthDate, customer.birthdayRevision]);
   const mounted = useRef(true); const toast = useAdminToast();
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const editor = useCommercialDraft(initial, {
     keys: ["birthDate"], hasIdentity: () => true,
     valid: value => validBirthday(value.birthDate),
-    command: (baseline, draft) => ({ expected: baseline.birthDate, value: draft.birthDate }),
+    command: (baseline, draft) => ({ revision: baseline.revision, expected: baseline.birthDate, value: draft.birthDate }),
     save: async change => {
       const saved = await api.correctBirthDate(storeId, customer.id, change);
       if (mounted.current) { onUpdated(saved); toast("Data di nascita corretta.", "success"); }
-      return { revision: 0, birthDate: saved.birthDate };
+      return { revision: saved.birthdayRevision, birthDate: saved.birthDate };
     },
     load: async () => {
       const remote = (await api.customers(storeId)).find(value => value.id === customer.id);
-      return remote ? { revision: 0, birthDate: remote.birthDate } : null;
+      return remote ? { revision: remote.birthdayRevision, birthDate: remote.birthDate } : null;
     }
   });
   return <section><label>Compleanno (GG/MM)<input type="text" maxLength={5} value={editor.snapshot.draft.birthDate ?? ""} onChange={event => editor.change("birthDate", event.target.value || null)} /></label>
     <button type="button" disabled={!editor.snapshot.hasUnsavedChanges || editor.snapshot.state === "saving" || editor.snapshot.state === "conflict" || editor.snapshot.state === "uncertain"} onClick={() => {
-      if (window.confirm("Confermi la correzione della data di nascita? La modifica viene registrata sul profilo del cliente.")) editor.flush();
+      if (window.confirm("Confermi la correzione della data di nascita? La modifica riguarda solo questa sede.")) editor.flush();
     }}>Conferma correzione</button>
     <CommercialSaveStatus snapshot={editor.snapshot} controller={editor.controller} />
   </section>;

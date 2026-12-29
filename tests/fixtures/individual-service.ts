@@ -140,7 +140,9 @@ const memberships = createCustomerMembershipService({ repository: operational.re
   async cancel(reference) { const value = membershipPayments.get(reference); if (!value) throw new Error("Pagamento fixture non trovato"); value.cancelAtPeriodEnd = true; return value; },
   async refund(reference) { const value = membershipPayments.get(reference); if (!value) throw new Error("Pagamento fixture non trovato"); value.status = "refunded"; return value; }
 } });
-const engagementRepository = createMemoryEngagementRepository();
+const engagementRepository = createMemoryEngagementRepository((storeId, customerId) =>
+  storeId === "roma" && ["alice", "bob"].includes(customerId) || Object.values(state.orders).some(order =>
+    order.customerId === customerId && order.storeId === storeId && order.status === "completed" && !order.operator && !order.simulatedCard));
 const directory: CustomerDirectory = {
   async authorize(actor, storeId) { await service.menu?.imageAccess(actor, storeId); },
   async customer(id) { return Object.values(actors).find(actor => actor.id === id) ?? null; },
@@ -153,9 +155,7 @@ const directory: CustomerDirectory = {
   },
   async store(storeId) { const value = await service.catalog(storeId); return { timeZone: value.timeZone ?? "Europe/Rome" }; }
 };
-const profiles = createCustomerProfileService({ repository: profileRepository, onBirthDateChanged: customerId => engagement.customerProfileChanged(customerId), authorizeCorrection: async (actor, storeId, customerId) => {
-  await directory.authorize(actor, storeId); if (!(await directory.customers(storeId)).some(value => value.id === customerId)) throw new Error("Cliente non collegato");
-} });
+const profiles = createCustomerProfileService({ repository: profileRepository });
 const campaignLinks: { channel: string; url: string }[] = [];
 const engagement = createCustomerEngagementService({ repository: engagementRepository, profiles, directory,
   coupons: createCustomerCouponGateway({ repository: operational.repository, superadminEmails: [actors.superadmin.email] }),

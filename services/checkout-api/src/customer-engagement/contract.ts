@@ -1,4 +1,4 @@
-import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerCampaignDelivery, CustomerCampaignInput, CustomerCommunicationMutation, CustomerCommunicationPreferences, CustomerCoupon, CustomerDirectoryEntry, CustomerFieldChange, CustomerOfMonthConfiguration, CustomerOfMonthMutation, CustomerOfMonthResult, IndividualActor } from "@pizzaos/domain";
+import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerCampaignDelivery, CustomerCampaignInput, StoreMarketingPreferences, StoreMarketingCommand, CustomerCoupon, CustomerDirectoryEntry, CustomerFieldChange, CustomerOfMonthConfiguration, CustomerOfMonthMutation, CustomerOfMonthResult, IndividualActor } from "@pizzaos/domain";
 import type { CustomerProfileService } from "../customer-profile";
 import type { CustomerOfMonthGateway } from "./customer-of-month-model";
 import type { CampaignPromotionTarget, EngagementRepository } from "./repository";
@@ -45,11 +45,11 @@ export interface CustomerEngagementService {
   reviewRequest(actor: IndividualActor | null, storeId: string): Promise<import("@pizzaos/domain").CustomerReviewRequestConfiguration>;
   saveReviewRequest(actor: IndividualActor | null, storeId: string, input: import("@pizzaos/domain").CustomerReviewRequestMutation): Promise<import("@pizzaos/domain").CustomerReviewRequestConfiguration>;
   runReviewRequest(storeId: string, requestId: string): Promise<string | null>;
-  preferences(actor: IndividualActor | null, storeId: string): Promise<CustomerCommunicationPreferences>;
-  savePreferences(actor: IndividualActor | null, storeId: string, input: CustomerCommunicationMutation): Promise<CustomerCommunicationPreferences>;
+  preferences(actor: IndividualActor | null, storeId: string): Promise<StoreMarketingPreferences>;
+  savePreferences(actor: IndividualActor | null, storeId: string, input: StoreMarketingCommand): Promise<StoreMarketingPreferences>;
   coupons(actor: IndividualActor | null, storeId: string): Promise<CustomerCoupon[]>;
   customers(actor: IndividualActor | null, storeId: string): Promise<CustomerDirectoryEntry[]>;
-  correctBirthDate(actor: IndividualActor | null, storeId: string, customerId: string, input: CustomerFieldChange<string | null>): Promise<CustomerDirectoryEntry>;
+  correctBirthDate(actor: IndividualActor | null, storeId: string, customerId: string, input: CustomerFieldChange<string | null> & { revision: number }): Promise<CustomerDirectoryEntry>;
   assignCoupon(actor: IndividualActor | null, storeId: string, couponId: string, customerId: string, requestId: string): Promise<void>;
   campaigns(actor: IndividualActor | null, storeId: string): Promise<CustomerCampaign[]>;
   saveCampaign(actor: IndividualActor | null, storeId: string, input: CustomerCampaignInput): Promise<CustomerCampaign>;
@@ -61,5 +61,4 @@ export interface CustomerEngagementService {
   dispatch(storeId: string, campaignId: string): Promise<void>;
   runBirthdays(storeId: string): Promise<void>;
   nextBirthdayRun(storeId: string): Promise<string>;
-  customerProfileChanged(customerId: string): Promise<void>;
 }

@@ -25,6 +25,7 @@ export interface OperationalOrdersScreenProps {
   refreshVersion?: number;
   connection?: string;
   onReorder?: (order: IndividualOrder) => Promise<void>;
+  renderPreferences?: (customerId: string, store: Pick<IndividualStore, "id" | "name">) => ReactNode;
   renderAdditions?: (order: IndividualOrder, onChanged: () => Promise<void>) => ReactNode;
   renderPaymentRecovery?: (order: IndividualOrder, onChanged: () => Promise<void>) => ReactNode;
 }
@@ -62,10 +63,12 @@ function orderDate(order: IndividualOrder) {
   return `${day} - ${time}`;
 }
 
-export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, trackingRefreshVersion = 0, refreshVersion = 0, connection = "", onReorder, renderAdditions, renderPaymentRecovery }: OperationalOrdersScreenProps) {
+export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, trackingRefreshVersion = 0, refreshVersion = 0, connection = "", onReorder, renderPreferences, renderAdditions, renderPaymentRecovery }: OperationalOrdersScreenProps) {
   const [session, setSession] = useState<IndividualSession | null>(null);
   const [orders, setOrders] = useState<IndividualOrder[]>([]);
-  const [stores, setStores] = useState<Pick<IndividualStore, "id" | "contactEmail" | "contactPhone" | "latitude" | "longitude">[]>([]);
+  const [storeReadFailed, setStoreReadFailed] = useState(false);
+  const [storeRetry, setStoreRetry] = useState(0);
+  const [stores, setStores] = useState<Pick<IndividualStore, "id" | "name" | "contactEmail" | "contactPhone" | "latitude" | "longitude">[]>([]);
   const riderSimulation = useRiderSimulation(trackingApi ? session?.actor?.id ?? null : null);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -136,12 +139,13 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
   useEffect(() => {
     if (!session?.actor) return;
     let active = true;
+    setStoreReadFailed(false);
     void api.stores().then(stores => {
-      if (active) setStores(stores.map(({ id, contactEmail, contactPhone, latitude, longitude }) => ({ id, contactEmail, contactPhone, latitude, longitude })));
+      if (active) setStores(stores.map(({ id, name, contactEmail, contactPhone, latitude, longitude }) => ({ id, name, contactEmail, contactPhone, latitude, longitude })));
     })
-      .catch(() => { /* Contact links are optional; purchased snapshots remain available. */ });
+      .catch(() => { if (active) setStoreReadFailed(true); });
     return () => { active = false; };
-  }, [api, session?.actor]);
+  }, [api, session?.actor, storeRetry]);
   useEffect(() => {
     if (lastRefresh.current === refreshVersion) return;
     lastRefresh.current = refreshVersion;
@@ -254,6 +258,11 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
       {connection && <p className={styles.message} role="status">{connection}</p>}
       {reordered && <div className={poc.reorderNotice} role="status"><span className={poc.reorderNoticeText}>Carrello pronto.</span><a className={poc.reorderNoticeLink} href="/ordina/carrello">Vai al carrello</a></div>}
       {pushApi && notificationOrder && <OrderPushPrompt key={`${session.actor.id}-${notificationOrder.id}`} api={pushApi} accountId={session.actor.id} storeId={notificationOrder.storeId} orderId={notificationOrder.id} recovery />}
+      {renderPreferences && storeReadFailed && history.some(order => order.status === "completed") &&
+        <Button type="button" variant="secondary" onClick={() => setStoreRetry(value => value + 1)}>Riprova a caricare le pizzerie</Button>}
+      {renderPreferences && stores.filter(store => history.some(order => order.storeId === store.id && order.status === "completed"
+        && order.customerId === session.actor?.id && !order.operator && !order.simulatedCard))
+        .map(store => renderPreferences(session.actor!.id, store))}
       <div className={styles.content}>
         {active.map(order => <article tabIndex={-1} id={`ordine-${encodeURIComponent(order.id)}`} key={order.id} className={`${poc.activeOrderSection} ${styles.active}`} aria-label={`Ordine in corso ${order.id}`}>
           <div className={styles.cardHeading}><span className={styles.reference}>{orderDate(order)}</span><Badge tone="neutral">In corso</Badge></div>

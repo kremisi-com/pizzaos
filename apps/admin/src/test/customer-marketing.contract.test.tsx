@@ -185,7 +185,7 @@ describe("marketing operativo: autosalvataggio e conferme", () => {
 
   it("la directory corregge la nascita con precondizione originale e non ripropone coupon personali come template", async () => {
     const f = fixture(); vi.spyOn(window, "confirm").mockReturnValue(true);
-    const customer: CustomerDirectoryEntry = { id: "alice", name: "Alice", email: "alice@example.test", phone: "3331111111", birthDate: "28/02", communications: { email: true, push: false } };
+    const customer: CustomerDirectoryEntry = { id: "alice", name: "Alice", email: "alice@example.test", phone: "3331111111", birthDate: "28/02", birthdayRevision: 3, communications: { email: true, push: false } };
     vi.mocked(f.api.customers).mockResolvedValue([customer, { ...customer, id: "bob", name: "Bob", email: "bob@example.test", birthDate: null }]);
     vi.mocked(f.api.correctBirthDate).mockResolvedValue({ ...customer, birthDate: "01/03" });
     const classification = { classification: vi.fn(async () => ({ tags: [], customers: {} })), saveClassification: vi.fn(), saveTag: vi.fn() };
@@ -199,7 +199,7 @@ describe("marketing operativo: autosalvataggio e conferme", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Gestisci Alice" }));
     const birth = screen.getByLabelText("Compleanno (GG/MM)"); fireEvent.change(birth, { target: { value: "01/03" } });
     fireEvent.click(screen.getByRole("button", { name: "Conferma correzione" }));
-    await waitFor(() => expect(f.api.correctBirthDate).toHaveBeenCalledWith("store-a", "alice", { expected: "28/02", value: "01/03" }));
+    await waitFor(() => expect(f.api.correctBirthDate).toHaveBeenCalledWith("store-a", "alice", { revision: 3, expected: "28/02", value: "01/03" }));
     await screen.findByText("01/03");
     const coupons = screen.getByLabelText<HTMLSelectElement>("Coupon da assegnare al cliente");
     expect([...coupons.options].map(option => option.value)).toEqual(["", "coupon-a"]);

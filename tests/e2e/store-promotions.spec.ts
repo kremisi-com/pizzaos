@@ -184,7 +184,7 @@ test("il banner apre la categoria e resta raggiungibile da una campagna email qu
     await operator.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin }]);
     await customer.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin }]);
     const consent = await customer.request.patch(`${clientOrigin}/api/pilot/v1/pilot/stores/roma/customer-communications`, {
-      headers: { origin: clientOrigin }, data: { email: { expected: false, value: true } }
+      headers: { origin: clientOrigin }, data: { version: 1, revision: 0, customerId: "alice", storeId: "roma", email: { expected: false, value: true } }
     });
     expect(consent.ok(), await consent.text()).toBe(true);
     const admin = await operator.newPage();

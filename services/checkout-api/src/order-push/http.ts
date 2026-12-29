@@ -17,6 +17,19 @@ export function registerOrderPushRoutes(app: FastifyInstance, options: {
     if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(key => !keys.includes(key))) throw new OrderingError("invalid_input", "Controlla i dati delle notifiche.");
     return value as Record<string, unknown>;
   }
+  function marketing(request: FastifyRequest) {
+    const { purpose } = request.query as Record<string, unknown>;
+    if (purpose === undefined) return false;
+    if (purpose !== "marketing" || request.url.startsWith("/v1/pilot/rider/")) throw new OrderingError("invalid_input", "Scopo notifiche non valido.");
+    return true;
+  }
+  async function mutationContext(request: FastifyRequest, body: Record<string, unknown>) {
+    const current = await context(request);
+    if (marketing(request) && current.actor && current.actor.id !== body.expectedCustomerId) {
+      throw new OrderingError("forbidden", "Account cambiato. Ricarica le preferenze.");
+    }
+    return current;
+  }
   function string(value: unknown, max = 4096): string {
     if (typeof value !== "string" || !value || value.length > max) throw new OrderingError("invalid_input", "Controlla i dati delle notifiche.");
     return value;
@@ -24,21 +37,21 @@ export function registerOrderPushRoutes(app: FastifyInstance, options: {
   for (const base of ["/v1/pilot/push", "/v1/pilot/rider/push"]) {
   app.get(base, async (request, reply) => {
     reply.header("cache-control", "no-store");
-    const query = fields(request.query, ["storeId", "endpoint"]);
-    return options.push.configuration(await context(request), string(query.storeId, 200), query.endpoint === undefined ? undefined : string(query.endpoint));
+    const query = fields(request.query, ["storeId", "endpoint", "purpose"]);
+    return options.push.configuration(await context(request), string(query.storeId, 200), query.endpoint === undefined ? undefined : string(query.endpoint), marketing(request));
   });
   app.post(base + "/subscriptions", { bodyLimit: 8192 }, async (request, reply) => {
     reply.header("cache-control", "no-store");
-    const body = fields(request.body, ["storeId", "subscription"]);
+    const body = fields(request.body, ["storeId", "subscription", ...(marketing(request) ? ["expectedCustomerId"] : [])]);
     const input = fields(body.subscription, ["endpoint", "keys"]); const keys = fields(input.keys, ["p256dh", "auth"]);
     const subscription: PushSubscriptionData = { endpoint: string(input.endpoint), keys: { p256dh: string(keys.p256dh, 100), auth: string(keys.auth, 100) } };
-    await options.push.subscribe(await context(request), string(body.storeId, 200), subscription);
+    await options.push.subscribe(await mutationContext(request, body), string(body.storeId, 200), subscription, marketing(request));
     return reply.code(204).send();
   });
   app.post(base + "/unsubscribe", { bodyLimit: 8192 }, async (request, reply) => {
     reply.header("cache-control", "no-store");
-    const body = fields(request.body, ["storeId", "endpoint"]);
-    await options.push.unsubscribe(await context(request), string(body.storeId, 200), string(body.endpoint));
+    const body = fields(request.body, ["storeId", "endpoint", ...(marketing(request) ? ["expectedCustomerId"] : [])]);
+    await options.push.unsubscribe(await mutationContext(request, body), string(body.storeId, 200), string(body.endpoint), marketing(request));
     return reply.code(204).send();
   });
   }

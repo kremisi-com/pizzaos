@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { createFieldEditor, type FieldMutation } from "./autosave";
 
 /** Mount with a key equal to account/store identity. No editor may cross a resource switch. */
-export function useFieldEditor<T extends object>(read: () => Promise<T>, write: (input: FieldMutation<T>) => Promise<T>, refreshVersion = 0) {
+export function useFieldEditor<T extends object>(read: () => Promise<T>, write: (input: FieldMutation<T>, baseline: T) => Promise<T>, refreshVersion = 0) {
   const editor = useMemo(() => createFieldEditor(read, write), [read, write]);
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
   const lifecycle = useRef({ editor, token: 0 });

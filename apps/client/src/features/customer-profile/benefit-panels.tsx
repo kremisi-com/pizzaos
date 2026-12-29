@@ -1,11 +1,8 @@
 "use client";
 import { PizzaLoading } from "@/features/loading";
-import type { CustomerCommunicationPreferences, CustomerCoupon, CustomerEngagementApi, CustomerMembership, CustomerMembershipApi, CustomerOfMonthOffer, CustomerPlan, OrderPushApi } from "@pizzaos/domain";
+import type { CustomerCoupon, CustomerEngagementApi, CustomerMembership, CustomerMembershipApi, CustomerOfMonthOffer, CustomerPlan, OrderPushApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IndividualStripeFields, type ConfirmIndividualPayment } from "../individual-ordering";
-import type { FieldMutation } from "./autosave";
-import { SaveStatus } from "./account-panels";
-import { useFieldEditor } from "./use-field-editor";
 import styles from "./profile.module.css";
 
 const money = (value: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(value / 100);
@@ -71,24 +68,12 @@ export function ProfileMonthlyOffers({ readAwards, storeId, timeZone = "Europe/R
   </section>;
 }
 
-export function ProfileCommunications({ api, storeId, refreshVersion, onPending }: { api: CustomerEngagementApi; storeId: string; refreshVersion: number; onPending?: (pending: boolean) => void }) {
-  const read = useCallback(() => api.preferences(storeId), [api, storeId]);
-  const write = useCallback((input: FieldMutation<CustomerCommunicationPreferences>) => api.savePreferences(storeId, input), [api, storeId]);
-  const { editor, state } = useFieldEditor(read, write, refreshVersion);
-  useEffect(() => { onPending?.(editor.hasPending()); }, [editor, state, onPending]);
-  return <div className={styles.form}><h3>Offerte e promozioni</h3><p>Le preferenze riguardano questa pizzeria. Gli aggiornamenti degli ordini restano separati.</p>
-    {state.value && <>{(["email", "push"] as const).map(channel => <label className={styles.check} key={channel}>
-      <input type="checkbox" checked={state.value?.[channel] ?? false} onChange={event => { editor.edit(channel, event.target.checked); editor.save(channel); }} />
-      {channel === "email" ? "Offerte via email" : "Offerte via push"}</label>)}</>}
-    <SaveStatus state={state} retry={editor.retry} discard={editor.discardConflict} />
-  </div>;
-}
 function pushData(subscription: PushSubscription) {
   const value = subscription.toJSON();
   if (!value.endpoint || !value.keys?.p256dh || !value.keys.auth) throw new Error("Iscrizione non disponibile.");
   return { endpoint: value.endpoint, keys: { p256dh: value.keys.p256dh, auth: value.keys.auth } };
 }
-export function ProfileOrderPush({ api, storeId }: { api: OrderPushApi; storeId: string }) {
+export function ProfileOrderPush({ api, storeId, marketing = false }: { api: OrderPushApi; storeId: string; marketing?: boolean }) {
   const [status, setStatus] = useState("Caricamento notifiche…"); const [subscribed, setSubscribed] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [retry, setRetry] = useState(0);
   const [supported, setSupported] = useState(false); const live = useRef(true);
@@ -110,9 +95,10 @@ export function ProfileOrderPush({ api, storeId }: { api: OrderPushApi; storeId:
     try {
       if (subscribed) {
         const registration = await navigator.serviceWorker.getRegistration("/"); const subscription = await registration?.pushManager.getSubscription();
-        if (subscription) await api.unsubscribe(storeId, subscription.endpoint);
+        if (live.current && subscription) await api.unsubscribe(storeId, subscription.endpoint);
       } else {
         const permission = await Notification.requestPermission();
+        if (!live.current) return;
         if (permission !== "granted") { if (live.current) setStatus("Consenso notifiche non concesso. Controlla le impostazioni del browser."); return; }
         const registration = await navigator.serviceWorker.register("/order-push-sw.js", { scope: "/" });
         await navigator.serviceWorker.ready;
@@ -120,14 +106,15 @@ export function ProfileOrderPush({ api, storeId }: { api: OrderPushApi; storeId:
         const decoded = atob(configuration.publicKey.replace(/-/g, "+").replace(/_/g, "/"));
         const applicationServerKey = Uint8Array.from(decoded, char => char.charCodeAt(0)).buffer;
         const subscription = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
-        await api.subscribe(storeId, pushData(subscription));
+        if (live.current) await api.subscribe(storeId, pushData(subscription));
       }
       if (live.current) setRetry(value => value + 1);
     } catch (value) { if (live.current) setError(failure(value)); }
     finally { if (live.current) setBusy(false); }
   }
-  return <div className={styles.form}><h3>Aggiornamenti degli ordini</h3><p role="status">{status}</p>
-    {supported && <button type="button" disabled={busy} onClick={() => void toggle()}>{subscribed ? "Disattiva notifiche ordine" : "Attiva notifiche ordine"}</button>}
+  return <div className={styles.form}><h3>{marketing ? "Offerte push su questo dispositivo" : "Aggiornamenti degli ordini"}</h3>
+    <p role="status">{marketing ? status.replace("Notifiche ordine", "Notifiche promozionali") : status}</p>
+    {supported && <button type="button" disabled={busy} onClick={() => void toggle()}>{marketing ? subscribed ? "Disattiva offerte sul dispositivo" : "Attiva offerte sul dispositivo" : subscribed ? "Disattiva notifiche ordine" : "Attiva notifiche ordine"}</button>}
     {error && <><p role="alert">{error}</p><button type="button" onClick={() => setRetry(value => value + 1)}>Riprova notifiche</button></>}
   </div>;
 }

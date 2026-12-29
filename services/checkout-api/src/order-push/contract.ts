@@ -2,6 +2,7 @@ import type { PushSubscriptionData } from "@pizzaos/domain";
 import type { OrderPushPayload } from "./payload";
 
 export interface OrderPushSubscription {
+  marketing?: true;
   riderId?: string;
   generation?: string;
   id: string; customerId: string; storeId: string; origin: string; sessionId: string;

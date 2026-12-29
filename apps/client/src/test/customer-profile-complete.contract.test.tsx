@@ -1,6 +1,6 @@
 // Independent acceptance tests: approved requirements/public contracts only.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CustomerAccountProfile, CustomerCommunicationPreferences, CustomerOfMonthOffer, PhoneVerification, PhoneVerificationStart } from "@pizzaos/domain";
+import type { CustomerAccountProfile, StoreMarketingPreferences, CustomerOfMonthOffer, PhoneVerification, PhoneVerificationStart } from "@pizzaos/domain";
 import { cleanupDom, domFireEvent as fireEvent, domScreen as screen, domWaitFor as waitFor, renderDom } from "@pizzaos/testing";
 import { FoodProfileShell } from "../composition/food-profile-shell";
 
@@ -11,9 +11,9 @@ function reply(value: unknown, status = 200) { return new Response(JSON.stringif
 function deferred() { let release: () => void = () => undefined; const promise = new Promise<void>(resolve => { release = resolve; }); return { promise, release }; }
 function fixture(verificationEnabled = false) {
   const state: {
-    profile: CustomerAccountProfile; preferences: Record<string, CustomerCommunicationPreferences>; guest: boolean;
+    profile: CustomerAccountProfile; preferences: Record<string, StoreMarketingPreferences>; guest: boolean;
     patchGate: Promise<void> | null; readGate: Promise<void> | null; lostResponse: boolean; forceConflict: boolean; profileReads: number;
-  } = { profile: { name: "Alice", email: "alice@example.test", phone: "3331111111", birthDate: null, birthdayStores: [], birthdayForPizzaOS: false, billing: null }, preferences: {}, guest: false, patchGate: null, readGate: null, lostResponse: false, forceConflict: false, profileReads: 0 };
+  } = { profile: { name: "Alice", email: "alice@example.test", phone: "3331111111", billing: null }, preferences: {}, guest: false, patchGate: null, readGate: null, lostResponse: false, forceConflict: false, profileReads: 0 };
   if (verificationEnabled) {
     state.profile.phoneVerificationChannels = ["sms", "whatsapp"];
     state.profile.phoneVerificationStatus = "legacy";
@@ -46,12 +46,12 @@ function fixture(verificationEnabled = false) {
       if (state.forceConflict) { state.profile.name = "Nome remoto"; return reply({ code: "revision_conflict", message: "Il profilo è stato modificato altrove." }, 409); }
       if (!body || typeof body !== "object") throw new Error("Invalid mutation");
       const changes = body as Record<string, unknown>;
-      for (const key of ["name", "phone", "birthDate", "birthdayForPizzaOS", "birthdayStores", "billing"] as const) {
+      for (const key of ["name", "phone", "billing"] as const) {
         const change = changes[key]; if (change === undefined) continue;
         if (!change || typeof change !== "object" || !("expected" in change) || !("value" in change)) throw new Error("Expected/value required");
         if (JSON.stringify(state.profile[key]) !== JSON.stringify(change.expected) && JSON.stringify(state.profile[key]) !== JSON.stringify(change.value)) return reply({ code: "revision_conflict", message: "Dato modificato altrove." }, 409);
       }
-      for (const key of ["name", "phone", "birthDate", "birthdayForPizzaOS", "birthdayStores", "billing"] as const) {
+      for (const key of ["name", "phone", "billing"] as const) {
         const change = changes[key]; if (change && typeof change === "object" && "value" in change) Object.assign(state.profile, { [key]: change.value });
       }
       if (state.lostResponse) { state.lostResponse = false; throw new TypeError("Network response lost after commit"); }
@@ -63,17 +63,17 @@ function fixture(verificationEnabled = false) {
     if (url.endsWith("/customer-coupons")) return reply([{ id: "coupon-a", code: "PERSONALE", kind: "percent", value: 1000, startsAt: null, endsAt: "2027-01-01T00:00:00Z", minimumCents: 0, productIds: [], personal: true, available: true }]);
     if (url.endsWith("/offers/awards")) return reply(awards[storeId] ?? []);
     if (url.endsWith("/customer-communications")) {
-      const current = state.preferences[storeId] ??= { email: false, push: false };
+      const current = state.preferences[storeId] ??= { customerId: "alice", storeId, revision: 0, version: 1, eligible: true,
+        answered: false, email: false, push: false, birthday: null, profiling: false, pizzaosMarketing: false };
       if (method === "PATCH") {
-        const mutation: unknown = JSON.parse(String(init?.body));
-        if (!mutation || typeof mutation !== "object") throw new Error("Invalid preferences");
-        for (const channel of ["email", "push"] as const) {
-          const change = (mutation as Record<string, unknown>)[channel];
-          if (change && typeof change === "object" && "expected" in change && "value" in change && typeof change.value === "boolean") {
-            if (current[channel] !== change.expected && current[channel] !== change.value) return reply({ code: "revision_conflict", message: "Preferenza modificata altrove." }, 409);
-            current[channel] = change.value;
-          }
+        const input = JSON.parse(String(init?.body)) as import("@pizzaos/domain").StoreMarketingCommand;
+        for (const key of ["email", "push", "profiling", "answered"] as const) {
+          const field = input[key];
+          if (field) current[key] = field.value;
         }
+        if (input.birthday) current.birthday = input.birthday.value;
+        current.revision++;
+        if (state.lostResponse) { state.lostResponse = false; throw new Error("Risposta persa"); }
       }
       return reply({ ...current });
     }
@@ -177,7 +177,7 @@ describe("profilo mobile completo: contratto indipendente", () => {
     fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
     await waitFor(() => expect(f.state.profile.phone).toBe("3332222222"));
     expect(f.writes).toEqual([{ name: { expected: "Alice", value: "Alice aggiornata" }, phone: { expected: "3331111111", value: "3332222222" } }]);
-    expect(f.state.profile.birthDate).toBeNull();
+    expect(f.state.profile).not.toHaveProperty("birthDate");
     expect(f.state.profile.email).toBe("alice@example.test");
   });
 
@@ -269,75 +269,48 @@ describe("profilo mobile completo: contratto indipendente", () => {
     expect(calls.slice(firstWrite + 1).some(([, init]) => !init?.method || init.method === "GET")).toBe(true);
   });
 
-  it("conferma il compleanno con consenso separato per sede e permette successive modifiche", async () => {
-    const f = fixture(); renderDom(<FoodProfileShell />); await ready();
-    const name = screen.getByRole<HTMLInputElement>("textbox", { name: /^Nome$/i });
-    const birth = screen.getByLabelText<HTMLInputElement>("Compleanno (GG/MM)");
-    expect(birth.readOnly).toBe(false);
-    const platform = screen.getByLabelText<HTMLInputElement>("Autorizzo PizzaOS a usare il mio compleanno");
-    const store = screen.getByLabelText<HTMLInputElement>("Autorizzo questa pizzeria a usare il mio compleanno");
-    expect(platform.checked).toBe(false);
-    expect(store.checked).toBe(false);
-    fireEvent.change(name, { target: { value: "Alice compleanno" } });
-    fireEvent.change(birth, { target: { value: "29/02" } }); fireEvent.blur(birth); fireEvent.click(store);
-    expect(f.state.profile.birthDate).toBeNull();
-    expect(f.writes).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
-    await waitFor(() => expect(f.state.profile.birthDate).toBe("29/02"));
-    expect(f.writes).toEqual([{ name: { expected: "Alice", value: "Alice compleanno" }, birthDate: { expected: null, value: "29/02" }, birthdayStores: { expected: [], value: ["store-a"] } }]);
-    expect(screen.getByLabelText<HTMLInputElement>("Compleanno (GG/MM)").readOnly).toBe(false);
-    fireEvent.change(name, { target: { value: "Alice dopo conferma" } });
-    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
-    await waitFor(() => expect(f.state.profile.name).toBe("Alice dopo conferma"));
-    expect(f.writes[1]).toEqual({ name: { expected: "Alice compleanno", value: "Alice dopo conferma" } });
-  });
-
-  it("corregge il giorno con consenso PizzaOS senza iscrivere la sede o abilitare il marketing", async () => {
+  it("salva solo GG/MM dopo consenso e non trasferisce il compleanno al cambio sede", async () => {
     const f = fixture();
-    f.state.profile = { ...f.state.profile, birthDate: "29/02", birthdayForPizzaOS: true };
-    renderDom(<FoodProfileShell />); await ready();
-    expect(screen.getByLabelText<HTMLInputElement>("Autorizzo PizzaOS a usare il mio compleanno").checked).toBe(true);
-    expect(screen.getByLabelText<HTMLInputElement>("Autorizzo questa pizzeria a usare il mio compleanno").checked).toBe(false);
-    fireEvent.change(screen.getByLabelText("Compleanno (GG/MM)"), { target: { value: "01/03" } });
-    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
-    await waitFor(() => expect(f.state.profile.birthDate).toBe("01/03"));
-    expect(f.writes).toEqual([{ birthDate: { expected: "29/02", value: "01/03" } }]);
-    expect(f.fetcher.mock.calls.some(([url, init]) => String(url).endsWith("/customer-communications") && init?.method === "PATCH")).toBe(false);
-  });
-
-  it("al cambio sede mostra il consenso corretto e riconcilia la risposta persa senza perdere l'altra sede", async () => {
-    const f = fixture();
-    f.state.profile = { ...f.state.profile, birthDate: "29/02", birthdayStores: ["store-a"] };
-    renderDom(<FoodProfileShell />); await ready();
-    const store = () => screen.getByLabelText<HTMLInputElement>("Autorizzo questa pizzeria a usare il mio compleanno");
-    expect(store().checked).toBe(true);
+    renderDom(<FoodProfileShell />); await ready(); openSection("Notifiche e comunicazioni");
+    const consent = () => screen.getByLabelText<HTMLInputElement>(/Autorizzo questa pizzeria a usare il mio compleanno/);
+    const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Salva preferenze" });
+    expect(screen.queryByLabelText("Compleanno (GG/MM)")).toBeNull();
+    expect(screen.queryByLabelText(/Autorizzo PizzaOS/)).toBeNull();
+    fireEvent.click(consent());
+    const date = screen.getByLabelText("Compleanno (GG/MM)");
+    fireEvent.change(date, { target: { value: "31/04" } }); expect(save().disabled).toBe(true);
+    fireEvent.change(date, { target: { value: "29/02" } }); fireEvent.click(save());
+    await waitFor(() => expect(f.state.preferences["store-a"].birthday).toEqual({ consent: true, dayMonth: "29/02" }));
+    expect(f.writes).toEqual([]);
     fireEvent.change(screen.getByRole("combobox", { name: "Sede" }), { target: { value: "store-b" } });
-    await waitFor(() => expect(store().checked).toBe(false));
-    fireEvent.click(store());
+    await waitFor(() => expect(consent().checked).toBe(false));
+    fireEvent.click(consent()); expect(screen.getByLabelText<HTMLInputElement>("Compleanno (GG/MM)").value).toBe("");
+    fireEvent.change(screen.getByLabelText("Compleanno (GG/MM)"), { target: { value: "01/03" } });
     f.state.lostResponse = true;
-    const before = f.state.profileReads;
-    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
-    await waitFor(() => expect(screen.queryAllByRole("button", { name: /Riprova/i }).length > 0 || f.state.profileReads > before).toBe(true));
-    const retry = screen.queryAllByRole("button", { name: /Riprova/i })[0]; if (retry) fireEvent.click(retry);
-    await waitFor(() => expect(f.state.profileReads).toBeGreaterThan(before));
-    expect(f.writes).toEqual([{ birthdayStores: { expected: ["store-a"], value: ["store-a", "store-b"] } }]);
-    expect(store().checked).toBe(true);
+    fireEvent.click(save()); fireEvent.click(await screen.findByRole("button", { name: "Riprova" }));
+    await screen.findByText("Modifiche salvate.");
+    expect(f.state.preferences["store-b"]).toMatchObject({ revision: 1, birthday: { dayMonth: "01/03" } });
+    expect(f.state.preferences["store-a"].birthday?.dayMonth).toBe("29/02");
   });
 
-  it("non ripristina il consenso revocato quando una lettura precedente arriva dopo la conferma", async () => {
+  it("una lettura precedente non ripristina il consenso revocato", async () => {
     const f = fixture();
-    f.state.profile = { ...f.state.profile, birthDate: "29/02", birthdayForPizzaOS: true, birthdayStores: ["store-a"] };
-    renderDom(<FoodProfileShell />); await ready();
-    const gate = deferred(); f.state.readGate = gate.promise;
+    renderDom(<FoodProfileShell />); await ready(); openSection("Notifiche e comunicazioni");
+    const profiling = await screen.findByRole<HTMLInputElement>("checkbox", { name: /profilare/ });
+    const save = () => fireEvent.click(screen.getByRole("button", { name: "Salva preferenze" }));
+    fireEvent.click(profiling); save(); await screen.findByText("Modifiche salvate.");
+    const gate = deferred();
+    const original = f.fetcher.getMockImplementation()!;
+    f.fetcher.mockImplementation(async (path, init) => {
+      const result = await original(path, init);
+      if (String(path).endsWith("customer-communications") && init?.method === "GET") await gate.promise;
+      return result;
+    });
     window.dispatchEvent(new Event("focus"));
-    await waitFor(() => expect(f.state.profileReads).toBeGreaterThan(1));
-    const platform = screen.getByRole<HTMLInputElement>("checkbox", { name: "Autorizzo PizzaOS a usare il mio compleanno" });
-    fireEvent.click(platform);
-    fireEvent.click(screen.getByRole("button", { name: "Conferma nuovi dati" }));
-    await waitFor(() => expect(f.state.profile.birthdayForPizzaOS).toBe(false));
+    fireEvent.click(profiling); save(); await waitFor(() => expect(f.state.preferences["store-a"].revision).toBe(2));
     gate.release();
     await new Promise(resolve => setTimeout(resolve, 10));
-    expect(platform.checked).toBe(false);
+    expect(profiling.checked).toBe(false);
   });
 
   it("una rilettura tardiva dopo focus non sostituisce una bozza personale iniziata nel frattempo", async () => {
@@ -396,7 +369,7 @@ describe("profilo mobile completo: contratto indipendente", () => {
     const f = fixture(); window.history.replaceState(null, "", "/ordina/profilo?sede=store-b");
     renderDom(<FoodProfileShell />); await ready(); openSection("Notifiche e comunicazioni");
     const email = await screen.findByRole<HTMLInputElement>("checkbox", { name: /offerte.*email|email.*offerte|email promozionali/i });
-    expect(email.checked).toBe(false); fireEvent.click(email);
+    expect(email.checked).toBe(false); fireEvent.click(email); fireEvent.click(screen.getByRole("button", { name: "Salva preferenze" }));
     await waitFor(() => expect(f.state.preferences["store-b"]?.email).toBe(true));
     expect(f.state.preferences["store-b"]?.push).toBe(false);
     expect(f.fetcher.mock.calls.some(([url, init]) => String(url) === `${base}/stores/store-b/customer-communications` && init?.method === "PATCH")).toBe(true);
@@ -427,7 +400,7 @@ describe("profilo mobile completo: contratto indipendente", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     try {
       renderDom(<FoodProfileShell />); await ready(); openSection("Notifiche e comunicazioni");
-      const email = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Offerte via email" }); fireEvent.click(email);
+      const email = await screen.findByRole<HTMLInputElement>("checkbox", { name: "Offerte via email" }); fireEvent.click(email); fireEvent.click(screen.getByRole("button", { name: "Salva preferenze" }));
       await screen.findByText("Salvataggio non disponibile.");
       const select = screen.getByRole<HTMLSelectElement>("combobox", { name: "Sede" }); fireEvent.change(select, { target: { value: "store-b" } });
       expect(confirm).toHaveBeenCalled(); expect(select.value).toBe("store-a"); expect(email.checked).toBe(true);

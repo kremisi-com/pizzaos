@@ -138,6 +138,17 @@ test("checkout reale, avanzamento, storico e riordino mantengono un solo ordine"
   await expect(history.getByRole("button", { name: "Riordina", exact: true })).toBeVisible();
   await page.reload();
   await expect(history.getByText("Completato", { exact: true })).toBeVisible();
+  const invitation = page.getByRole("form", { name: /Offerte e promozioni/ });
+  await expect(invitation).toHaveCount(1);
+  await expect(invitation.getByRole("checkbox")).toHaveCount(4);
+  await expect(invitation.locator("input:checked")).toHaveCount(0);
+  await invitation.getByRole("button", { name: "No, grazie" }).click();
+  await expect(invitation).toHaveCount(0);
+  const reread = page.waitForResponse(response => response.request().method() === "GET" && response.url().endsWith("/customer-communications"));
+  await page.reload();
+  expect(await (await reread).json()).toMatchObject({ answered: true, email: false, push: false, profiling: false, birthday: null });
+  await expect(history.getByText("Completato", { exact: true })).toBeVisible();
+  await expect(invitation).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${clientOrigin}/ordina/ordini`);
   const card = history.getByRole("article", { name: `Ordine ${order.id}`, exact: true });

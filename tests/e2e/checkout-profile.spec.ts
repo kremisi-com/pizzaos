@@ -67,11 +67,7 @@ test("profilo mobile completo: nascita, dati fiscali, preferenze e coupon persis
   const name = page.getByRole("textbox", { name: "Nome", exact: true });
   await name.fill("Bob aggiornato"); await name.blur();
   await page.getByRole("textbox", { name: "Telefono per l'ordine", exact: true }).fill("3337654321");
-  await page.getByLabel("Compleanno (GG/MM)", { exact: true }).fill("28/02");
-  await page.getByLabel("Autorizzo PizzaOS a usare il mio compleanno").check();
-  expect((await (await page.request.get(`${base}/customer-profile`)).json()).birthDate).toBeNull();
   await page.getByRole("button", { name: "Conferma nuovi dati", exact: true }).click();
-  await expect(page.getByLabel("Compleanno (GG/MM)", { exact: true })).toHaveValue("28/02");
   await page.locator("#fatturazione > summary").click();
   for (const [label, value] of [["Nome e cognome", "Bob aggiornato"], ["Codice fiscale", "RSSLCU80A01H501A"], ["Indirizzo", "Via Roma 1"], ["CAP", "00100"], ["Comune", "Roma"], ["Provincia", "RM"]]) {
     const input = page.getByRole("textbox", { name: label, exact: true }); await input.fill(value); await input.blur();
@@ -79,6 +75,9 @@ test("profilo mobile completo: nascita, dati fiscali, preferenze e coupon persis
   await expect.poll(async () => (await (await page.request.get(`${base}/customer-profile`)).json()).billing?.city).toBe("Roma");
   await page.locator("#comunicazioni > summary").click();
   await page.getByRole("checkbox", { name: "Offerte via email", exact: true }).check();
+  await page.getByLabel(/Autorizzo questa pizzeria a usare il mio compleanno/).check();
+  await page.getByLabel("Compleanno (GG/MM)", { exact: true }).fill("28/02");
+  await page.getByRole("button", { name: "Salva preferenze" }).click();
   await expect.poll(async () => (await (await page.request.get(`${base}/stores/roma/customer-communications`)).json()).email).toBe(true);
   const operator = await browser.newContext();
   try {
@@ -94,7 +93,9 @@ test("profilo mobile completo: nascita, dati fiscali, preferenze e coupon persis
     await expect(page.getByText("PROFILO", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Copia codice", exact: true }).first().click();
     await expect(page.getByText("Codice copiato.", { exact: true })).toBeVisible();
-    expect(await (await page.request.get(`${base}/customer-profile`)).json()).toMatchObject({ name: "Bob aggiornato", birthDate: "28/02", billing: { city: "Roma" } });
+    expect(await (await page.request.get(`${base}/customer-profile`)).json()).toMatchObject({ name: "Bob aggiornato", billing: { city: "Roma" } });
+    await page.locator("#comunicazioni > summary").click();
+    await expect(page.getByLabel("Compleanno (GG/MM)", { exact: true })).toHaveValue("28/02");
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -1,0 +1,141 @@
+{
+  "decisions": [
+    {
+      "feature": "Preferenze promozionali per cliente e sede",
+      "changes": [
+        {
+          "path": "apps/admin/src/features/customer-marketing/customer-directory.tsx",
+          "digest": "3261540b8ac388d768cd8cdf5581bb21b310e54f6d27cf0b56ba54acfc1b5276"
+        },
+        {
+          "path": "apps/client/src/composition/api/order-push-api.ts",
+          "digest": "cca0189924f403ea82818aa81842805d965c580d8c08f9daece75a4aade50b69"
+        },
+        {
+          "path": "apps/client/src/composition/customer-orders-shell.tsx",
+          "digest": "e7c38935426fa6c4345a32ced480cfaf104805eb6fb5adebca5ccc228bae3bbd"
+        },
+        {
+          "path": "apps/client/src/composition/food-profile-shell.tsx",
+          "digest": "60d563718387b175ff882425e7dc6d01152bc23b0e062500445ebd482d75e77f"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/account-panels.tsx",
+          "digest": "d9b422c4b59cdb8058f74d5dff06ccbd858d6fa2cf17aedc6d81e96cd265f552"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/autosave.ts",
+          "digest": "ed1b6bc4d6cdec3c1aae71a511438e0f8d28ed069d9a07c803a9a821b1606794"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/benefit-panels.tsx",
+          "digest": "5a3c0037e8f56b6cafbc847c9feb0423f412b846b7bea3722a80777f4de419e7"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/communications.tsx",
+          "digest": "253b6c89b8224ee95b559544501782e5207f371c21839759805b5467fa2d4fe0"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/index.ts",
+          "digest": "5cc55b37b985b4374d823f7eb7f1d12cfa01eb1cbb0ddc69a40c180e91900fa6"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/use-field-editor.ts",
+          "digest": "50eeb95ee0f4b932b47bd3fdd3af1a8ea0ac25d4d0c65acc2387758d83bba476"
+        },
+        {
+          "path": "apps/client/src/features/orders/components/operational-orders-screen.tsx",
+          "digest": "aa772fbc1dcf84735c8070f2bfbb700d163664b6e5b080915d6bd721f3be8dff"
+        },
+        {
+          "path": "packages/domain/src/customer-profile.ts",
+          "digest": "4c6f6ef79040d9195ff69ba53fc573f7393ff67dbf4ca2cd808845c9433edf49"
+        },
+        {
+          "path": "services/checkout-api/src/customer-classification.ts",
+          "digest": "1fa359397a938e1bffc68ed26277cc0309859070346e7941ede16ccd5cd6576a"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/contract.ts",
+          "digest": "b301f9456452dc880a00a3241a6f16973e5076e4a64c65867a6f18744545fb68"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/customer-coupons.ts",
+          "digest": "86561ba69a2d2b2ef15f972469b351a32960e88d99c04f20746c3de4213a94a1"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/customer-of-month-ordering.ts",
+          "digest": "126bdb0f3d6d812e7aea0a7bf9425c4b59daea9f07414ab06fcd41cf67b40abb"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/customer-of-month.ts",
+          "digest": "09f0ad8bc7f4c9c6f48462add7abc1b5e15ee534927bef53e3a0b2f85f1f43e9"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/http.ts",
+          "digest": "d6f56c86dee2b01d1a2f6d55db30d5d40733cadaa25aa9667a9e273543bc4a9d"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/inactivity.ts",
+          "digest": "d9a725e8081c050e5fd178bbe4c216ca46951b77cd20b070f333d81abed15019"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/index.ts",
+          "digest": "4715b910746d6cbb426769d836d17d97b6b496ea47aa44c3b3417d5b3deafd29"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/preferences.test-fixture.ts",
+          "digest": "bda0b418be978aff34e28246a670a8c458698cf42844feb0b516d4efcdda0a68"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/preferences.ts",
+          "digest": "5f6a40e5025276139272b1c45d486d7ffc9bbb869b6c0536071c36feaa9bf3be"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/repository.ts",
+          "digest": "1cae52fead3d0fb9b5e911f9a9149abf6282d23ec6ed42e8d3caf03953e47303"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/review-requests/order-hook.ts",
+          "digest": "6b993218ad0f70f88d5559160dedd1c0a7c9be4bb39c3606ca427ce7a9b96990"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/sender.ts",
+          "digest": "142f518f3e01dfa9f78417b266e7cddfcb3c2a0e3faf1e5ebd86a0065a9583b5"
+        },
+        {
+          "path": "services/checkout-api/src/customer-profile/index.ts",
+          "digest": "b0d593d3f48a30a14c06fb9d9bf609e05b2ee9a66fa594c1c714d10ac8e099e2"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "a040992fe7ac64757c0ebe5aec32c424cd21593f976d2b25152744e6274f9b40"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "380a4495b88a03ac7b5a8d3e09b2ea13efd9eb208dc3de132ab0ff5743f102d3"
+        },
+        {
+          "path": "services/checkout-api/src/order-push/contract.ts",
+          "digest": "1d572cb7c9051745b8467b1cef36bf6fc3e4d2e04274abb3effeddc07f37301a"
+        },
+        {
+          "path": "services/checkout-api/src/order-push/http.ts",
+          "digest": "12a57f3b6ac3a3a10ccab25ad569f90beb5d5c8e772fc675487dcc6d12f1fc1f"
+        },
+        {
+          "path": "services/checkout-api/src/order-push/index.ts",
+          "digest": "47d17c3f6fb9b3060ca4c742122eef61f6b44fa08b7f1dcc1cfb5a7abef35c3d"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "5fc0411349b84efc1fd84cdc86f001c9914c8d5090851421a7ac9aaf9493fc4e"
+        }
+      ],
+      "reason": "Il cliente sceglie e revoca personalmente nel profilo e nello storico ordini. La registrazione push richiede il dispositivo. Le correzioni assistite restano nella directory del gestore.",
+      "coverage": "panel",
+      "tools": []
+    }
+  ],
+  "schemaVersion": 1
+}

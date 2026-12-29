@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Independent acceptance tests based on approved requirements and public contracts.
+import { choose } from "./customer-engagement/preferences.test-fixture";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
@@ -53,7 +54,7 @@ beforeAll(async () => {
     },
     coupons: gateways[index], sender, admit: async () => undefined, now
   }));
-  await services[0].savePreferences(customer, "store-a", { email: { expected: false, value: true } });
+  await choose(services[0], customer, "store-a", { profiling: { expected: false, value: true }, email: { expected: false, value: true } });
 }, 60000);
 afterAll(async () => {
   await Promise.all(pools.map(pool => pool.end()));
@@ -112,7 +113,7 @@ describe("automazioni marketing: atomicità PostgreSQL indipendente", () => {
   });
 
   it("revoca confermata prima del claim impedisce assegnazione e invio", async () => {
-    await services[0].savePreferences(customer, "store-a", { email: { expected: true, value: false } });
+    await choose(services[0], customer, "store-a", { email: { expected: true, value: false } });
     const before = await gateways[0].list(customer, "store-a");
     const sends = sender.send.mock.calls.length;
     instant = new Date("2030-02-02T09:00:00Z");
@@ -124,7 +125,7 @@ describe("automazioni marketing: atomicità PostgreSQL indipendente", () => {
   });
 
   it("provider fuori lock: una revoca su altro pool completa mentre l'invio già ammesso attende", async () => {
-    await services[0].savePreferences(customer, "store-a", { email: { expected: false, value: true } });
+    await choose(services[0], customer, "store-a", { email: { expected: false, value: true } });
     let enter = () => {}; let resume = () => {};
     const entered = new Promise<void>(resolve => { enter = resolve; });
     const gate = new Promise<void>(resolve => { resume = resolve; });
@@ -132,7 +133,7 @@ describe("automazioni marketing: atomicità PostgreSQL indipendente", () => {
     const work = services[0].runInactivity("store-a");
     try {
       await Promise.race([entered, work.then(() => { throw new Error("Nessun invio ammesso per il nuovo periodo."); })]);
-      await services[1].savePreferences(customer, "store-a", { email: { expected: true, value: false } });
+      await choose(services[1], customer, "store-a", { email: { expected: true, value: false } });
       await services[1].runInactivity("store-a");
     } finally { resume(); await work; }
     expect((await services[1].automationDeliveries(root, "store-a")).filter(item => item.type === "inactivity" && item.status === "sent")).toHaveLength(2);

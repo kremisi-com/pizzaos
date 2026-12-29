@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Test indipendente della concorrenza attraverso due connessioni PostgreSQL.
+import { choose, priorCompletion } from "./customer-engagement/preferences.test-fixture";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
@@ -89,7 +90,8 @@ async function setup() {
     });
   }
   const writer = engagement(first, writerRepository);
-  await writer.savePreferences(recipient, storeId, { email: { expected: false, value: true } });
+  await priorCompletion(first, recipient.id, storeId);
+  await choose(writer, recipient, storeId, { email: { expected: false, value: true } });
   async function confirm(requestId: string) {
     const draft = await writer.saveCampaign(operator, storeId, {
       requestId,

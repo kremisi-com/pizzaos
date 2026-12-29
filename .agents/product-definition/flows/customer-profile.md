@@ -10,9 +10,9 @@ Per il collaudo, **Accesso e account** contiene «posizione rider simulata». Lo
 
 `/ordina/profilo` presenta riepiloghi di saldo e abbonamento e sei sezioni indipendenti, espandibili contemporaneamente: Dati personali, Fedeltà e vantaggi, Abbonamento, Notifiche e comunicazioni, Dati di fatturazione, Accesso e account. Sede conservata dal checkout; sul dominio assegnato è limitata dal servizio. Ospite invitato ad accedere, senza letture private.
 
-Nome e telefono sono modificabili; il compleanno è facoltativo e modificabile. Email e modalità di accesso sono consultabili. I campi modificabili hanno icona matita e fondo chiaro; quelli consultabili hanno lucchetto e fondo attenuato. «Conferma nuovi dati» valida il form e invia insieme soltanto nome, telefono, compleanno e autorizzazioni cambiati, con le rispettive precondizioni originali, attraverso CustomerProfileApi.save. Il blur non salva.
+Nome e telefono sono modificabili. Il compleanno è facoltativo e riguarda una sola pizzeria. Email e modalità di accesso sono consultabili. I campi modificabili hanno icona matita e fondo chiaro; quelli consultabili hanno lucchetto e fondo attenuato. «Conferma nuovi dati» valida il form e invia insieme soltanto nome e telefono cambiati, con le rispettive precondizioni originali, attraverso CustomerProfileApi.save. Il blur non salva.
 
-Il campo Compleanno (GG/MM) non contiene l’anno. Consensi separati per PizzaOS e per ciascuna pizzeria, distinti dal marketing. La revoca finale elimina la data. Cancellarla esplicitamente revoca le autorizzazioni con precondizione, senza sovrascrivere una nuova scelta concorrente. Non si presume alcun consenso dai valori storici.
+Il compleanno si gestisce in **Notifiche e comunicazioni**. Le vecchie informazioni globali sono escluse dal contratto profilo e dagli usi promozionali. [Scelte per sede](customer-marketing-preferences.md).
 
 Errori o conflitti conservano le bozze e usano Riprova per la riconciliazione; modifiche successive confermate durante una scrittura entrano in coda, quelle non confermate restano bozze. Un campo indipendente aggiornato altrove non viene riscritto; un conflitto su uno dei campi inviati rifiuta l’intera conferma, senza salvataggi parziali.
 
@@ -57,6 +57,8 @@ Sconto automatico sui prodotti ammessi, consegna esclusa: piano → coupon perce
 Quote non riserva. Checkout impegna utilizzo e relativi benefici atomicamente con ordine/scorte/slot nelle entità autorevoli. Submission consuma; annullamento/fallimento definitivo restituisce una volta. Rimborso monetario su ordine conservato non restituisce utilizzi. Ultimo utilizzo conteso da due checkout consente un solo impegno. Provider fuori dai lock, marker/idempotenza prima degli effetti, webhook verificati per firma/ambiente e job durevoli per rinnovi/recuperi. Risposte tardive non annullano una disdetta o rimborso più recente.
 
 ## Comunicazioni e campagne
+
+[Consensi, revoche e prova per sede](customer-marketing-preferences.md).
 
 Gestione push operative per dispositivo riusa attivazione, permessi negati, compatibilità e istruzioni iOS del [flusso push](order-push.md). Preferenze promozionali email/push inizialmente disattivate, indipendenti per cliente/sede e canale. WhatsApp rinviato: futuro telefono account verificato e priorità WhatsApp/email/push, oggi email/push. Nessun SMS.
 

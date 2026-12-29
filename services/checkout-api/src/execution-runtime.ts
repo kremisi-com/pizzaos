@@ -27,7 +27,6 @@ import { loadMenuImageContext } from "./image-generation-context";
 import { createCustomerMembershipService, createStripeMembershipProvider } from "./customer-memberships";
 import { createCustomerProfileService, createPostgresCustomerProfiles } from "./customer-profile";
 import { createCustomerDirectory, createCustomerCouponGateway, createCustomerCampaignSender, createCustomerEngagementAdmission, createCustomerEngagementService, createCustomerOfMonthGateway, createPostgresEngagementRepository, registerCustomerEngagementExecutor } from "./customer-engagement";
-import { OrderingError } from "./ordering-service";
 import { createDeliveryTipService } from "./delivery-tips/service";
 import { createStripeTipProvider } from "./delivery-tips/stripe";
 import { createRestaurantTipAccountResolver } from "./delivery-tips/restaurant-account";
@@ -107,12 +106,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     const push = createOrderPushService({ repository: operational.repository, configuration: pushConfiguration, sender: createWebPushSender(pushConfiguration), isSessionActive: auth.isSessionActive, diagnostics: reporting });
     const memberships = createCustomerMembershipService({ repository: operational.repository, provider: guardMembershipProvider(createStripeMembershipProvider(stripe), integrations), superadminEmails: config.superadminEmails });
     const directory = createCustomerDirectory(pool, service);
-    const profiles = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pool, { environment: config.environment, emailAccessEnabled: Boolean(config.smtpUrl && config.emailFrom), superadminEmails: config.superadminEmails, phoneVerificationChannels }),
-      onBirthDateChanged: customerId => engagement.customerProfileChanged(customerId),
-      authorizeCorrection: async (actor, storeId, customerId) => {
-        await directory.authorize(actor, storeId);
-        if (!(await directory.customers(storeId)).some(customer => customer.id === customerId)) throw new OrderingError("forbidden", "Cliente non collegato alla sede.");
-      } });
+    const profiles = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pool, { environment: config.environment, emailAccessEnabled: Boolean(config.smtpUrl && config.emailFrom), phoneVerificationChannels }) });
     const engagementRepository = createPostgresEngagementRepository(pool, { superadminEmails: config.superadminEmails, orderingDomain: config.orderingDomain });
     const marketingSender = createCustomerCampaignSender({ pool, repository: engagementRepository, env, isSessionActive: auth.isSessionActive,
       allowEmailRecipient: recipient => integrations.allowed("marketing_email", recipient) });

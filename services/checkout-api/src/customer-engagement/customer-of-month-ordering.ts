@@ -1,3 +1,4 @@
+import { marketingNoticeVersion } from "@pizzaos/domain";
 import { isDeepStrictEqual } from "node:util";
 import type { PoolClient } from "pg";
 import { readOrdering } from "../ordering-read";
@@ -24,6 +25,10 @@ async function rank(connection: Connection, storeId: string, period: MonthlyPeri
         SUM((movement.document->'value'->>'points')::numeric) AS points,
         MAX((movement.document->'value'->>'createdAt') COLLATE "C") AS reached_at
       FROM ordering_entity_records movement
+      JOIN customer_engagement_documents consent ON consent.kind='preferences'
+        AND consent.document->>'storeId'=$1 AND consent.document->>'customerId'=movement.customer_id
+        AND consent.document->'version'=to_jsonb($4::integer)
+        AND consent.document#>'{preferences,profiling}'='true'::jsonb
       WHERE movement.namespace='ordering-promotions-movements' AND movement.store_id=$1
         AND movement.document->'value'->>'kind'='earn' AND movement.document->'value'->>'status'='posted'
         AND (movement.document->'value'->>'points')::numeric > 0
@@ -51,7 +56,7 @@ async function rank(connection: Connection, storeId: string, period: MonthlyPeri
     LEFT JOIN orders ON orders.customer_id=points.customer_id
     WHERE preferences.document#>>'{preferences,email}'='true' OR preferences.document#>>'{preferences,push}'='true'
     ORDER BY points.points DESC, COALESCE(orders.count,0) DESC, points.reached_at ASC, points.customer_id COLLATE "C" ASC
-  `, [storeId, period.from, period.until]);
+  `, [storeId, period.from, period.until, marketingNoticeVersion]);
   return rows.map(row => ({ customerId: row.customer_id, points: Number(row.points), orders: Number(row.orders),
     reachedAt: row.reached_at, email: row.email, push: row.push }));
 }

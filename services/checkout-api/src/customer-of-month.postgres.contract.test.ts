@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { choose, priorCompletion } from "./customer-engagement/preferences.test-fixture";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
@@ -52,6 +53,7 @@ async function fixture(customers: IndividualActor[] = [customer, otherCustomer],
 
   const repositories = pools.map(pool => createEntityOrderingRepository(pool, createCustomerOfMonthOrderingHooks()));
   const commerce = await orderingFixture(repositories[0]);
+  for (const person of customers) await priorCompletion(pools[0], person.id, storeId);
   const now = commerce.options.now;
   const sender = {
     available: vi.fn<CustomerCampaignSender["available"]>(async () => true),
@@ -97,7 +99,7 @@ async function fixture(customers: IndividualActor[] = [customer, otherCustomer],
     });
   };
   const agree = (person: IndividualActor, channel: "email" | "push" = "email") =>
-    service.savePreferences(person, storeId, { [channel]: { expected: false, value: true } });
+    choose(service, person, storeId, { profiling: { expected: false, value: true }, [channel]: { expected: false, value: true } });
   const results = () => second.customerOfMonthResults(operator, storeId);
   const setTime = (date: string) => commerce.advance(Date.parse(date) - now().getTime());
   const slots = [...store().slots];
@@ -162,7 +164,7 @@ describe("Cliente del mese: worker e persistenza PostgreSQL", () => {
     const assigned = (await f.commerce.promotions.configuration(operator, storeId)).coupons.find(item => item.id === benefit[0].id);
     expect(assigned).toMatchObject({ globalLimit: 1, perCustomerLimit: 1 });
 
-    await f.second.savePreferences(customer, storeId, { email: { expected: true, value: false } });
+    await choose(f.second, customer, storeId, { email: { expected: true, value: false } });
     await f.commerce.promotions.saveCoupon(operator, storeId, { ...f.template, active: false });
     f.setTime("2030-02-02T09:00:00Z");
     const restarted = f.worker(1);
@@ -328,7 +330,7 @@ describe("Cliente del mese: worker e persistenza PostgreSQL", () => {
     await f.complete(customer);
     f.setTime(februaryDeadline);
     f.sender.send.mockImplementationOnce(async () => {
-      await f.second.savePreferences(customer, storeId, { push: { expected: true, value: false } });
+      await choose(f.second, customer, storeId, { push: { expected: true, value: false } });
       return "rejected";
     });
     await f.service.runCustomerOfMonth(storeId);
@@ -352,7 +354,7 @@ describe("Cliente del mese: worker e persistenza PostgreSQL", () => {
     expect(original).toMatchObject({ channel: "email", key: expect.any(String) });
 
     f.setTime("2030-02-01T09:10:00Z");
-    await f.second.savePreferences(customer, storeId, { email: { expected: true, value: false } });
+    await choose(f.second, customer, storeId, { email: { expected: true, value: false } });
     await f.worker(1).runCustomerOfMonth(storeId);
     expect(f.sender.send).toHaveBeenCalledTimes(1);
 

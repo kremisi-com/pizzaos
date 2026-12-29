@@ -136,6 +136,19 @@ it("avvisa il rider dopo l’assegnazione e scarta notifiche superate senza dati
   expect(f.sent).toHaveLength(1);
 });
 
+it("un dispositivo abilitato solo per offerte non riceve gli ordini e mantiene le iscrizioni separate", async () => {
+  const f = fixture();
+  const endpoint = subscription();
+  await f.service.subscribe(context, store.id, endpoint, true);
+  expect((await f.service.configuration(context, store.id, endpoint.endpoint)).subscribed).toBe(false);
+  await f.transition("accepted");
+  expect(await f.jobs()).toEqual([]);
+  await f.service.subscribe(context, store.id, endpoint);
+  await f.service.unsubscribe(context, store.id, endpoint.endpoint, true);
+  expect((await f.service.configuration(context, store.id, endpoint.endpoint, true)).subscribed).toBe(false);
+  expect((await f.service.configuration(context, store.id, endpoint.endpoint)).subscribed).toBe(true);
+});
+
 describe("order push public contract", () => {
   it("reports configuration for only this endpoint, session, origin and store", async () => {
     const f = fixture();
