@@ -131,3 +131,94 @@ test("reject ambiguous origins, shared cookies, sandbox signups and live provide
     assert.throws(() => planCommercialRelease("sandbox", sha, copy, { ...observation("sandbox"), profile: copy.sandbox }));
   }
 });
+
+import { databasePlan, databaseConnection } from "./commercial-schema.mjs";
+
+test("schema su main, preparazione esplicita, demo solo in sandbox e provenienza dal Pilot", () => {
+  const repository = { full_name: "kremisi-com/pizzaos" };
+  const read = path => {
+    if (path === "git/ref/heads/main") return { object: { sha } };
+    if (path === "actions/runs/10") return { repository, head_repository: repository, id: 10, event: "push",
+      path: ".github/workflows/pilot-release.yml", head_branch: "main", head_sha: sha, status: "completed",
+      conclusion: "success", run_attempt: 1 };
+    assert.equal(path, "actions/runs/10/attempts/1/jobs?per_page=100");
+    return { total_count: 1, jobs: [{ name: "release", head_sha: sha, conclusion: "success" }] };
+  };
+  for (const target of ["sandbox","production"]) {
+    const profile = destinations[target];
+    const env = { GITHUB_REPOSITORY: repository.full_name, GITHUB_REF: "refs/heads/main",
+      GITHUB_SHA: sha, GITHUB_EVENT_NAME: "workflow_dispatch", OPERATION: "verify", SOURCE_RUN: "10", SOURCE_ATTEMPT: "1",
+      PIZZAOS_DATABASE_APPLICATION_ROLE: profile.database + "_app",
+      PIZZAOS_RELEASE_BINDING: JSON.stringify(profile), PIZZAOS_RELEASE_TARGET: target };
+    const plan = patch => databasePlan({ ...env, ...patch }, read);
+    assert.deepEqual(plan({}), { target, prepare: false, profile });
+    for (const k of Object.keys(env)) assert.throws(() => plan({ [k]: "invalid" }));
+    assert.equal(plan({ OPERATION: "prepare" }).prepare, true);
+    const active = { OPERATION: "demo", OPERATOR_ID: "a".repeat(64) };
+    if (target === "production") assert.throws(() => plan(active));
+    else assert.equal(plan(active).prepare, false);
+    const url = "postgresql://" + env.PIZZAOS_DATABASE_APPLICATION_ROLE + ":fixture@" +
+      profile.databaseHost + "/" + profile.database + "?sslmode=require";
+    assert.doesNotThrow(() => databaseConnection(url, profile, false));
+    assert.throws(() => databaseConnection(url, profile, true));
+    for (const changed of [url + "&host=wrong", url + "&options=wrong", url + "&sslmode=disable",
+      url.replace(profile.databaseHost, "wrong.invalid"),url.replaceAll(profile.database, "pizzaos_test")]) {
+      assert.throws(() => databaseConnection(changed, profile, false));
+    }
+  }
+});
+
+import { demoSource, projects, checkProject, checkDeployment, smokeDemo } from "./sandbox-demo.mjs";
+import { pilotTeam } from "./pilot-release.mjs";
+test("la sola prova schema non attesta un rilascio o la modalità operativa", async () => {
+  const repository = { full_name: "kremisi-com/pizzaos" };
+  const shared = { repository, head_repository: repository, status: "completed", conclusion: "success",
+    head_sha: sha, head_branch: "main", run_attempt: 1, event: "workflow_dispatch" };
+  const session = "c".repeat(64);
+  const run = { ...shared, id: 2, status: "in_progress", conclusion: null, path: ".github/workflows/commercial-schema.yml",
+    display_title: "schema-sandbox-demo-1-1-" + createHash("sha256").update(session).digest("hex") };
+  const proof = (patch, operator = session, attempt = 1) => demoSource({ sha, source: "1", schema: "2", binding: destinations.sandbox, session: operator }, path => {
+    if (path === "git/ref/heads/main") return { object: { sha } };
+    if (path === "actions/runs/1") return { ...shared, id: 1, run_attempt: attempt, path: ".github/workflows/pilot-release.yml" };
+    if (path === "actions/runs/2") return { ...run, ...patch };
+    return { total_count: 1, jobs: [{ name: path.startsWith("actions/runs/1/") ? "release" : "schema",
+      head_sha: sha, conclusion: "success", status: "in_progress",
+      steps: [{ name: "Verifica database", conclusion: "success" }, { name: "Attendi demo Sandbox", status: "in_progress" }] }] };
+  });
+  const result = proof({});
+  assert.throws(() => proof({}, "d".repeat(64)));
+  assert.throws(() => proof({}, session, 2));
+  assert.throws(() => proof({ status: "queued" }));
+  assert.throws(() => proof({ status: "completed", conclusion: "success" }));
+  assert.equal(result.mode, "demo");
+  for (const patch of [{ display_title: "schema-production-verify-1" }, { head_sha: "b".repeat(40) },
+    { conclusion: "failure" }, { display_title: "schema-sandbox-prepare-1" }, { id: 4 }]) assert.throws(() => proof(patch));
+  const project = projects[1];
+  const plain = { PIZZAOS_RELEASE_TARGET: "sandbox", PIZZAOS_ENVIRONMENT: "test", PIZZAOS_SANDBOX_MODE: "demo",
+    PIZZAOS_APP_ORIGIN: "https://admin.sandbox.pizzaos.app", PIZZAOS_SERVICE_URL: "https://api.sandbox.pizzaos.app" };
+  const env = Object.entries(plain).map(([key,value]) => ({key,value,type:"plain",target:["production"]}));
+  env.push({key:"PIZZAOS_PROXY_SECRET",type:"sensitive",target:["production"]});
+  const data = { ...project, rootDirectory: project.directory, accountId: pilotTeam, nodeVersion: "24.x", env };
+  checkProject(project, data);
+  for (const patch of [{ id: destinations.production.admin }, {env: env.slice(1)}, {env: [...env,env[0]]},
+    {env: [...env, { key:"STRIPE_SECRET_KEY" }]}, {link: {repo: "other"}}]) {
+    assert.throws(() => checkProject(project, { ...data, ...patch }));
+  }
+  const deployment = { id:"dpl_abc", projectId: project.id, teamId: pilotTeam, target:"production",
+    readyState:"READY", meta: { githubCommitSha: sha, pizzaosDemo: "2-1" } };
+  assert.equal(checkDeployment(project, deployment, result), deployment.id);
+  for (const patch of [{ readyState: "BUILDING" }, { projectId: destinations.production.admin },
+    { meta: { githubCommitSha: sha, pizzaosDemo: "2-2" } }]) assert.throws(() => checkDeployment(project, { ...deployment, ...patch }, result));
+  const mock = async (url, init) => {
+    assert.equal(init.redirect, "manual");
+    if (url.endsWith("/health")) return Response.json({status:"ok",target:"sandbox",mode:"demo"});
+    if (url.startsWith("https://api.")) return new Response(null,{status:403});
+    if (url.endsWith("/api/demo-request")) return Response.json({success:false},{status:400});
+    if (url === "https://sandbox.pizzaos.app/") return new Response('Scopri PizzaOS per la tua pizzeria <input id="demo-pizzeria">');
+    return Response.redirect("https://sandbox.pizzaos.app/",307);
+  };
+  await smokeDemo(mock);
+  await assert.rejects(() => smokeDemo((url, init) => url === "https://sandbox.pizzaos.app/"
+    ? new Response('Scopri PizzaOS per la tua pizzeria <input id="demo-pizzeria"><a href="/registrazione">') : mock(url, init)));
+  await assert.rejects(() => smokeDemo((url, init) => url.endsWith("/poc") ? new Response("ok") : mock(url, init)));
+});

@@ -1,5 +1,8 @@
 # Client composition
 
+Il footer della Sandbox simulata rimanda a `https://sandbox.pizzaos.app/`
+senza UTM. Il resto di questa guida sul footer descrive il pilota.
+
 La presentazione iniziale dei caricamenti è unica nel layout: pizza centrata senza header/contenuto o messaggi visibili, firma e navbar nel viewport. I marker restano continui fra shell e catalogo; con dati validi i refresh non aggiungono una pizza o il normale messaggio connecting. Errori e retry restano visibili. [Regole e verifica dell’incremento](../../../../.agents/design/2026-12-05-unified-loading/design.md).
 
 Il layout operativo mantiene il [ciclo delle letture](ordering-data/README.md) sopra le route. Shell, schermata e tema condividono sessione/sedi/catalogo/contesto con invalidazioni per risorsa, generazioni delle richieste ed epoche autorizzative. La shell anticipa le letture indipendenti mantenendo il contesto autorevole come gate iniziale della modalità. Il controllo in background conserva l'ultimo contesto valido senza disabilitare il clic che riattiva la finestra; errori, cambio sede o marker richiedono recupero. Una sessione invalidata viene verificata prima delle operazioni protette; un cambio epoca scarta l'intento precedente e ritira i dati privati. Il servizio mantiene l'autorità sulle scritture. Nessun nuovo snapshot viene scritto nello storage.

@@ -2,7 +2,7 @@
 
 import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import type { ClientProductCustomization, Product, ProductAllergen } from "@pizzaos/domain";
-import type { ClientSeed } from "@pizzaos/mock-data";
+import { browserDemoStorage, type ClientSeed, type DemoStorage } from "@pizzaos/mock-data";
 import { Badge, Dialog } from "@pizzaos/ui";
 import { useCallback, useEffect, useReducer, useRef, useState, type Dispatch, type ReactElement } from "react";
 import { createLocalClientApi, CLIENT_CART_ID, DEFAULT_GROUP_ORDER_ID } from "../../../composition/api/local-client-api";
@@ -47,14 +47,14 @@ interface ProductDetailScreenProps
   readonly isGroupOrder?: boolean;
 }
 
-function resolveStorage(): Storage | undefined
+function resolveStorage(): DemoStorage | undefined
 {
   if (typeof window === "undefined")
   {
     return undefined;
   }
 
-  return window.localStorage;
+  return browserDemoStorage(window);
 }
 
 export function ProductDetailScreen(props: ProductDetailScreenProps): ReactElement
@@ -98,8 +98,8 @@ export function ProductDetailScreen(props: ProductDetailScreenProps): ReactEleme
       return;
     }
 
-    const savedDough = window.localStorage.getItem("pizzaos-selected-dough");
-    const savedBase = window.localStorage.getItem("pizzaos-selected-base");
+    const savedDough = resolveStorage()?.getItem("pizzaos-selected-dough");
+    const savedBase = resolveStorage()?.getItem("pizzaos-selected-base");
 
     if (savedDough)
     {
@@ -472,7 +472,7 @@ function DoughSelector(props: DoughSelectorProps): ReactElement
                 props.dispatch({ type: "set_dough", doughId: option.id });
                 if (typeof window !== "undefined")
                 {
-                  window.localStorage.setItem("pizzaos-selected-dough", option.id);
+                  resolveStorage()?.setItem("pizzaos-selected-dough", option.id);
                 }
               }}
             />
@@ -519,7 +519,7 @@ function BaseSelector(props: BaseSelectorProps): ReactElement
                 props.dispatch({ type: "set_base", baseId: option.id });
                 if (typeof window !== "undefined")
                 {
-                  window.localStorage.setItem("pizzaos-selected-base", option.id);
+                  resolveStorage()?.setItem("pizzaos-selected-base", option.id);
                 }
               }}
             />

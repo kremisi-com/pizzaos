@@ -6,6 +6,13 @@
     url('https://images.unsplash.com/photo-1513104890138-7c749659a591?q=80&w=2070&auto=format&fit=crop') center / cover;
 }
 
+body[data-sandbox-demo] .cover {
+  background:
+    url('/images/topping/margherita.png') 75% center / clamp(280px, 58vw, 580px) no-repeat,
+    url('/images/pizza/rossa-classica.png') 75% center / clamp(280px, 58vw, 580px) no-repeat,
+    var(--pizzaos-color-surface-muted);
+}
+
 .brand {
   position: relative;
   display: inline-flex;

@@ -30,6 +30,17 @@ async function transaction<T>(pool: Pool, operation: (db: PoolClient) => Promise
   }
 }
 
+/** Sandbox only accepts the landing demo form. No attribution, notification or CMS access. */
+export async function saveSandboxLead(pool: Pool, raw: unknown) {
+  const input = parse(lead, raw);
+  if (input.kind !== "demo" || !input.store?.trim() ||
+    Object.keys(input).some(key => !["requestId", "kind", "name", "store", "contact", "message"].includes(key)) ||
+    input.message.split("\n").at(-1) !== "Consenso Privacy Policy e Cookie Policy accettato.") {
+    throw new OrderingError("invalid_input", "Controlla i dati inseriti.");
+  }
+  await transaction(pool, db => recordLead(db, input));
+}
+
 async function convert(raw: unknown) {
   const { dataUrl } = parse(
     z.strictObject({ dataUrl: z.string().regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/) }),

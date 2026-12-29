@@ -374,3 +374,28 @@ describe("migrazione e verifica autorevole prima della pubblicazione", () => {
     expect(failure.message).not.toContain("fixture-password-do-not-log");
   }, 20000);
 });
+
+it("rifiuta la prima preparazione anche con il solo snapshot storico", async () => {
+  const { owner } = await installed();
+  await owner.query("INSERT INTO individual_ordering_state(id,snapshot) VALUES (1,'{}')");
+  await expect(migrateDatabase(owner, { applicationRole, requireEmpty: true })).rejects.toThrow();
+  expect((await owner.query("SELECT id,snapshot FROM individual_ordering_state")).rows).toEqual([{ id: 1, snapshot: {} }]);
+}, 30000);
+
+it("prima preparazione commerciale solo con archivio vuoto e senza scritture concorrenti", async () => {
+  const { owner } = await installed();
+  const prepare = () => migrateDatabase(owner, { applicationRole, requireEmpty: true });
+  await prepare();
+  const client = await owner.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("INSERT INTO pizzaos_site_leads(id,payload) VALUES ('draft','{}')");
+    await expect(prepare()).rejects.toThrow();
+    await client.query("ROLLBACK");
+  } finally { client.release(); }
+  await owner.query("INSERT INTO pizzaos_site_leads(id,payload) VALUES ('draft','{}')");
+  const before = await catalog(owner);
+  await expect(prepare()).rejects.toThrow();
+  expect(await catalog(owner)).toEqual(before);
+  expect((await owner.query("SELECT id FROM pizzaos_site_leads")).rows).toEqual([{ id: "draft" }]);
+}, 30000);

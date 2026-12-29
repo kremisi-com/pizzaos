@@ -1,26 +1,36 @@
 import {
+  createDemoRequestMessage,
   readDemoRequestFormData,
   validateDemoRequestData,
 } from "@/features/home/demo-request-mail";
-import { createDemoAccess } from "@/features/home/demo-handoff";
+import { createDemoAccess, signDemoPasses } from "@/features/home/demo-handoff";
 import { POLICY_CONSENT_MESSAGE } from "@/features/home/policy-links";
-import { postSite } from "@/features/showcase/post-site";
+import { forwardSite, postSite } from "@/features/showcase/post-site";
+import { isSandbox, sandbox, sandboxAuthority, sandboxCredentials } from "@/features/showcase/sandbox";
 
 export async function POST(request: Request): Promise<Response> {
+  const host = request.headers.get("host");
+  const credentials = isSandbox() ? sandboxCredentials(host) : null;
   const reply = (status: number, demo = false) =>
     Response.json(
       {
         success: status === 200,
-        ...(demo && status === 200 ? { demoAccess: createDemoAccess(request.headers.get("host")) } : {}),
+        ...(demo && status === 200 ? {
+          demoAccess: credentials ? signDemoPasses(credentials.handoff, sandbox) : createDemoAccess(host),
+        } : {}),
         ...(status === 400 ? { error: "Controlla i dati inseriti." } : {}),
       },
       { status, headers: { "cache-control": "no-store" } },
     );
   if (request.headers.get("sec-fetch-site") === "cross-site") return reply(403);
+  if ((isSandbox() || sandboxAuthority(host) || request.headers.get("origin") === sandbox.origin) &&
+      (!credentials || request.headers.get("origin") !== sandbox.origin)) return reply(403);
   if (Number(request.headers.get("content-length")) > 16384) return reply(413);
   const fields = await request.formData().catch(() => null);
   if (!fields) return reply(400);
   const data = readDemoRequestFormData(fields);
+  if (credentials && (fields.has("requestType") || fields.has("attribution") ||
+    data.message !== createDemoRequestMessage("demo-access"))) return reply(400);
   if (validateDemoRequestData(data).length) return reply(400);
   const requestId = fields.get("requestId");
   if (typeof requestId !== "string" || !requestId) return reply(400);
@@ -56,6 +66,11 @@ export async function POST(request: Request): Promise<Response> {
     JSON.stringify({ ...input, requestId, attribution, name: data.name }),
   );
   if (bytes.length > 16384) return reply(413);
-  const status = await postSite(request, "leads", bytes);
+  const status = credentials
+    ? await forwardSite(request, bytes, sandbox.api, "leads", {
+        "x-pizzaos-origin": sandbox.admin,
+        "x-pizzaos-proxy-secret": credentials.proxy,
+      })
+    : await postSite(request, "leads", bytes);
   return reply(status, input.kind === "demo");
 }

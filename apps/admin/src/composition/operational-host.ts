@@ -1,6 +1,19 @@
-import { classifyReleaseTarget, pilotOrigin } from "@pizzaos/domain";
+import { classifyReleaseTarget, pilotOrigin, sandboxDemoWebMode } from "@pizzaos/domain";
 
 export type OperationalSurface = "admin" | "rider";
+
+export function sandboxMode(headers: Pick<Headers, "get">) {
+  return sandboxDemoWebMode("admin", headers.get("host"), {
+    PIZZAOS_RELEASE_TARGET: process.env.PIZZAOS_RELEASE_TARGET,
+    PIZZAOS_ENVIRONMENT: process.env.PIZZAOS_ENVIRONMENT,
+    PIZZAOS_SANDBOX_MODE: process.env.PIZZAOS_SANDBOX_MODE,
+    PIZZAOS_APP_ORIGIN: process.env.PIZZAOS_APP_ORIGIN,
+    PIZZAOS_SERVICE_URL: process.env.PIZZAOS_SERVICE_URL,
+    PIZZAOS_PROXY_SECRET: process.env.PIZZAOS_PROXY_SECRET,
+    PIZZAOS_RIDER_ORIGIN: process.env.PIZZAOS_RIDER_ORIGIN,
+    PIZZAOS_ORDERING_DOMAIN: process.env.PIZZAOS_ORDERING_DOMAIN,
+  });
+}
 export interface OperationalHost {
   origin: string;
   surface: OperationalSurface;
@@ -9,6 +22,7 @@ export interface OperationalHost {
 
 /** Resolve only a server-configured operational host; forwarded browser headers grant nothing. */
 export function resolveOperationalHost(request: { url: string; headers: Headers }): OperationalHost | null {
+  if (sandboxMode(request.headers) === "blocked") return null;
   try {
     const local = process.env.NODE_ENV !== "production";
     const parseOrigin = (value: string): URL | null => {

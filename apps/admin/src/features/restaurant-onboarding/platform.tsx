@@ -243,11 +243,11 @@ function usePlatformState(api: PlatformActions, actorId: string) {
   return { actorId, api, revokeAgentAccess, version, view, loadedPeriod, dates, setDates, reading, busy, readError, feedback, drafts, setDrafts, transferDrafts, refresh, mutate, inviteStripe, startGrowCheckout };
 }
 
-const PlatformContext = createContext<ReturnType<typeof usePlatformState> | null>(null);
+const PlatformContext = createContext<(ReturnType<typeof usePlatformState> & { sandboxAvailable: boolean }) | null>(null);
 
-export function RestaurantPlatformProvider({ api, children, actorId }: { actorId: string; api: PlatformActions; children: ReactNode }) {
+export function RestaurantPlatformProvider({ api, children, actorId, sandboxAvailable = false }: { actorId: string; api: PlatformActions; children: ReactNode; sandboxAvailable?: boolean }) {
   const state = usePlatformState(api, actorId);
-  return <PlatformContext.Provider value={state}>{children}</PlatformContext.Provider>;
+  return <PlatformContext.Provider value={{ ...state, sandboxAvailable }}>{children}</PlatformContext.Provider>;
 }
 
 function usePlatform() {
@@ -257,12 +257,12 @@ function usePlatform() {
 }
 
 export function PrivateProposals({selected}:{selected:string}){
-  const {actorId,api,view,readError}=usePlatform();
+  const {actorId,api,view,readError,sandboxAvailable}=usePlatform();
   if(readError)return <p role="alert">{readError}</p>;
   if(!view||!api.proposals)return <p role="status">Apro le proposte…</p>;
   return <>
     {view.releaseTarget && <header className={consoleStyles.header}>
-      <PlatformEnvironment target={view.releaseTarget} />
+      <PlatformEnvironment target={view.releaseTarget} sandboxAvailable={sandboxAvailable} />
     </header>}
     <ProposalCenter key={actorId} api={api.proposals} view={view} selected={selected}/>
   </>;
@@ -613,7 +613,7 @@ function RefreshButton() {
 
 export function RestaurantPlatformScreen({ section, selected = "", demo, integrations, marketing }: { section: PlatformSection; selected?: string; demo?: string; integrations?: ReactNode; marketing?: ReactNode }) {
   const independent = section === "agents" || section === "integrations" || section === "marketing";
-  const { view, reading, readError, api, actorId, revokeAgentAccess } = usePlatform();
+  const { view, reading, readError, api, actorId, revokeAgentAccess, sandboxAvailable } = usePlatform();
   const agentBoard = <>
     {view?.sentryPilot && api.power && <PcPowerPanel control={api.power} onDenied={revokeAgentAccess} />}
     <AgentsOverview read={api.agentReports} control={api.agentRun} onDenied={revokeAgentAccess}
@@ -636,7 +636,7 @@ export function RestaurantPlatformScreen({ section, selected = "", demo, integra
           {section !== "dashboard" && !independent && <RefreshButton />}
           {section !== "billing" && !independent && <Link className={styles.primaryLink} href="/operazioni/profilo?nuova=1">Nuova sede</Link>}
         </div>
-        {view?.releaseTarget && !readError && <PlatformEnvironment target={view.releaseTarget} />}
+        {view?.releaseTarget && !readError && <PlatformEnvironment target={view.releaseTarget} sandboxAvailable={sandboxAvailable} />}
       </header>
       {section === "integrations" && integrations}
       {section === "marketing" && marketing}

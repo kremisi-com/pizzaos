@@ -29,7 +29,7 @@ import type {
   EntityIdentifier,
   LoyaltyState
 } from "@pizzaos/domain";
-import type { DemoStorage } from "@pizzaos/mock-data";
+import { browserDemoStorage, type DemoStorage } from "@pizzaos/mock-data";
 import { createMockOrder, DELIVERY_FEE_CENTS, deriveCheckoutTotals } from "../../features/checkout/checkout-model";
 import { deriveCustomizationPrice, type CustomizationState, type IngredientMode } from "../../features/customization/customization-model";
 import {
@@ -328,7 +328,7 @@ export function createLocalClientApi(options?: LocalClientApiOptions | DemoStora
 
 function resolveBrowserStorage(): DemoStorage | undefined
 {
-  return typeof window === "undefined" ? undefined : window.localStorage;
+  return typeof window === "undefined" ? undefined : browserDemoStorage(window);
 }
 
 function isDemoStorage(value: LocalClientApiOptions | DemoStorage | undefined): value is DemoStorage

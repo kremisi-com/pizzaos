@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { defaultSiteContent, type TopicPage, type SiteSnapshot } from "@pizzaos/domain";
 import { landingSiteUrl, landingSocialImage } from "../../../app/seo";
 import { deployedDestinations } from "./destinations";
+import { notFound } from "next/navigation";
+import { isSandbox } from "./sandbox";
 
 export function siteCredential() {
   const secret = process.env.PIZZAOS_DEMO_HANDOFF_SECRET?.trim();
@@ -19,6 +21,7 @@ export function serviceHeaders() {
 }
 
 export const readSite = cache(async (): Promise<SiteSnapshot> => {
+  if (isSandbox()) notFound();
   const base = siteService();
   if (base) {
     try {

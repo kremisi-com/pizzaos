@@ -44,11 +44,12 @@ function validHandoff(pass: string, origin: string, secret: string): boolean {
 }
 
 /** Separate, origin-bound demo identity. It never creates a production actor or queries persistence. */
-export function createDemoAccess(options: { secret: string; password?: string; handoff?: { secret: string; origin: string } }) {
+export function createDemoAccess(options: { secret: string; password?: string; handoff?: { secret: string; origin: string }; handoffOnly?: boolean }) {
   const salt = createHmac("sha256", options.secret).update("pizzaos/demo/session").digest();
-  const verifier = options.password ? scryptSync(options.password, salt, 32) : randomBytes(32);
+  const verifier = options.handoffOnly ? createHmac("sha256", salt).update("sandbox:handoff").digest()
+    : options.password ? scryptSync(options.password, salt, 32) : randomBytes(32);
   const key = createHmac("sha256", options.secret).update("pizzaos/demo/signature").update(verifier).digest();
-  const enabled = Boolean(options.password);
+  const enabled = options.handoffOnly ? Boolean(options.handoff) : Boolean(options.password);
   const name = (purpose: Purpose, origin: string) => `${origin.startsWith("https:") ? "__Host-" : ""}pizzaos.demo-${purpose}`;
   const signature = (payload: string) => createHmac("sha256", key).update(payload).digest("base64url");
   function token(purpose: Purpose, origin: string): string {
@@ -122,9 +123,9 @@ export function createDemoAccess(options: { secret: string; password?: string; h
       headers.append("set-cookie", clearSession(origin));
       headers.append("set-cookie", cookie("csrf", "", origin, 0));
       for (const value of clearRealSessions(header, origin)) headers.append("set-cookie", value);
-      return redirect("/accesso");
+      return redirect(options.handoffOnly ? "/" : "/accesso");
     }
-    if (!enabled || (form.get("email") ?? "").trim().toLowerCase() !== DEMO_EMAIL ||
+    if (options.handoffOnly || !enabled || (form.get("email") ?? "").trim().toLowerCase() !== DEMO_EMAIL ||
       !timingSafeEqual(await deriveKey(form.get("password") ?? "", salt), verifier)) {
       return redirect(signInError);
     }

@@ -1,5 +1,5 @@
 import { proxyNetwork } from "@pizzaos/proxy-network";
-import { classifyReleaseTarget, orderingSubdomainForHost, pilotOrigin } from "@pizzaos/domain";
+import { classifyReleaseTarget, orderingSubdomainForHost, pilotOrigin, sandboxDemoWebMode } from "@pizzaos/domain";
 import { cache } from "react";
 import type { IndividualStore } from "@pizzaos/domain";
 
@@ -10,11 +10,25 @@ interface ClientHost { origin: string; storefront: boolean; site?: OrderingSiteS
 
 type RequestHeaders = Pick<Headers, "get">;
 
+export function sandboxMode(headers: Pick<Headers, "get">) {
+  return sandboxDemoWebMode("client", headers.get("host"), {
+    PIZZAOS_RELEASE_TARGET: process.env.PIZZAOS_RELEASE_TARGET,
+    PIZZAOS_ENVIRONMENT: process.env.PIZZAOS_ENVIRONMENT,
+    PIZZAOS_SANDBOX_MODE: process.env.PIZZAOS_SANDBOX_MODE,
+    PIZZAOS_APP_ORIGIN: process.env.PIZZAOS_APP_ORIGIN,
+    PIZZAOS_SERVICE_URL: process.env.PIZZAOS_SERVICE_URL,
+    PIZZAOS_PROXY_SECRET: process.env.PIZZAOS_PROXY_SECRET,
+    PIZZAOS_RIDER_ORIGIN: process.env.PIZZAOS_RIDER_ORIGIN,
+    PIZZAOS_ORDERING_DOMAIN: process.env.PIZZAOS_ORDERING_DOMAIN,
+  });
+}
+
 export async function isStorefrontHost(source: RequestHeaders): Promise<boolean> {
   return (await resolveClientHost(source))?.storefront ?? false;
 }
 
 export async function resolveClientHost(source: RequestHeaders, fallbackOrigin?: string): Promise<ClientHost | null> {
+  if (sandboxMode(source) === "blocked") return null;
   const authority = source.get("host");
   const canonical = process.env.PIZZAOS_APP_ORIGIN ?? (process.env.NODE_ENV === "development" ? fallbackOrigin : undefined);
   const domain = process.env.PIZZAOS_ORDERING_DOMAIN?.trim().toLowerCase();

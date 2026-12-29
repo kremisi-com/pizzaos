@@ -1,4 +1,4 @@
-import type { ReleaseTarget } from "@pizzaos/domain";
+import { sandboxDemoOrigins, type ReleaseTarget } from "@pizzaos/domain";
 import { useEffect, useRef } from "react";
 import styles from "./platform-environment.module.css";
 
@@ -8,7 +8,7 @@ const destinations = {
   production: { label: "Produzione", domain: "pizzaos.app" }
 } satisfies Record<ReleaseTarget, { label: string; domain: string }>;
 
-export function PlatformEnvironment({ target }: { target: ReleaseTarget }) {
+export function PlatformEnvironment({ target, sandboxAvailable = false }: { target: ReleaseTarget; sandboxAvailable?: boolean }) {
   const control = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const closeOutside = (event: Event) => {
@@ -39,9 +39,15 @@ export function PlatformEnvironment({ target }: { target: ReleaseTarget }) {
     <ul aria-label="Ambiente">
       {Object.entries(destinations).map(([id, { label, domain }]) => (
         <li key={id} aria-current={id === target ? "true" : undefined}>
-          <strong>{label}</strong>
-          {id === target ? <span aria-hidden="true">✓</span> : <span>Non attivo</span>}
-          <small>{domain}</small>
+          {target === "pilot" && id === "sandbox" && sandboxAvailable
+            ? <a href={sandboxDemoOrigins.landing} target="_blank" rel="noopener noreferrer">
+                <strong>{label}</strong><small>{domain}</small>
+              </a>
+            : <>
+                <strong>{label}</strong>
+                {id === target ? <span aria-hidden="true">✓</span> : <span>Non attivo</span>}
+                <small>{domain}</small>
+              </>}
         </li>
       ))}
     </ul>

@@ -17,3 +17,9 @@ Ogni snapshot completo comprende pages con otto ID in ordine fisso. Un documento
 POST /v1/site/leads richiede proxy autorizzato e requestId stabile. Per contact basta un recapito email o telefonico, nome e messaggio possono essere vuoti. Per gli altri tipi restano obbligatori nome ed email. Campi opzionali omessi non hanno valore, null non è ammesso. La transazione inserisce contatto e attribuzione insieme. Stesso ID e contenuto confermano la richiesta senza riscrivere note, stato o metriche. Contenuto diverso restituisce 409. Dopo il commit solo il primo inserimento notifica il destinatario configurato dal server, con un secondo tentativo in caso di errore o timeout. La mail non è transazionale e può arrivare due volte o mancare in caso di arresto o guasto persistente. Nessun dato del modulo nei log. La conferma riguarda il salvataggio, indipendentemente dalla mail.
 
 Configurare KREMISI_MAIL_ENDPOINT nel runtime API. In produzione Vercel il valore predefinito è https://api.kremisi.com/pizzaos-mail.php. In locale e anteprima senza endpoint non si inviano email. Timeout di due secondi per tentativo.
+
+Il profilo Sandbox simulato espone esclusivamente saveSandboxLead.
+Accetta i sei campi del modulo demo, controlla il consenso e riusa la
+transazione idempotente senza attribuzione o invio. La chiave server
+PIZZAOS_SITE_PROXY_SECRET è distinta dagli inviti e dal proxy delle app.
+Non espone il CMS o la lettura delle richieste. [Flusso F21](../../../../.agents/product-definition/flows/landing-cms.md).

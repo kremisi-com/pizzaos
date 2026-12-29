@@ -1,0 +1,73 @@
+name: Verifica schema commerciale
+run-name: schema-${{ inputs.target }}-${{ inputs.operation }}-${{ inputs.source_run }}-${{ inputs.source_attempt }}-${{ inputs.operator_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [sandbox, production]
+        required: true
+      operation:
+        type: choice
+        options: [verify, prepare, demo]
+        default: verify
+        required: true
+      source_run:
+        type: string
+        description: Rilascio Pilot verificato sulla revisione corrente
+        required: true
+      source_attempt:
+        type: string
+        description: Tentativo verificato del rilascio Pilot
+        required: true
+      operator_id:
+        type: string
+        description: Impronta della sessione di pubblicazione demo
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  schema:
+    if: >-
+      github.ref == 'refs/heads/main' && github.repository == 'kremisi-com/pizzaos' &&
+      (inputs.target == 'sandbox' || (inputs.target == 'production' && inputs.operation != 'demo'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    concurrency:
+      group: pizzaos-${{ inputs.target }}-release
+      queue: max
+    environment:
+      name: pizzaos-${{ inputs.target }}
+      deployment: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: pnpm install --frozen-lockfile
+      - name: Verifica database
+        run: node scripts/commercial-schema.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+          SOURCE_ATTEMPT: ${{ inputs.source_attempt }}
+          OPERATOR_ID: ${{ inputs.operator_id }}
+          OPERATION: ${{ inputs.operation }}
+          PIZZAOS_RELEASE_TARGET: ${{ inputs.target }}
+          PIZZAOS_RELEASE_BINDING: ${{ vars.PIZZAOS_RELEASE_BINDING }}
+          PIZZAOS_DATABASE_APPLICATION_ROLE: ${{ vars.PIZZAOS_DATABASE_APPLICATION_ROLE }}
+          DATABASE_URL: ${{ secrets.PIZZAOS_RUNTIME_DATABASE_URL }}
+          PIZZAOS_MIGRATION_DATABASE_URL: ${{ inputs.operation == 'prepare' && secrets.PIZZAOS_MIGRATION_DATABASE_URL || '' }}
+      - name: Attendi demo Sandbox
+        if: inputs.target == 'sandbox' && inputs.operation == 'demo'
+        timeout-minutes: 30
+        run: node scripts/sandbox-demo.mjs wait

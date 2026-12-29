@@ -15,7 +15,10 @@ export interface DemoAccess {
 export function createDemoAccess(host?: string | null): DemoAccess | undefined {
   const secret = process.env.PIZZAOS_DEMO_HANDOFF_SECRET?.trim();
   if (!secret || secret.length < 32) return undefined;
-  const links = deployedDestinations(host);
+  return signDemoPasses(secret, deployedDestinations(host));
+}
+
+export function signDemoPasses(secret: string, links: { client: string; admin: string }): DemoAccess {
   const expires = Date.now() + 10 * 60 * 1000;
   const grant = (href: string): DemoHandoff => {
     const { origin } = new URL(href);

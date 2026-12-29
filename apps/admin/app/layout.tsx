@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getThemeClass, getThemeStyleVariables } from "@pizzaos/brand";
 import type { Metadata } from "next";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
@@ -10,6 +11,9 @@ import { SignOutButton } from "@/features/identity/components/sign-in-screen";
 import demoStyles from "@/composition/demo-banner.module.css";
 import { getRequestOperationalHost } from "@/composition/operational-page";
 import { AdminToastProvider } from "@/composition/admin-toast";
+import { redirect } from "next/navigation";
+import { sandboxDemoOrigins } from "@pizzaos/domain";
+import { sandboxMode } from "@/composition/operational-host";
 
 export async function generateMetadata(): Promise<Metadata> {
   const host = await getRequestOperationalHost();
@@ -27,20 +31,27 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
 {
   const surface = "admin";
   const host = await getRequestOperationalHost();
-  const privatePage=(await headers()).get("x-pizzaos-private-page")==="1";
-  const demo = !privatePage && host?.surface === "admin" && await getExperienceMode(await headers(), (await cookies()).toString(), host.origin) === "demo";
+  const requestHeaders = await headers();
+  const sandbox = sandboxMode(requestHeaders) !== "off";
+  const privatePage = !sandbox && requestHeaders.get("x-pizzaos-private-page") === "1";
+  const jar = await cookies();
+  const demo = !privatePage && host?.surface === "admin" && await getExperienceMode(requestHeaders, jar.toString(), host.origin) === "demo";
+  if (sandbox && !demo) redirect(sandboxDemoOrigins.landing);
+  const session = sandbox && jar.get("__Host-pizzaos.demo-session")?.value;
+  const scope = session ? createHash("sha256").update("sandbox-view:" + session).digest("hex") : undefined;
 
   return (
     <html lang="it">
       <body
         className={`${getThemeClass(surface)}${demo ? ` ${demoStyles.demoBody}` : ""}`}
+        data-sandbox-demo={scope}
         style={getThemeStyleVariables(surface) as CSSProperties}
       >
         <AdminToastProvider>
           {demo && <aside className={demoStyles.banner} aria-label="Modalità demo"><p><strong>Modalità demo</strong> · Dati fittizi e operazioni simulate</p><SignOutButton /></aside>}
           {props.children}
         </AdminToastProvider>
-        {!privatePage && <><GoogleTag /><MicrosoftClarity /></>}
+        {!privatePage && !sandbox && <><GoogleTag /><MicrosoftClarity /></>}
       </body>
     </html>
   );
