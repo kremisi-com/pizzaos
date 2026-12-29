@@ -40,7 +40,7 @@ describe("Termini pubblici del client", () => {
     expect(plans).toMatch(/card prepagata.+senza rinnovo automatico/);
     expect(plans).toMatch(/30 giorni.+65-bis/);
     expect(plans).not.toMatch(/portafoglio|credito residuo/);
-    expect(section("Recesso dagli acquisti online")).toMatch(/14 giorni.+54-bis.+ricevuta/);
+    expect(section("Recesso dagli acquisti online")).toMatch(/14 giorni.+54-bis.+Recedere dal contratto qui.+Conferma recesso.+ricevuta.+non conferma un rimborso/);
     expect(section("Preferenze e cancellazione")).toMatch(/coupon promozionali inutilizzati.+tutti gli utilizzi residui fino a esaurimento o scadenza/);
     expect(section("Assistenti digitali collegati")).toMatch(/ChatGPT prepara il carrello.+pagamento.+solo sul sito della sede/);
   });
