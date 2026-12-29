@@ -13,6 +13,22 @@ const initial: ExecutionState = { planning:{
   version:0,catalog:""
 }, paused: false, policy: 0, today: 2, open: true, history: [], tasks: [] };
 
+it("distingue la preparazione conclusa dalla prova umana ancora necessaria", async () => {
+  const rows: ExecutionState["tasks"] = ["T016", "T017"].map(id => ({
+    task: { id, title: id, criterion: "Criterio", owner: "security", collaborators: [],
+      dependencies: "T001", priority: "P0", status: "In corso" },
+    scope: id, eligible: true, revision: 3, waiting: [],
+    current: { id, scope: id, stage: "completed", corrections: 0, partial: true },
+    delegation: { kind: "mixed", human: id === "T016" ? "Riscontro sede" : "Conferma ricevuta", criterion: "Analisi locale",
+      ...(id === "T017" ? { preparationOnly: true } : {}) }
+  }));
+  render(<ExecutionPanel control={async () => ({ ...initial, tasks: rows })} onDenied={vi.fn()} />);
+  expect(await screen.findAllByText("Manca la prova umana")).toHaveLength(1);
+  expect(screen.getByText("Parte dell’agente completata")).toBeTruthy();
+  expect(screen.getByText("Conferma ricevuta")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Autorizza/ })).toBeNull();
+});
+
 it("condivide il consenso per la sola parte delegata e disabilita i comandi nello storico", async () => {
   const task: AgentReport["tasks"][number] = {
     id: "T005", status: "In corso", title: "Collaudo", criterion: "Prova sul telefono",

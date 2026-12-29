@@ -193,11 +193,19 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
       criterion: "Codici ricevuti, scadenze/cooldown verificati; nuovo telefono salvato solo con prova valida; checkout accessibile." };
     tasks[40] = { ...tasks[40], title: "Sviluppare smistamento e lavorazione per reparto", dependencies: "T040",
       criterion: "Instradamento cucina/bar/forno e avanzamento indipendente persistenti, coerenti con l'ordine." };
+    tasks[16] = { ...tasks[16], title: "Definire conservazione e recuperabilità dei dati", dependencies: "T016",
+      criterion: "Tempi per dati/storico/log, perdita dati e tempi di recupero accettabili approvati.\nParte umana confermata da Andrea. Perdita massima di 15 minuti, ripristino entro 2 ore e riconciliazione obbligatoria degli ordini pagati." };
+    tasks[51].criterion = "Email 500 / 2.500 / 10.000, foto 5 / 20 / 50.";
     const before = await readAgentReports(pool, reader);
     const input = { expected: (await read()).version, modifiedAt: "2026-01-01T10:00:00.000Z", tasks };
     expect((await call("agents_roadmap_sync", input, "b".repeat(64))).statusCode).toBe(403);
     for (const bad of [{ tasks: tasks.slice(1) }, { tasks: [...tasks.slice(1), { ...tasks[0], approved: true }] },
-      { tasks: [...tasks.slice(1), { ...tasks[0], title: "reader@example.test" }] }, { approved: true }]) {
+      { tasks: [...tasks.slice(1), { ...tasks[0], title: "reader@example.test" }] },
+      { tasks: [...tasks.slice(1), { ...tasks[0], criterion: "Recapito 02000000" }] },
+      { tasks: [...tasks.slice(1), { ...tasks[0], criterion: "Recapito 02/000000" }] },
+      { tasks: [...tasks.slice(1), { ...tasks[0], criterion: "Recapito 02 / 000000" }] },
+      { tasks: [...tasks.slice(1), { ...tasks[0], criterion: "Recapito 333\u202f000–0000" }] },
+      { tasks: [...tasks.slice(1), { ...tasks[0], criterion: "Recapito +39 333 000 0000" }] }, { approved: true }]) {
       expect((await call("agents_roadmap_sync", { ...input, ...bad })).json().result.isError).toBe(true);
     }
     expect((await sync({ ...input, tasks: [...tasks.slice(1), tasks[1]] })).state).toBe("invalid");
@@ -289,6 +297,17 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     }));
     expect(JSON.stringify(publisher.tasks)).not.toContain(mixed.task.criterion);
     expect(JSON.stringify(publisher.tasks)).not.toContain(mixed.delegation.human);
+    const recovery = (await execution(pool, reader)).tasks.find(row => row.task.id === "T017");
+    if (recovery?.delegation?.kind !== "mixed") throw Error("T017");
+    expect(recovery.task.dependencies).toBe("T016");
+    await execution(pool, reader, { action: "authorize", id: recovery.task.id, scope: recovery.scope,
+      expected: recovery.revision, operation: randomUUID() });
+    const local = (await invoke("agents_execution", {})).tasks.find((r: { task: { id: string } }) => r.task.id === "T017");
+    expect(local.task).toMatchObject({ readOnly: true, dependencies: "—", criterion: expect.stringContaining("15 minuti") });
+    expect(local.task.criterion).toContain("2 ore");
+    expect(local.task.criterion).toContain("ordini pagati");
+    expect(local.current).toMatchObject({ partial: true, stage: "authorized" });
+    expect(JSON.stringify(local)).not.toContain("confermata da Andrea");
     const plan = (await execution(pool,reader)).planning;
     const save = { action:"vision" as const, expected:0, vision:{ ...plan.vision,priorities:"Prima priorità" } };
     expect((await call("agents_execution",{ change:{ ...save,operation:randomUUID() } })).json().result.isError).toBe(true);
@@ -320,6 +339,14 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     expect((await categoryGate(["Grafica"])).statusCode).toBe(403);
     expect((await sync({ ...extra,expected:(await read()).version,modifiedAt:"2026-01-06T10:00:00.000Z" })).state).toBe("confirmed");
     expect((await categoryGate(["Grafica"])).statusCode).toBe(403);
+    const closed = extra.tasks.map(t => t.id === "T017" ? { ...t, status: "Completata" } : t);
+    expect((await sync({ ...extra, tasks: closed, expected: (await read()).version,
+      modifiedAt: "2026-01-07T10:00:00.000Z" })).state).toBe("confirmed");
+    const closedRecovery = (await execution(pool, reader)).tasks.find(row => row.task.id === "T017");
+    expect(closedRecovery?.current?.stage).toBe("blocked");
+    expect((await invoke("agents_execution", {})).tasks).not.toContainEqual(expect.objectContaining({
+      task: expect.objectContaining({ id: "T017" })
+    }));
     await pool.query("DELETE FROM pizzaos_agent_reader");
     expect((await call("agents_execution", {})).statusCode).toBe(403);
     expect((await call("agents_roadmap_read", {})).statusCode).toBe(403);

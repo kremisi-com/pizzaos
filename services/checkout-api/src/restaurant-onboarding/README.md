@@ -9,6 +9,11 @@ Il servizio verifica classificazione, criterio, dipendenze e revisione del
 consenso. Un incarico sconosciuto o modificato richiede verifica umana.
 Per una task mista il publisher riceve solo il criterio locale in lettura.
 L’esito dell’agente non modifica lo stato del foglio.
+Per T017, T052 e T055 preparationOnly distingue il lavoro autonomo locale
+dopo la conferma umana. waiting misura l'attesa per la sola preparazione.
+Il publisher riceve la proiezione senza i prerequisiti di chiusura, che
+restano nel rapporto e nella verifica ricorsiva delle attività a valle.
+T016 conserva il vincolo T001. I criteri approvati fanno parte dello scope.
 Solo agents_execution sul MCP del publisher riceve le attestazioni di esecuzione.
 Il controllo /v1/pilot/execution/check risponde solo 204 o rifiuto per ID, PR
 e SHA. Un conflitto impone di rileggere il registro immutabile.

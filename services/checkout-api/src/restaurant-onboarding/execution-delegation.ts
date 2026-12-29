@@ -3,6 +3,7 @@ import type { AgentReport, TaskDelegation } from "@pizzaos/domain";
 type Task = AgentReport["tasks"][number];
 interface Entry {
   title: string;
+  priority?: Task["priority"];
   criterion?: string;
   dependencies?: string;
   delegation: TaskDelegation;
@@ -66,6 +67,24 @@ const catalog: Record<string, Entry> = {
     title: "Simulare una serata e registrare i difetti",
     criterion: "Scenari concordati conclusi, difetti bloccanti corretti e ricollaudati, evidenze per versione conservate.\nConfrontare fasce fisse e dinamiche con gli stessi scenari e clienti simulati. Superare il 100% dei casi fondamentali e dei recuperi di rete e almeno il 95% degli opzionali. Criteri completi nella nota.", dependencies: "T005–T014",
     delegation: { kind: "mixed", human: "Conduci la simulazione e valida i risultati della serata sulla candidata.", criterion: "Confronta i test locali di fasce fisse e dinamiche sugli stessi scenari simulati. Riporta i risultati e i casi ancora da verificare." },
+  },
+  T016: {
+    title: "Chiudere obblighi privacy, operativi e fiscali", priority: "P0", dependencies: "T001",
+    criterion: "Responsabilità, informative/condizioni, consensi, gestione richieste e obblighi della pizzeria definiti con competenze appropriate.\nPer il pilota valgono le 26 decisioni approvate, incluso il recesso online per card e abbonamenti. Restano da documentare le conferme effettive della sede e dei fornitori.",
+    delegation: {
+      kind: "mixed",
+      criterion: "Verifica sui documenti e sui test locali la copertura delle 26 decisioni, incluso il recesso online per card e abbonamenti. Elenca prove disponibili e lacune su accordi, fornitori, trasferimenti, rischi, procedure e fiscalità. Nessuna attestazione per la sede.",
+      human: "Acquisire accettazione del titolare, visura, istruzioni della sede e riscontri effettivi su fornitori, rischi, fiscalità e operatività.",
+    },
+  },
+  T017: {
+    title: "Definire conservazione e recuperabilità dei dati", priority: "P0", dependencies: "T016",
+    criterion: "Tempi per dati/storico/log, perdita dati e tempi di recupero accettabili approvati.\nParte umana confermata da Andrea. Perdita massima di 15 minuti, ripristino entro 2 ore e riconciliazione obbligatoria degli ordini pagati.",
+    delegation: {
+      kind: "mixed", preparationOnly: true,
+      criterion: "Confronta le prove locali su dati sintetici con perdita massima di 15 minuti e ripristino entro 2 ore. Verifica la riconciliazione degli ordini pagati e la gestione delle revoche dopo la copia. Riporta tempi, costi stimabili e lacune senza accedere a sistemi reali.",
+      human: "Parte umana confermata da Andrea. La chiusura dipende da T016.",
+    },
   },
   T021: {
     title: "Preparare monitoraggio, alert e presidio",
@@ -199,9 +218,27 @@ const catalog: Record<string, Entry> = {
     criterion: "Misurare carico/volumi previsti, errori e costo; limiti sostenibili documentati senza promessa di illimitato.", dependencies: "T050,T028",
     delegation: { kind: "mixed", human: "Conferma i volumi previsti e i limiti di costo sostenibili.", criterion: "Verifica i benchmark locali disponibili per più sedi con dati sintetici. Riporta volumi, errori e tempi senza avviare servizi a pagamento." },
   },
+  T052: {
+    title: "Approvare offerta, piani e quote commerciali", priority: "P1", dependencies: "T028,T051",
+    criterion: "Prezzi, feature, quote AI/email, extra, rinnovi e recesso approvati; nessun prezzo proposto trattato come definitivo.\nParte umana confermata da Andrea. Essential / Grow / Complete al mese, rispettivamente 50 / 200 / 500 verifiche telefoniche riuscite, 500 / 2.500 / 10.000 email marketing e 5 / 20 / 50 foto AI. Extra solo su acquisto manuale, senza addebiti automatici.",
+    delegation: {
+      kind: "mixed", preparationOnly: true,
+      criterion: "Valuta con dati locali costi e sostenibilità di Essential, Grow e Complete. Quote mensili rispettive di 50 / 200 / 500 verifiche telefoniche riuscite, 500 / 2.500 / 10.000 email marketing e 5 / 20 / 50 foto AI. Stima gli extra solo su acquisto manuale, senza addebiti automatici. Distingui ipotesi e prezzi approvati.",
+      human: "Parte umana confermata da Andrea. La chiusura dipende da T028 e T051.",
+    },
+  },
   T054: {
     title: "Collaudare onboarding, canoni e gestione abbonamento",
     delegation: { kind: "human", human: "Concorda la prova con la pizzeria esterna e verifica il canone in produzione." },
+  },
+  T055: {
+    title: "Definire emissione fiscale del canone PizzaOS", priority: "P1", dependencies: "T016,T052",
+    criterion: "Obblighi e processo definiti; provider o procedura approvati prima di vendere i canoni.\nParte umana confermata da Andrea. Fatturazione manuale iniziale dei canoni PizzaOS tramite il gestionale in uso presso Kremisi, separata dalla cassa della pizzeria.",
+    delegation: {
+      kind: "mixed", preparationOnly: true,
+      criterion: "Prepara nella relazione la procedura di fatturazione manuale dei canoni PizzaOS tramite il gestionale di Kremisi. Separa la cassa della pizzeria. Usa esempi fittizi, senza accessi al gestionale, emissioni o invii.",
+      human: "Parte umana confermata da Andrea. La chiusura dipende da T016 e T052.",
+    },
   },
   T056: {
     title: "Integrare fatturazione PizzaOS approvata",
@@ -228,7 +265,7 @@ const catalog: Record<string, Entry> = {
 
 export function delegationFor(task: Task): TaskDelegation {
   const entry = catalog[task.id];
-  if (entry?.title === task.title) {
+  if (entry?.title === task.title && (!entry.priority || (entry.priority === task.priority && task.status === "In corso"))) {
     if (entry.delegation.kind === "human") return entry.delegation;
     if (entry.criterion === task.criterion && entry.dependencies === task.dependencies) return entry.delegation;
   }

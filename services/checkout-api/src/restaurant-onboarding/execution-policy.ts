@@ -92,8 +92,12 @@ export function snapshot(sheets: Task[], history: ExecutionEvent[], day: string,
       const current: ExecutionRecord | undefined = old && ((item ? (invalid || old.scope !== scope) && (inProgress(old) || old.stage === "authorized") : old.scope !== scope && (eligible || old.stage !== "completed" || task.status !== "Completata"))
           || ((inProgress(old) || old.stage === "authorized") && changed.has(task.id)))
         ? { ...old, stage: "blocked", reason: "Requisiti modificati" } : old;
+      // Only local preparation is independent. Downstream checks always traverse the original graph.
+      const waiting = delegation?.kind === "mixed" && delegation.preparationOnly
+        ? dependencies(task, sheets).filter(id => !sheets.some(t => t.id === id))
+        : prerequisites(task, tasks);
       return { task, delegation, eligible, scope, revision: renewed ? proposal.revision : event?.revision ?? 0,
-        current, waiting: prerequisites(task, tasks) };
+        current, waiting };
     }) };
 }
 

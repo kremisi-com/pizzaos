@@ -23,7 +23,9 @@ const stages = { authorized: "In coda", running: "In esecuzione", correction: "I
 function status(row: Row) {
   const { current, delegation, task } = row;
   if (task.status === "Completata") return task.status;
-  if (current?.stage === "completed" && delegation?.kind === "mixed") return "Parte dell’agente completata · Manca la prova umana";
+  if (current?.stage === "completed" && delegation?.kind === "mixed") {
+    return delegation.preparationOnly ? "Parte dell’agente completata" : "Parte dell’agente completata · Manca la prova umana";
+  }
   if (current && !["blocked", "revoked"].includes(current.stage)) return stages[current.stage];
   if (delegation?.kind === "human") return delegation.human;
   if (!row.eligible) return task.status;

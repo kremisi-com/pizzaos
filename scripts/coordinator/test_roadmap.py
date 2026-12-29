@@ -1,10 +1,41 @@
 from http.client import IncompleteRead
 import unittest
 from unittest.mock import Mock
-from roadmap import transfer
+from roadmap import project, transfer
 
 
 class Transfer(unittest.TestCase):
+    def test_no_contact_in_any_column_reaches_sync(self):
+        for column in range(6):
+            row = self.payload["rows"][0].copy()
+            row[column] = "someone@example.test"
+            rpc = Mock(return_value=self.current)
+            with self.assertRaises(ValueError):
+                transfer(rpc, {**self.payload, "rows": [row, *self.payload["rows"][1:]]})
+            rpc.assert_called_once_with("agents_roadmap_read")
+
+    def test_functional_addresses_stay_out_of_registry(self):
+        self.payload["rows"].append(["T078", "P1", "Assistente email AI PizzaOS (agent@pizzaos.app)",
+                                     "Inoltro o escalation a info@pizzaos.app, deduplica.",
+                                     "T016,T023", "Da avviare"])
+        self.payload["total"] += 1
+        self.payload["assignments"]["T078"] = ["tech", "security"]
+        row = project(self.payload, self.current)[-1]
+        self.assertEqual(row["title"], "Assistente email AI PizzaOS")
+        self.assertEqual(row["criterion"], "Inoltro o escalation all’assistenza umana, deduplica.")
+        for value in ["a info@pizzaos.app.invalid", "a info@pizzaos.app-alt", "a altro@example.test",
+                      "Recapito +39 333 000 0000", "Telefono 333-000-0000", "02000000", "02/000000",
+                      "02 / 000000", "02/ 000000", "333\u202f000\u202f0000", "333–000–0000"]:
+            self.payload["rows"][-1][3] = value
+            with self.assertRaises(ValueError):
+                project(self.payload, self.current)
+        self.payload["rows"].pop()
+        self.payload["total"] -= 1
+        del self.payload["assignments"]["T078"]
+        self.payload["rows"][0][3] = "a info@pizzaos.app"
+        with self.assertRaises(ValueError):
+            project(self.payload, self.current)
+
     def setUp(self):
         rows = [[f"T{i:03}", "P0", "Verifica", "Provato", "—", "In corso"] for i in range(1, 78)]
         self.payload = dict(expected="v1", modifiedAt="2026-12-24T11:00:00.000Z",
@@ -12,6 +43,7 @@ class Transfer(unittest.TestCase):
         self.current = dict(version="v1", tasks=[dict(id="T001", owner="product", collaborators=[])])
 
     def test_lost_response(self):
+        self.payload["rows"][51][3] = "Email 500 / 2.500 / 10.000, foto 5 / 20 / 50."
         def publish(name, **args):
             if name == "agents_roadmap_read":
                 return self.current

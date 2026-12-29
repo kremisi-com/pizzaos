@@ -23,6 +23,18 @@ T005 attende T004 e permette solo la verifica locale di scadenze e attese.
 T032 attende T013 e T014. Le modifiche ai requisiti rendono inefficace il
 consenso precedente. [Contratto](../../design/2026-12-29-delegazione-attivita/design.md).
 
+Per T016, T017, T052 e T055 la sintesi approvata fa parte del criterio
+sincronizzato (colonna G). Lo storico di F rimane nel foglio. Per T016,
+dopo T001, l'agente prepara il riscontro documentale e distingue gli accordi
+e le prove effettive della sede. La parte umana di T017, T052 e T055 è già
+confermata. Il SuperAdmin può autorizzare separatamente il confronto locale
+degli obiettivi di ripristino, la stima delle quote e la preparazione della
+procedura manuale di fatturazione. Queste tre preparazioni possono partire
+con prerequisiti presenti e ancora aperti. La chiusura richiede comunque
+le dipendenze integrali della roadmap. Il risultato parziale non le sblocca.
+Il servizio riconosce le quattro attività in corso solo con titolo, priorità,
+criterio e dipendenze concordati. Ogni nuova decisione richiede riesame.
+
 Solo il lettore SuperAdmin designato
 può salvare obiettivi, priorità, vincoli e quote. Vision e limiti usano bozze
 separate. Una risposta persa viene riconciliata con la ricevuta, un conflitto

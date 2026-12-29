@@ -1,9 +1,16 @@
 """Transfer a verified Sheets projection through the installed private publisher."""
 from http.client import HTTPException
 import json
+import re
 from pathlib import Path
 import runpy
 import sys
+
+
+def contains_contact(value, plan_quotas=False):
+    if plan_quotas:
+        value = value.replace("50 / 200 / 500", "#").replace("500 / 2.500 / 10.000", "#")
+    return bool(re.search(r"@|(?:[0-9][\s()./\u2010-\u2015-]*){7}[0-9]", value))
 
 
 def project(payload, current):
@@ -22,12 +29,19 @@ def project(payload, current):
         if not isinstance(row, list) or not all(isinstance(s, str) and s.strip() and "\ufeff" not in s for s in row):
             raise ValueError()
         key, priority, title, criterion, dependencies, status = (s.strip() for s in row)
+        # The registry excludes contact details, including functional mailboxes.
+        if key == "T078":
+            title = title.removesuffix(" (agent@pizzaos.app)")
+            criterion = criterion.replace("escalation a info@pizzaos.app,", "escalation all’assistenza umana,")
+        if (contains_contact(criterion, key == "T052")
+                or any(contains_contact(field) for field in (key, priority, title, dependencies, status))):
+            raise ValueError()
         if key in known:
             owner, collaborators = known[key]["owner"], known[key]["collaborators"]
         else:
             added.add(key)
             team = payload["assignments"][key]
-            if not isinstance(team, list) or not team or not all(isinstance(s, str) and s for s in team):
+            if not isinstance(team, list) or not team or not all(isinstance(s, str) and s and not contains_contact(s) for s in team):
                 raise ValueError()
             owner, *collaborators = team
         tasks.append(dict(id=key, priority=priority, title=title, criterion=criterion,
