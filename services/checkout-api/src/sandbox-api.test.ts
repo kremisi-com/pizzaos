@@ -38,6 +38,14 @@ describe("superficie HTTP delle sole demo simulate", () => {
   const pool = new Pool({ host: "127.0.0.1", port: 1 });
   const app = buildSandbox(config, pool);
   afterAll(async () => { await app.close(); await pool.end(); });
+  it("limita anche i tentativi respinti prima di accedere ai contatti", async () => {
+    const attempt = () => app.inject({ method: "POST", url: lead,
+      headers: { host: api, "x-vercel-forwarded-for": "192.0.2.1" } });
+    for (let i = 0; i < 60; i++) expect((await attempt()).statusCode).toBe(403);
+    const denied = await attempt();
+    expect(denied.statusCode).toBe(429);
+    expect(Number(denied.headers["retry-after"])).toBeGreaterThan(0);
+  });
   it("nega invii, dati, CMS, workflow, accessi diretti e scritture senza conferma", async () => {
     for (const url of ["/v1/site", "/v1/site/events", "/v1/pilot/orders", "/v1/stripe/webhook",
       "/internal/restaurant-proposals", "/v1/pilot/restaurant-onboarding", auth + "demo", auth + "signin/google"]) {

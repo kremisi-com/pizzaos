@@ -61,13 +61,13 @@ export function buildSandbox(config: ReturnType<typeof sandboxConfiguration>, po
       error instanceof Error && "statusCode" in error && [400,413,415].includes(Number(error.statusCode)) ? 400 : 503;
     return reply.code(code).send({ ok: false });
   });
+  registerRequestLimits(app, { requestLimits: requestLimits({ VERCEL: "1" }), authorizeProxy });
   app.addHook("onRequest", async (req, reply) => {
     reply.header("cache-control", "no-store");
     if (req.headers.host !== apiHost) return reply.code(404).send({ ok: false });
     if (req.method === "GET" && req.url === "/health") return;
     if (!authorizeProxy(req)) return reply.code(403).send({ ok: false });
   });
-  registerRequestLimits(app, { requestLimits: requestLimits({ VERCEL: "1" }), authorizeProxy });
   app.get("/health", async () => {
     const result = await pool.query("SELECT current_user AS role, current_database() AS db, to_regclass('pizzaos_site_leads') IS NOT NULL AS ready");
     const state = result.rows[0];

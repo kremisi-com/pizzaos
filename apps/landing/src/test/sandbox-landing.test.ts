@@ -127,6 +127,15 @@ test("un errore del servizio o un conflitto non concede alcun pass", async () =>
   }
 });
 
+test("il modulo può mostrare logo e sfondo ma non apre il sito commerciale", () => {
+  for (const path of ["/", "/brand/pattern.svg", "/brand/logo-horizontal-color.svg", "/_next/static/main.js"]) {
+    expect(middleware(new NextRequest(origin + path, { headers: { host } })).status).toBe(200);
+  }
+  for (const path of ["/funzionalita", "/api/site/leads", "/brand/altro.svg", "/registrazione"]) {
+    expect(middleware(new NextRequest(origin + path, { headers: { host } })).status).toBe(404);
+  }
+});
+
 test("anche un alias Sandbox erroneamente sul Pilot è bloccato prima del CMS o del salvataggio", async () => {
   vi.stubEnv("PIZZAOS_RELEASE_TARGET", "pilot");
   vi.stubEnv("PIZZAOS_SANDBOX_MODE", "");

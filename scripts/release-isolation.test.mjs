@@ -218,5 +218,7 @@ test("la sola prova schema non attesta un rilascio o la modalità operativa", as
     return Response.redirect("https://sandbox.pizzaos.app/",307);
   };
   await smokeDemo(mock);
+  await assert.rejects(() => smokeDemo((url, init) => url === "https://sandbox.pizzaos.app/"
+    ? new Response('Scopri PizzaOS per la tua pizzeria <input id="demo-pizzeria"><a href="/registrazione">') : mock(url, init)));
   await assert.rejects(() => smokeDemo((url, init) => url.endsWith("/poc") ? new Response("ok") : mock(url, init)));
 });

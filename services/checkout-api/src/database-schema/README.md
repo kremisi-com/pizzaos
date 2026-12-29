@@ -16,7 +16,7 @@ Comandi `migrate`, `schema:verify` e `release:database` dalla root del servizio.
 
 La prima preparazione di Sandbox e Produzione richiede un database già
 predisposto. requireEmpty blocca le scritture concorrenti con NOWAIT e
-ricontrolla utenti, contatti, registrazioni, entità e indice ordini prima
+ricontrolla utenti, contatti, registrazioni, snapshot storico, entità e indice ordini prima
 del DDL nella stessa transazione. Un dato presente impedisce l'operazione.
 Non usare questa procedura per migrare sedi attive. Il comando schema:verify
 resta in sola lettura. Il percorso pilota conserva le sue migrazioni.

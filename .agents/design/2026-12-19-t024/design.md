@@ -197,7 +197,7 @@ questo caso anche sul database di Produzione. Nessuna promozione, nessun
 accesso in scrittura ai servizi applicativi. L'operatore sceglie una
 destinazione per dispatch dopo il Pilot verificato. L'API di rilascio
 verifica host, database e ruolo. Sotto il lock della migrazione acquisire
-i lock sulle tabelle di accessi, contatti, registrazioni, entità e indice
+i lock sulle tabelle di accessi, contatti, registrazioni, snapshot storico, entità e indice
 ordini e verificare che siano ancora vuote. Un solo record, un lock
 indisponibile, uno schema inatteso o una prova discordante bloccano
 l'operazione senza DDL parziale. Schema e privilegi nella stessa

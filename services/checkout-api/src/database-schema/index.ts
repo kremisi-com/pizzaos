@@ -153,9 +153,10 @@ export async function migrateDatabase(pool: Pool, options: { applicationRole?: s
     if (options.requireEmpty) {
       // Initial preparation of provisioned commercial DBs only. Keep the write barrier through COMMIT.
       await connection.query(`LOCK TABLE users, pizzaos_site_leads, pizzaos_restaurant_onboarding,
-        ordering_entity_records, ordering_entity_order_index IN SHARE ROW EXCLUSIVE MODE NOWAIT`);
+        individual_ordering_state, ordering_entity_records, ordering_entity_order_index IN SHARE ROW EXCLUSIVE MODE NOWAIT`);
       const { rows } = await connection.query(`SELECT 1 WHERE EXISTS (SELECT FROM users)
         OR EXISTS (SELECT FROM pizzaos_site_leads) OR EXISTS (SELECT FROM pizzaos_restaurant_onboarding)
+        OR EXISTS (SELECT FROM individual_ordering_state)
         OR EXISTS (SELECT FROM ordering_entity_records) OR EXISTS (SELECT FROM ordering_entity_order_index)`);
       if (rows.length) throw failure();
     }

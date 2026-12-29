@@ -201,7 +201,7 @@
         },
         {
           "path": "services/checkout-api/src/database-schema/index.ts",
-          "digest": "0de437b37ab372a12ad7a19e447c7048cff849740ee39d2e4fbefae48e996dd6"
+          "digest": "09b8ef02842ce2ccb2c2aa083f7e1284432a86b236b465da00b24e7d2fdcf983"
         },
         {
           "path": "services/checkout-api/src/demo-access.ts",
@@ -213,7 +213,7 @@
         },
         {
           "path": "services/checkout-api/src/sandbox-api.ts",
-          "digest": "f6d0d184e36fe0c8383b124286deeb962b8c97ee23dfbda4d5e2082cec0218ab"
+          "digest": "42ecccf9e0359c66d265c71cbf2f56da195dd53f157c4b4df2983c1721ced478"
         },
         {
           "path": "services/checkout-api/src/site-cms/index.ts",

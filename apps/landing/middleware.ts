@@ -7,7 +7,8 @@ export function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   if (!sandboxRoutingValid() || host?.toLowerCase() !== new URL(sandbox.origin).host ||
     !(path === "/" || path === "/api/demo-request" || path === "/robots.txt" ||
-      path.startsWith("/_next/static/") || path.startsWith("/images/") || path === "/favicon.ico")) {
+      path.startsWith("/_next/static/") || path === "/brand/logo-horizontal-color.svg" ||
+      path === "/brand/pattern.svg" || path === "/favicon.ico")) {
     return new NextResponse(null, { status: 404, headers: { "cache-control": "no-store" } });
   }
   return NextResponse.next();

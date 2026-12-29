@@ -116,7 +116,7 @@ ordini sono simulati. Il pannello lead del pilota non legge questi dati.
    e operation verify. In presenza di migrazioni revisionate e autorizzate,
    prepare applica lo schema esclusivamente ai database commerciali
    predisposti e ancora vuoti, un ambiente per esecuzione. Il controllo
-   delle tabelle è nella stessa transazione del DDL. Nessun dato viene
+   delle tabelle, incluso lo snapshot storico, è nella stessa transazione del DDL. Nessun dato viene
    copiato dal pilota. Dopo esito incerto usare prima verify, senza segreto
    di migrazione. Non è una prova di pubblicazione.
 2. Per la sola pubblicazione simulata generare 32 byte casuali in memoria,

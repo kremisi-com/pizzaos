@@ -90,7 +90,7 @@ export async function smokeDemo(request = fetch, release) {
       const html = await result.text();
       if (release) requireProof(html.includes('data-sandbox-release="' + release + '"'));
       requireProof(result.status === 200 && html.includes("Scopri PizzaOS per la tua pizzeria") &&
-        html.includes('id="demo-pizzeria"') && !html.includes("https://admin.pizzaos.app/registrazione"));
+        html.includes('id="demo-pizzeria"') && !/\/registrazione\b/i.test(html));
       const invalid = await get(base + "/api/demo-request", { method: "POST",
         headers: { origin: landing, "content-type": "application/x-www-form-urlencoded" }, body: "" });
       requireProof(invalid.status === 400 && !(await invalid.json()).demoAccess);
