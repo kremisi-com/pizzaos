@@ -172,12 +172,14 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
   onboarding: RestaurantOnboardingPort;
   callback?(actor: IndividualActor, state: string, code?: string): Promise<string>;
   adminOrigin?: string;
+  pilotAdminOrigin?: string;
 }): void {
   const { onboarding } = options;
   app.register(async routes => {
     routes.addHook("onRequest", async (request, reply) => {
       reply.header("cache-control", "no-store");
-      if (options.adminOrigin && request.headers["x-pizzaos-origin"] !== options.adminOrigin) {
+      const origin = request.headers["x-pizzaos-origin"];
+      if (options.adminOrigin && origin !== options.adminOrigin && (!options.pilotAdminOrigin || origin !== options.pilotAdminOrigin)) {
         throw new OrderingError("forbidden", "Funzione disponibile nell’area amministrativa.");
       }
     });

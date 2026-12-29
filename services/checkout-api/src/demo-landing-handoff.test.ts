@@ -32,6 +32,15 @@ function requestHandoff(
 }
 
 describe("POST /api/pilot/auth/demo/handoff", () => {
+  it.each(["client", "admin"])("separa la demo %s del Pilot dagli indirizzi storici", async role => {
+    const { handle } = createDemoAccess({ ...sessionOptions, password: "test-demo-password",
+      handoff: { secret: handoffSecret, origin: "https://www.pizzaos.app" } });
+    const target = `https://${role}.pilot.pizzaos.app`;
+    const pass = signPass(target);
+    expect((await handle(requestHandoff(target, { origin: "https://pilot.pizzaos.app", pass })))?.headers.get("location")).toBe("/poc");
+    expect((await handle(requestHandoff(target, { origin: "https://www.pizzaos.app", pass })))?.status).toBe(403);
+    expect((await handle(requestHandoff(`https://${role}.pizzaos.app`, { origin: "https://pilot.pizzaos.app", pass })))?.status).toBe(403);
+  });
   const { handle } = createDemoAccess({ ...sessionOptions, password: "test-demo-password" });
 
   it.each([clientOrigin, adminOrigin])("opens /poc and creates a host-only demo session on %s", async (target) => {

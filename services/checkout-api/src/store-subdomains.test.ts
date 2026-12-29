@@ -106,7 +106,7 @@ async function fixture() {
     AUTH_EMAIL_FROM: "ordini@example.test",
     STRIPE_SECRET_KEY: "sk_test_local",
     STRIPE_WEBHOOK_SECRET: "whsec_local",
-    PIZZAOS_ENVIRONMENT: "test",
+    PIZZAOS_RELEASE_TARGET: "pilot", PIZZAOS_ENVIRONMENT: "test",
     LOG_LEVEL: "silent"
   });
   runtimes.push(runtime);
@@ -120,6 +120,18 @@ async function fixture() {
 }
 
 describe("sottodomini di ordinazione per sede", () => {
+  it.each([pilotOrigin, "https://client.pilot.pizzaos.app"])("limita al ruolo cliente anche il SuperAdmin su %s", async origin => {
+    const { app } = await fixture();
+    const customer = headers(origin, owner);
+    const session = await app.inject({ url: base + "/session", headers: customer });
+    expect(session.json()).toMatchObject({ superadmin: false, storeIds: [] });
+    const scoped = await app.inject({ url: base + "/orders?storeId=roma", headers: customer });
+    expect(scoped.statusCode).toBe(404);
+    const store = await app.inject({ method: "PUT", url: base + "/stores/roma", headers: customer, payload: roma });
+    expect(store.statusCode).toBe(403);
+    const admin = await app.inject({ url: base + "/session", headers: headers("https://admin.pilot.pizzaos.app", owner) });
+    expect(admin.json()).toMatchObject({ superadmin: true });
+  });
   it("espone i diritti dell'account e della sede corrente senza aprire richieste per altre sedi", async () => {
     const { app, save } = await fixture();
     expect((await save({ ...roma, orderingSubdomain: "lapizzaspeciale" })).statusCode).toBe(200);
@@ -160,7 +172,7 @@ describe("sottodomini di ordinazione per sede", () => {
 
   it("riserva le etichette tecniche e rifiuta indirizzi completi, duplicati e riassegnazioni", async () => {
     const { save } = await fixture();
-    for (const label of ["admin", "rider", "client", "api", "landing", "www", "a.pizzaos.app", "-a", "a_1"]) {
+    for (const label of ["admin", "rider", "client", "api", "landing", "pilot", "sandbox", "www", "a.pizzaos.app", "-a", "a_1"]) {
       const invalid = await save({ ...roma, orderingSubdomain: label });
       expect(invalid.statusCode, label).toBe(400);
       expect(invalid.json()).toMatchObject({ code: "invalid_input" });

@@ -86,7 +86,7 @@ const hiddenSiteRoutes = new Set([
 ]);
 
 export async function authorizeOrderingSiteRoute(
-  request: FastifyRequest, site: OrderingSite, sites: OrderingSites, customerId: () => Promise<string | undefined>
+  request: FastifyRequest, site: OrderingSite | undefined, sites: OrderingSites, customerId: () => Promise<string | undefined>
 ): Promise<void> {
   const route = `${request.method} ${request.routeOptions.url}`;
   const unavailable = () => new OrderingError("not_found", "Percorso non disponibile per questa sede.");
@@ -95,32 +95,32 @@ export async function authorizeOrderingSiteRoute(
     // Account rights remain available even while the storefront is hidden.
     const query = request.query as { storeId?: unknown };
     const body = request.body as { storeId?: unknown } | undefined;
-    if (query.storeId !== undefined || (request.method === "POST" && body?.storeId !== null && body?.storeId !== site.storeId)) throw unavailable();
+    if (site && (query.storeId !== undefined || (request.method === "POST" && body?.storeId !== null && body?.storeId !== site.storeId))) throw unavailable();
     return;
   }
-  if (site.hidden && !hiddenSiteRoutes.has(route)) throw unavailable();
+  if (site?.hidden && !hiddenSiteRoutes.has(route)) throw unavailable();
   if (route === `GET ${pilot}/customer-withdrawal-stores`) {
-    withdrawalSites.set(request, site.storeId);
+    if (site) withdrawalSites.set(request, site.storeId);
     return;
   }
   if (route === `GET ${pilot}/push` || route === `POST ${pilot}/push/subscriptions` || route === `POST ${pilot}/push/unsubscribe`) {
     const value = (request.method === "GET" ? request.query : request.body) as { storeId?: unknown };
-    if (value?.storeId !== site.storeId) throw unavailable();
+    if (site && value?.storeId !== site.storeId) throw unavailable();
     return;
   }
   if (route === `GET ${pilot}/customer-contact` || route === `POST ${pilot}/phone-verifications`) {
     const value = (request.method === "GET" ? request.query : request.body) as { storeId?: unknown };
-    if (value?.storeId !== undefined && value.storeId !== site.storeId) throw unavailable();
+    if (site && value?.storeId !== undefined && value.storeId !== site.storeId) throw unavailable();
     if (request.method === "GET") return;
   }
   if (customerRoutes.has(route)) {
     const query = request.query as { storeId?: unknown };
-    if (query.storeId !== undefined) throw unavailable();
+    if (query.storeId !== undefined && (site || route === `GET ${pilot}/orders`)) throw unavailable();
     return;
   }
   if (route === `GET ${pilot}/groups/context` || route === `POST ${pilot}/groups/context`) {
     const value = (request.method === "GET" ? request.query : request.body) as { storeId?: unknown };
-    if (value.storeId !== site.storeId) throw unavailable();
+    if (site && value.storeId !== site.storeId) throw unavailable();
     return;
   }
   const { id } = (request.params ?? {}) as { id?: string };
@@ -131,41 +131,42 @@ export async function authorizeOrderingSiteRoute(
     `GET ${pilot}/stores/:id/customer-withdrawals`, `POST ${pilot}/stores/:id/customer-membership/:membershipId/withdraw`,
     `POST ${pilot}/stores/:id/customer-membership/:membershipId/cancel`
   ]);
-  if (profileStoreRoutes.has(route)) { if (id !== site.storeId) throw unavailable(); return; }
+  if (profileStoreRoutes.has(route)) { if (site && id !== site.storeId) throw unavailable(); return; }
   const offerRoutes = new Set([
     `GET ${pilot}/stores/:id/offers`, `GET ${pilot}/stores/:id/offers/schedule`, `GET ${pilot}/stores/:id/offers/awards`,
     `GET ${pilot}/stores/:id/offers/:promotionId/context`, `GET ${pilot}/stores/:id/offers/:promotionId/destination`,
     `POST ${pilot}/stores/:id/offers/:promotionId/activate`, `GET ${pilot}/stores/:id/offer-activations/:activationId/context`,
     `GET ${pilot}/stores/:id/offer-images/:imageId`
   ]);
-  if (offerRoutes.has(route)) { if (id !== site.storeId) throw unavailable(); return; }
+  if (offerRoutes.has(route)) { if (site && id !== site.storeId) throw unavailable(); return; }
   if (route === `GET ${pilot}/stores/:id` || route === `GET ${pilot}/stores/:id/loyalty`
     || route === `POST ${pilot}/stores/:id/cart-prices`
     || route === `POST ${pilot}/stores/:id/menu-telemetry`
     || route === `POST ${pilot}/stores/:id/delivery-address-search` || route === `POST ${pilot}/stores/:id/delivery-address-location`
     || route === `GET ${pilot}/stores/:id/menu-images/:imageId`
     || route === `GET ${pilot}/stores/:id/logo-images/:imageId` || route === `GET ${pilot}/stores/:id/header-images/:imageId`) {
-    if (id !== site.storeId) throw unavailable();
+    if (site && id !== site.storeId) throw unavailable();
     return;
   }
   if (route === `POST ${pilot}/quote` || route === `POST ${pilot}/checkouts` || route === `POST ${pilot}/groups`) {
     const input = request.body as { cart?: { storeId?: unknown }; storeId?: unknown };
-    if ((route === `POST ${pilot}/groups` ? input.storeId : input.cart?.storeId) !== site.storeId) throw unavailable();
+    if (site && (route === `POST ${pilot}/groups` ? input.storeId : input.cart?.storeId) !== site.storeId) throw unavailable();
     return;
   }
   if (id && groupRoutes.has(route)) {
-    if (!await readOrdering(sites.repository, state => groupStoreId(state, id) === site.storeId, { kind: "group", operation: "tenant", groupId: id })) throw unavailable();
+    if (site && !await readOrdering(sites.repository, state => groupStoreId(state, id) === site.storeId, { kind: "group", operation: "tenant", groupId: id })) throw unavailable();
     return;
   }
   if (id && orderRoutes.has(route)) {
     if (route.endsWith("/actions") && (request.body as { action: string }).action !== "cancel") throw unavailable();
     const order = await readOrdering(sites.repository, state => Object.hasOwn(state.orders, id)
       ? { storeId: state.orders[id].storeId, customerId: state.orders[id].customerId } : null, { kind: "order", operation: "read", orderId: id });
-    if (order?.storeId !== site.storeId) throw unavailable();
+    if (!order || (site && order.storeId !== site.storeId)) throw unavailable();
     const actor = await customerId();
     if (!actor) throw new OrderingError("unauthorized", "Accedi per continuare.");
     if (order.customerId !== actor) throw unavailable();
     return;
   }
+  if (!site) throw new OrderingError("forbidden", "Operazione riservata alla sede.");
   throw unavailable();
 }

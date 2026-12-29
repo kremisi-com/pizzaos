@@ -3,6 +3,16 @@ import { landingDestinations } from "../features/showcase/destinations";
 
 const pilot = { VERCEL_ENV: "production", PIZZAOS_RELEASE_TARGET: "pilot", PIZZAOS_ENVIRONMENT: "test" };
 
+test("solo la landing Pilot seleziona i nuovi ingressi sullo stesso rilascio", () => {
+  expect(landingDestinations(pilot, "pilot.pizzaos.app")).toEqual({
+    client: "https://client.pilot.pizzaos.app", admin: "https://admin.pilot.pizzaos.app",
+    registration: "https://admin.pilot.pizzaos.app", cms: "https://admin.pilot.pizzaos.app", api: "https://api.pizzaos.app"
+  });
+  for (const host of ["www.pizzaos.app", "pilot.pizzaos.app.invalid", "sandbox.pizzaos.app"]) {
+    expect(landingDestinations(pilot, host)).toEqual(landingDestinations(pilot));
+  }
+});
+
 test("the test pilot keeps its registration even on the production alias", () => {
   expect(landingDestinations(pilot)).toMatchObject({
     registration: "https://admin.pizzaos.app", cms: "https://admin.pizzaos.app",

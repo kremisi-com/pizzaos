@@ -1,5 +1,9 @@
 # @pizzaos/domain
 
+`pilotOrigins` descrive le coppie di origini esatte per il browser.
+`RestaurantPlatformOverview.releaseTarget` distingue il rilascio tecnico
+dall'ambiente commerciale. I nomi pilot e sandbox sono riservati.
+
 ExecutionState include Planning per Vision e Roadmap del pilota. TaskDelegation
 descrive la parte umana e quella delegabile degli incarichi del foglio.
 ExecutionChange

@@ -4,6 +4,7 @@ import type { AgreementApproval } from "@pizzaos/domain";
 import { AgreementProof, AgreementUpdates, type NoticeAction } from "./agreements";
 import agreementsLayout from "./agreements.module.css";
 import { PrivacyRequests } from "./privacy-queue";
+import { PlatformEnvironment } from "./platform-environment";
 import { ExecutionPanel, type ExecutionControl } from "./execution";
 import { PcPowerPanel, type PowerControl } from "./pc-power";
 import { SentryPanel, type SentryControl } from "./sentry";
@@ -259,7 +260,12 @@ export function PrivateProposals({selected}:{selected:string}){
   const {actorId,api,view,readError}=usePlatform();
   if(readError)return <p role="alert">{readError}</p>;
   if(!view||!api.proposals)return <p role="status">Apro le proposte…</p>;
-  return <ProposalCenter key={actorId} api={api.proposals} view={view} selected={selected}/>;
+  return <>
+    {view.releaseTarget && <header className={consoleStyles.header}>
+      <PlatformEnvironment target={view.releaseTarget} />
+    </header>}
+    <ProposalCenter key={actorId} api={api.proposals} view={view} selected={selected}/>
+  </>;
 }
 
 function PeriodForm() {
@@ -630,6 +636,7 @@ export function RestaurantPlatformScreen({ section, selected = "", demo, integra
           {section !== "dashboard" && !independent && <RefreshButton />}
           {section !== "billing" && !independent && <Link className={styles.primaryLink} href="/operazioni/profilo?nuova=1">Nuova sede</Link>}
         </div>
+        {view?.releaseTarget && !readError && <PlatformEnvironment target={view.releaseTarget} />}
       </header>
       {section === "integrations" && integrations}
       {section === "marketing" && marketing}

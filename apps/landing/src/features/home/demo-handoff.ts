@@ -12,10 +12,10 @@ export interface DemoAccess {
 }
 
 /** Called by the landing server after the existing lead submission succeeds. */
-export function createDemoAccess(): DemoAccess | undefined {
+export function createDemoAccess(host?: string | null): DemoAccess | undefined {
   const secret = process.env.PIZZAOS_DEMO_HANDOFF_SECRET?.trim();
   if (!secret || secret.length < 32) return undefined;
-  const links = deployedDestinations();
+  const links = deployedDestinations(host);
   const expires = Date.now() + 10 * 60 * 1000;
   const grant = (href: string): DemoHandoff => {
     const { origin } = new URL(href);

@@ -1,4 +1,4 @@
-import { classifyReleaseTarget, commercialReleaseEnabled, type ReleaseTarget } from "@pizzaos/domain";
+import { classifyReleaseTarget, commercialReleaseEnabled, pilotOrigins, type ReleaseTarget } from "@pizzaos/domain";
 
 export interface RuntimeConfiguration {
   releaseTarget?: ReleaseTarget;
@@ -55,6 +55,15 @@ export function readRuntimeConfiguration(env: Record<string, string | undefined>
   });
   const orderingDomain = env.PIZZAOS_ORDERING_DOMAIN?.trim().toLowerCase() || undefined;
   const orderingAuthOrigin = env.PIZZAOS_ORDERING_AUTH_ORIGIN?.trim() || undefined;
+  for (const pair of [pilotOrigins.admin, pilotOrigins.rider, pilotOrigins.client]) {
+    if (origins.includes(pair.pilot)) throw new Error("Origine Pilot riservata al rilascio tecnico.");
+    if (releaseTarget === "pilot" && origins.includes(pair.original)) {
+      if (pair === pilotOrigins.client && (orderingAuthOrigin !== pair.original || orderingDomain !== "pizzaos.app")) {
+        throw new Error("Origine di accesso del client Pilot non verificata.");
+      }
+      origins.push(pair.pilot);
+    }
+  }
   if (orderingDomain && (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(orderingDomain)
     || !orderingAuthOrigin?.startsWith("https://") || !origins.includes(orderingAuthOrigin))) {
     throw new Error("Configura un dominio ordini e un’origine client HTTPS già consentita per Google.");

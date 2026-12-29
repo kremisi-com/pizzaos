@@ -446,6 +446,47 @@ test("admin sidebar restores every section and the active store after reload", a
   expect(missing?.status()).toBe(404);
 });
 
+test("SuperAdmin riconosce il Pilot senza aprire destinazioni commerciali", async ({ context, page }) => {
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
+  const outside: string[] = [];
+  await context.route("https://**.pizzaos.app/**", route => {
+    outside.push(route.request().url());
+    return route.abort();
+  });
+  let classified = true;
+  await page.route("**/restaurant-onboarding/platform?*", route => route.fulfill({ json: {
+    releaseTarget: classified ? "pilot" : undefined, restaurants: [], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0
+  } }));
+  for (const width of [1280, 390, 320, 768]) {
+    await page.setViewportSize({ width, height: 640 });
+    const url = adminOrigin + "/piattaforma/pizzerie?environment=production";
+    await page.goto(url);
+    const selector = page.getByLabel("Ambiente: Pilot");
+    await expect(selector).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(selector).toBeInViewport();
+    await selector.press("Enter");
+    const list = page.getByRole("list", { name: "Ambiente" });
+    await expect(list.getByText("Non attivo")).toHaveCount(2);
+    for (const domain of ["pilot.pizzaos.app", "sandbox.pizzaos.app", "pizzaos.app"]) {
+      await list.getByText(domain, { exact: true }).click();
+    }
+    expect(await list.evaluate(node => node.getBoundingClientRect().left >= 0 && node.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    await expect(list.getByRole("link")).toHaveCount(0);
+    await selector.press("Escape");
+    await expect(list).toBeHidden();
+    await expect(page).toHaveURL(url);
+  }
+  await page.route("**/restaurant-onboarding/platform/proposals", route => route.fulfill({ status: 503, json: {} }));
+  await page.goto(adminOrigin + "/piattaforma/proposte?pizzeria=roma");
+  await expect(page.getByLabel("Ambiente: Pilot")).toBeVisible();
+  classified = false;
+  await page.reload();
+  await expect(page.getByLabel("Ambiente: Pilot")).toHaveCount(0);
+  expect(outside).toEqual([]);
+  expect(context.pages()).toHaveLength(1);
+});
+
 test("il superadmin modifica il programma e annulla il preavviso del PC sul pilota", async ({ context, page }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
   await page.route("**/restaurant-onboarding/platform?*", route => route.fulfill({ json: {

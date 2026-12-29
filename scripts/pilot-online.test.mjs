@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pilotProjects, pilotTeam } from "./pilot-release.mjs";
 import { stageRelease } from "./pilot-release.mjs";
-import { monitoredPublish, verifyBaseline, smoke, readLedger, recoveryLedger } from "./pilot-online.mjs";
+// The original ledger fixtures describe the phase before the five aliases are attached.
+delete process.env.PIZZAOS_PILOT_ALIASES;
+const { monitoredPublish, verifyBaseline, smoke, readLedger, recoveryLedger, snapshot } = await import("./pilot-online.mjs");
 
 const sha = "a".repeat(40);
 const manifest = { sha, deployments: pilotProjects.map((p, i) => ({
@@ -55,6 +57,24 @@ test("quattro target, cinque domini e schema confermati", async () => {
   assert.equal(f.records.dopo["rider.pizzaos.app"], "dpl_new1");
 });
 
+test("i dieci ingressi corrispondono ai quattro progetti e il registro rifiuta divergenze", async () => {
+  const f = fixture();
+  await f.run();
+  const after = await snapshot(async path => {
+    const binding = await f.ports.get(path.replace("/pilot.", "/www.").replace(".pilot.", "."));
+    return binding.alias ? { ...binding, alias: path.split("/").at(-1) } : binding;
+  }, true);
+  assert.equal(Object.keys(after).length, 14);
+  assert.equal(after["rider.pilot.pizzaos.app"], "dpl_new1");
+  assert.equal(after["pilot.pizzaos.app"], "dpl_new3");
+  const deployments = f.records.verificata.deployments.map(item => ({ ...item, release: "1-1" }));
+  const read = () => readLedger(JSON.stringify({ phase: "dopo", values: after }) + "\n" +
+    JSON.stringify({ phase: "verificata", values: { sha, deployments } }), sha, "1-1");
+  assert.equal(read().sha, sha);
+  after["client.pilot.pizzaos.app"] = "dpl_new1";
+  assert.throws(read);
+});
+
 for (let index = 0; index < 4; index++) for (const committed of [false, true]) {
   test("interruzione su " + hosts[index] + " con commit " + committed, async () => {
     const f = fixture();
@@ -100,6 +120,18 @@ test("schema non confermato dopo la pubblicazione", async () => {
   f.ports.verifySchema = async () => { if (f.calls.length) throw new Error("schema"); };
   await assert.rejects(f.run);
   assert.equal(f.records.verificata, undefined);
+});
+
+test("dopo l’attivazione verifica anche le cinque origini dirette del Pilot", async () => {
+  const seen = [];
+  const failures = await smoke((url, opts) => {
+    const host = new URL(url).hostname;
+    seen.push(host);
+    if (host === "rider.pilot.pizzaos.app") return Response.redirect("https://rider.pizzaos.app");
+    return request(url.replace("://pilot.", "://www.").replace(".pilot.", "."), opts);
+  }, true);
+  assert.deepEqual(failures, ["rider.pilot.pizzaos.app"]);
+  assert.equal(new Set(seen).size, 10);
 });
 
 test("errore 200, redirect, accesso errato e timeout", async () => {

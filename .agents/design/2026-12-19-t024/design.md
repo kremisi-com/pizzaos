@@ -1,5 +1,60 @@
 # T024 — preparazione tecnica, rischio critico
 
+## Estensione del 29 dicembre · ingressi Pilot e console
+
+### Accettazione indipendente
+
+- In ogni pagina della piattaforma il SuperAdmin vede Pilot anche a menu
+  chiuso e dopo lo scorrimento. Da smartphone e desktop può leggere i tre
+  domini. Sandbox e Produzione riportano «Non attivo». Nessuna selezione
+  cambia sessione, apre un sito commerciale o invia dati.
+- Un indirizzo, un filtro commerciale o una preferenza del browser non
+  determina l'ambiente. In assenza di una risposta attendibile non mostrare
+  un ambiente presunto. Nessun accesso aggiuntivo per altri ruoli.
+- Provare la creazione e modifica di una sede con pilot e sandbox. Nessuna
+  assegnazione o modifica parziale. Un'etichetta ordinaria continua a funzionare.
+- Prima di aggiungere ingressi Pilot controllare collisioni con sedi e domini,
+  titolarità dei progetti, TLS e destinazioni. Mantenere i vecchi indirizzi,
+  le sessioni e la separazione fra ruoli. Nessun cambio commerciale.
+
+### Contratto e implementazione
+
+La lettura SuperAdmin di Checkout API espone il releaseTarget del runtime
+verificato, distinto da environment commerciale. Nessun comando di cambio
+ambiente. Il selettore descrive i domini a regime, senza abilitare promozioni.
+Il servizio usa il validatore di dominio condiviso nelle transazioni esistenti
+di pubblicazione e salvataggio sede. Invariati autorizzazioni, revisioni,
+omissione, unicità e recupero tramite rilettura. Nessuna migrazione di sedi.
+Se una destinazione è occupata fermarsi prima dell'assegnazione. Con esito
+incerto rileggere il singolo dominio sul progetto prima di riprovare.
+
+### Indirizzi permanenti approvati
+
+Servire direttamente pilot.pizzaos.app e admin, rider, client, api sotto
+.pilot.pizzaos.app, ciascuno sul progetto pilota esistente. Browser con
+sessione sul vecchio host resta anonimo sul nuovo fino al nuovo accesso.
+Verificare Google con ritorno all'origine iniziale tramite il callback
+già registrato della stessa superficie, email sulla nuova origine, vincolo
+di maggiore età sul client, divieto di accesso operatore dal client e
+restrizioni rider. Niente cookie di dominio o riscrittura dell'Origin.
+Le origini gemelle richiedono target pilot/test e origine preesistente
+esplicita. Nessun wildcard aggiuntivo. La demo dalla nuova landing usa
+inviti specifici della nuova origine. Conservare CMS, webhook, issuer MCP
+e sedi sui domini canonici esistenti. Se TLS o login non funzionano
+isolare il nuovo ingresso e preservare il precedente.
+
+### Casi aggiuntivi emersi in revisione
+
+Account multiruolo su entrambi gli ingressi client. La sessione e lo
+storico sono personali. Vietare mutazioni di configurazione, azioni
+operative e sottoscrizioni staff. Conservare il controllo specifico
+di sede. Nessun cambiamento alle transazioni, alle revisioni o alle regole
+di ripresa delle scritture autorizzate. Verificare anche la coppia del
+frame CMS, la destinazione rider e i pass demo incrociati. Stripe Connect
+resta sul ritorno storico. Andrea accetta l'eventuale interruzione in test.
+Il monitoraggio passa da cinque a dieci ingressi dopo la prima assegnazione
+verificata. Non reinterpretare i registri delle versioni precedenti.
+
 ## Estensione approvata · tre destinazioni
 
 ### Requisiti e accettazione

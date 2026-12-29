@@ -1,3 +1,4 @@
+import { pilotOrigin } from "@pizzaos/domain";
 import { requestLimits } from "./request-limits";
 import { registerOrderPushRoutes } from "./order-push/http";
 import { registerStorePromotionRoutes } from "./store-promotions/http";
@@ -164,7 +165,8 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       authenticate: auth.authenticate, superadminEmails: config.superadminEmails, mediaOrigin: env.PIZZAOS_SITE_MEDIA_ORIGIN ?? (env.VERCEL ? "https://api.pizzaos.app" : undefined) });
     registerPlatformIntegrationRoutes(app, { integrations: context.integrations, authenticate: auth.authenticate });
     registerPhoneVerificationRoutes(app, { verifications: context.verifications, authenticate: auth.authenticate });
-    registerRestaurantOnboardingRoutes(app, { authenticate: auth.authenticate, onboarding: onboarding.port, callback: onboarding.callback, adminOrigin });
+    registerRestaurantOnboardingRoutes(app, { authenticate: auth.authenticate, onboarding: onboarding.port, callback: onboarding.callback, adminOrigin,
+      pilotAdminOrigin: pilotOrigin("admin", adminOrigin, config.releaseTarget) });
     registerOrderPushRoutes(app, { push: context.push, authenticate: auth.authenticate, sessionId: auth.sessionId });
     registerCustomerPrivacy(app, { pool, authenticate: auth.authenticate, superadmins: config.superadminEmails, admission: createWorkflowAdmission() });
     registerCustomerProfileRoutes(app, { profiles: context.profiles, authenticate: auth.authenticate });
@@ -174,14 +176,16 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     registerPilotExtensionRoutes(app, { analytics, delivery: operational.delivery, authenticate: auth.authenticate });
     registerWarehouseAnalyticsRoutes(app, analytics, auth.authenticate);
     if (telemetryPool) registerWarehouseMenuTelemetry(app, { service, source: pool, pool: telemetryPool,
-      customerOrigin: config.orderingAuthOrigin, orderingDomain: config.orderingDomain });
+      customerOrigin: config.orderingAuthOrigin, pilotCustomerOrigin: pilotOrigin("client", config.orderingAuthOrigin, config.releaseTarget),
+      orderingDomain: config.orderingDomain });
     registerDeliveryTrackingRoutes(app, { pool, authenticate: auth.authenticate });
     registerDeliveryTipRoutes(app, { tips: context.tips, authenticate: auth.authenticate });
     registerPromotionRoutes(app, { promotions: operational.promotions, authenticate: auth.authenticate });
     registerStorePromotionRoutes(app, { offers: operational.offers, authenticate: auth.authenticate, images: storeImages, generation: context.imageGeneration });
     registerGroupOrderingRoutes(app, { groups, authenticate: auth.authenticate });
     registerOperationalEmailRoutes(app, { emails: operational.emails, authenticate: auth.authenticate });
-    if (config.realtime) registerRealtimeRoutes(app, { pool, repository: operational.repository, ...config.realtime, superadminEmails: config.superadminEmails, authenticate: auth.authenticate, origins: config.origins, orderingDomain: config.orderingDomain });
+    if (config.realtime) registerRealtimeRoutes(app, { pool, repository: operational.repository, ...config.realtime, superadminEmails: config.superadminEmails, authenticate: auth.authenticate, origins: config.origins, orderingDomain: config.orderingDomain,
+      isCustomerOrigin: config.orderingAuthOrigin ? auth.isCustomerOrigin : undefined });
     app.addHook("onClose", async () => { await Promise.all([context.close(), warehouse?.end(), telemetryPool?.end()]); });
     await app.ready();
     return { app, diagnostics: reporting,

@@ -9,9 +9,15 @@ const sites = [
   ["pizzaos-landing", "www.pizzaos.app", "/", "<title>PizzaOS |", "Apri la demo"]
 ];
 
-export async function smoke(request = fetch) {
+const aliases = sites.map(([project, host, ...rest]) => [
+  project, host === "www.pizzaos.app" ? "pilot.pizzaos.app" : host.replace(".pizzaos.app", ".pilot.pizzaos.app"), ...rest
+]);
+const includeAliases = process.env.PIZZAOS_PILOT_ALIASES === "enabled";
+
+export async function smoke(request = fetch, checkAliases = includeAliases) {
   const failures = [];
-  await Promise.all(sites.map(async ([, host, path, title, marker]) => {
+  const targets = checkAliases ? [...sites, ...aliases] : sites;
+  await Promise.all(targets.map(async ([, host, path, title, marker]) => {
     try {
       const response = await request("https://" + host + path, {
         redirect: "error", signal: AbortSignal.timeout(15000), cache: "no-store", credentials: "omit"
@@ -54,8 +60,11 @@ const bindings = pilotProjects.flatMap(project => [
   ...sites.filter(([name]) => name === project.name).map(([, host]) => [host, project])
 ]);
 
-export async function snapshot(get) {
-  return Object.fromEntries(await Promise.all(bindings.map(async ([key, project]) => {
+const aliasBindings = aliases.map(([name, host]) => [host, pilotProjects.find(project => project.name === name)]);
+
+export async function snapshot(get, checkAliases = includeAliases) {
+  const keys = checkAliases ? [...bindings, ...aliasBindings] : bindings;
+  return Object.fromEntries(await Promise.all(keys.map(async ([key, project]) => {
     try {
       const target = key === project.name;
       const data = await get(target ? "/v9/projects/" + project.id : "/v4/aliases/" + key);
@@ -69,8 +78,9 @@ export async function snapshot(get) {
   })));
 }
 
-function matches(state, expected) {
-  return bindings.every(([key, project]) => state[key] && state[key] === expected[project.name]);
+function matches(state, expected, checkAliases = includeAliases) {
+  const keys = checkAliases ? [...bindings, ...aliasBindings] : bindings;
+  return keys.every(([key, project]) => state[key] && state[key] === expected[project.name]);
 }
 
 // Source is the immutable artifact of the exact successful Actions run/attempt.
@@ -78,7 +88,9 @@ export function readLedger(text, sha, release) {
   const rows = text.trim().split("\n").map(line => JSON.parse(line));
   const last = rows.at(-1);
   const after = rows.findLast(row => row.phase === "dopo")?.values;
-  if (last?.phase !== "verificata" || last.values.sha !== sha || !after || !matches(after, after))
+  // Ledgers produced before the five new aliases were bound have only the original entries.
+  if (last?.phase !== "verificata" || last.values.sha !== sha || !after ||
+    !matches(after, after, aliasBindings.some(([host]) => Object.hasOwn(after, host))))
     throw new Error("Registro di rilascio incompleto.");
   // Pre-selective releases recorded all nine IDs with a single SHA and attempt.
   const deployments = last.values.deployments ?? pilotProjects.map(p => ({

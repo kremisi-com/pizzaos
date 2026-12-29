@@ -17,6 +17,7 @@ export interface RealtimeHttpOptions {
   pool: Pool; repository: OrderingRepository; url: string; secret: string; database: string; superadminEmails: string[];
   authenticate(request: FastifyRequest): Promise<IndividualActor | null>;
   orderingDomain?: string; origins: string[];
+  isCustomerOrigin?: (origin: string) => boolean;
 }
 const kinds: readonly UpdateScopeKind[] = ["public-store", "store", "customer", "group", "rider"];
 /** Mint a capability for concrete scopes; the actual live query repeats session and grant authorization. */
@@ -49,6 +50,7 @@ export function registerRealtimeRoutes(app: FastifyInstance, options: RealtimeHt
     for (const input of body.scopes) {
       if (!input || typeof input !== "object" || typeof input.kind !== "string" || !kinds.includes(input.kind as UpdateScopeKind) || typeof input.id !== "string" || !input.id || input.id.length > 200 || Object.keys(input).some(key => key !== "kind" && key !== "id")) throw new OrderingError("invalid_input", "Ambito aggiornamento non valido.");
       const kind = input.kind as UpdateScopeKind;
+      if (options.isCustomerOrigin?.(origin) && (kind === "store" || kind === "rider")) throw new OrderingError("forbidden", "Aggiornamenti non consentiti.");
       const id = input.id === "self" ? kind === "rider" ? actor ? digest(["rider", actor.email.trim().toLowerCase()]) : "" : kind === "customer" ? actor?.id ?? guestId : "" : input.id;
       if (!id || (riderRequest && kind !== "rider") || (tenant && (kind === "store" || (kind === "public-store" && id !== tenant)))) throw new OrderingError("forbidden", "Aggiornamenti non consentiti.");
       if (tenant && kind === "group") {

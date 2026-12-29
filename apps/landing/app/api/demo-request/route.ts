@@ -11,7 +11,7 @@ export async function POST(request: Request): Promise<Response> {
     Response.json(
       {
         success: status === 200,
-        ...(demo && status === 200 ? { demoAccess: createDemoAccess() } : {}),
+        ...(demo && status === 200 ? { demoAccess: createDemoAccess(request.headers.get("host")) } : {}),
         ...(status === 400 ? { error: "Controlla i dati inseriti." } : {}),
       },
       { status, headers: { "cache-control": "no-store" } },

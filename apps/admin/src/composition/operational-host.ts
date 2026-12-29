@@ -1,3 +1,5 @@
+import { classifyReleaseTarget, pilotOrigin } from "@pizzaos/domain";
+
 export type OperationalSurface = "admin" | "rider";
 export interface OperationalHost {
   origin: string;
@@ -29,6 +31,13 @@ export function resolveOperationalHost(request: { url: string; headers: Headers 
     if (riderSetting && (!rider || rider.host === app.host)) return null;
     if (host === app.host) return { origin: app.origin, surface: "admin", separateHosts: rider !== null };
     if (rider && host === rider.host) return { origin: rider.origin, surface: "rider", separateHosts: true };
+    const target = classifyReleaseTarget({ PIZZAOS_RELEASE_TARGET: process.env.PIZZAOS_RELEASE_TARGET, PIZZAOS_ENVIRONMENT: process.env.PIZZAOS_ENVIRONMENT });
+    if (target === "pilot" && rider) {
+      for (const surface of ["admin", "rider"] as const) {
+        const origin = pilotOrigin(surface, surface === "admin" ? app.origin : rider.origin, target);
+        if (origin && authority.toLowerCase() === new URL(origin).host) return { origin, surface, separateHosts: true };
+      }
+    }
     return null;
   } catch { return null; }
 }

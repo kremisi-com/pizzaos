@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Ingressi Pilot e ambiente della console",
+      "reason": "Il SuperAdmin consulta la destinazione autenticata nel pannello. Gli ingressi web applicano gli stessi permessi e la separazione fra ruoli senza introdurre comandi di attivazione. Gli issuer e le azioni MCP restano invariati.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/app/operazioni/operations.tsx",
+          "digest": "b86fe78c5674d4d43777a724aed0bef84524820bf798cc3b392888cbe2ff08cb"
+        },
+        {
+          "path": "apps/admin/app/page.tsx",
+          "digest": "080242f8903ca521ae485879a23929aaf4eda7d669f9a1964b46dbb19136583f"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-host.ts",
+          "digest": "1f16aef832f41394cdd98b15e2babc1c3e1ed3f397f9da18d05bad521b7300be"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-page.tsx",
+          "digest": "ccfc59f62266799ccc55943114b30a9331e844dd4a2f8afcf6717db2fd678d61"
+        },
+        {
+          "path": "apps/admin/src/composition/site-cms-page.tsx",
+          "digest": "d5130ac0d81d487c3bfff603f0f233d735cadcb0fb54440949665a110dc36723"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform-environment.module.css",
+          "digest": "d41d8b7f3e9e0e7e46bb5f782190bf2d0b1c653444efefb2845d63e6ea6c1515"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform-environment.tsx",
+          "digest": "796dd3ee6dd5ed405e3e195b9faf5ae15e88ec170430b5560e5be472c5933935"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.module.css",
+          "digest": "64f493ce2e721c9dad9a664e974166f305a04a1758e36557e7259132a8213b57"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "4ce67b3eae35e55d9262220aaa6f0172afe149a73fbaf7527dfefeef11c5a73a"
+        },
+        {
+          "path": "apps/client/src/composition/ordering-host.ts",
+          "digest": "326df97ae40033734403fa73d4d5fa282f770b179205f7e599bba514ba95ea9f"
+        },
+        {
+          "path": "apps/client/src/composition/session-mode.ts",
+          "digest": "43a5bae16a0d8f37c4b2ba868afd3b8f70d637eaba4f86ff6309b4dd772d4f70"
+        },
+        {
+          "path": "apps/landing/app/api/demo-request/route.ts",
+          "digest": "7882e65f73acda0ad6779e8876112f67c22a91a4b2f55785c9d0b543079e91e3"
+        },
+        {
+          "path": "apps/landing/src/features/home/demo-handoff.ts",
+          "digest": "b1eda19a2aca492b1d41ccd12b00e79ad8ec2d4fd7d23479910241348bd7176b"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/destinations.ts",
+          "digest": "3f22db115d1e836598fbcc3990a845bf5a61f0dd15b2dd2149235c99344139cd"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/route.tsx",
+          "digest": "08e3640ee49b3e92f5d6378eecb930e2080b50b0834dff67a4dc796569817080"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/server.ts",
+          "digest": "1f9aca74639314f03fef6706d2616532347caeaf27d14a9a99130c7a63267080"
+        },
+        {
+          "path": "packages/domain/src/ordering-site.ts",
+          "digest": "fa91db896ff7fdffd1c7d7aeeaddc1667b573667be4fcad7a02753c0eaf7e82c"
+        },
+        {
+          "path": "packages/domain/src/release-target.ts",
+          "digest": "cf4535196eb06189ff5430a0f07d7bcffa20720961d0a891aecb26ad6f9ca6b1"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "afe8843438b6a8b5fbbd3e6e5877f4939893e7ff11df7087424602d4e8ef418a"
+        },
+        {
+          "path": "services/checkout-api/src/analytics-warehouse/telemetry.ts",
+          "digest": "6445d69e0eb0dd26bb4181003367487491d2ec028dd69774439ed43632b887f2"
+        },
+        {
+          "path": "services/checkout-api/src/auth-runtime.ts",
+          "digest": "de01fb7bc4e1b31e9568c1b98c484976aebc7d57fc5418463d1f3efa8df03f26"
+        },
+        {
+          "path": "services/checkout-api/src/demo-access.ts",
+          "digest": "2b0d4824deef5ba271195672c3bf8efd67ac90bd28ee374a7050d24aa0948e93"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "0ae27afa73e32bc3d1ac2114b96ab8b9d3521fff683cdab15d60354cbb9a66d0"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "006a7b9da7f5317f223d56b1f5db903036201349fae5e336ce501f43da9afc97"
+        },
+        {
+          "path": "services/checkout-api/src/realtime/http.ts",
+          "digest": "e9358a4c429da9505895ef9def1e93ac90ad24c8d0737d108c5b19477dc99817"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "69a62e8fdb33621d7aa2f1ef8dd261e777338a01af92e48e2215ffefca1783f4"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "28efe585dc269e49d311228f8950afc216b38381a030a70a92e093aa18d0f13b"
+        },
+        {
+          "path": "services/checkout-api/src/runtime-config.ts",
+          "digest": "07c31d325ddf64f4e91654b779d2d5b6874072780177205d91a420e25fa984e4"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "8e7ff8d67381af7cf82ec1dc06086cb0605481fe77a5dc7f034f8141f219127d"
+        }
+      ]
+    }
+  ]
+}

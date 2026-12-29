@@ -7,7 +7,7 @@ import { createTransport } from "nodemailer";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { FastifyRequest } from "fastify";
 import type { Pool } from "pg";
-import type { IndividualActor } from "@pizzaos/domain";
+import { pilotOrigins, type IndividualActor } from "@pizzaos/domain";
 import { createDemoAccess, DEMO_EMAIL } from "./demo-access";
 import { authDiagnosticPhases, type AuthDiagnosticPhase, type Diagnostics } from "./diagnostics";
 import { orderingSubdomainForOrigin } from "./ordering-sites";
@@ -45,6 +45,8 @@ function authenticatedActor(id: string, user?: { email: string; name: string | n
 export function createOrderingAuth(options: OrderingAuthOptions) {
   const adapter = PostgresAdapter(options.pool);
   const demo = createDemoAccess({ secret: options.secret, password: options.demoPassword, handoff: options.demoHandoff });
+  const pairs = [pilotOrigins.admin, pilotOrigins.rider, pilotOrigins.client]
+    .filter(pair => options.origins.includes(pair.original) && options.origins.includes(pair.pilot));
   const tenantOrigin = (origin: string) => !!options.orderingDomain && !options.origins.includes(origin) && !!orderingSubdomainForOrigin(origin, options.orderingDomain);
   const knownOrigin = (value: unknown): value is string => typeof value === "string" && (options.origins.includes(value) || tenantOrigin(value));
   function originOf(request: Pick<FastifyRequest, "headers">): string {
@@ -56,6 +58,7 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
   const customerSecret = createHmac("sha256", options.secret).update("pizzaos:customer-adult:v1").digest("hex");
   function customerOrigin(origin: string) {
     return tenantOrigin(origin) || origin === options.orderingAuthOrigin ||
+      (origin === pilotOrigins.client.pilot && pairs.includes(pilotOrigins.client)) ||
       (!options.orderingAuthOrigin && !/^(?:admin|rider)\./.test(new URL(origin).hostname) &&
         !/^http:\/\/(?:127\.0\.0\.1|localhost):3002$/.test(origin));
   }
@@ -82,7 +85,9 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       } : {})
     };
     const proxyOrigin = options.orderingDomain && options.orderingAuthOrigin;
-    const googleRedirectProxy = proxyOrigin && (origin === proxyOrigin || tenantOrigin(origin)) ? `${proxyOrigin}/api/pilot/auth` : undefined;
+    const pair = pairs.find(item => origin === item.original || origin === item.pilot);
+    const callback = pair?.original ?? (proxyOrigin && (origin === proxyOrigin || tenantOrigin(origin)) ? proxyOrigin : undefined);
+    const googleRedirectProxy = callback && `${callback}/api/pilot/auth`;
     return {
       secret: customer ? customerSecret : options.secret, adapter: guardedAdapter, basePath: "/api/pilot/auth", trustHost: true,
       useSecureCookies: origin.startsWith("https:"),

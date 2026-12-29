@@ -1,5 +1,9 @@
 # @pizzaos/landing
 
+Su pilot.pizzaos.app il server seleziona gli ingressi Pilot per demo,
+registrazione e anteprima. Le richieste al CMS usano l'autorità canonica
+del pilota. [Ingressi](../../.agents/product-definition/architecture/pilot-deployment.md#ingressi-permanenti-del-pilota-tecnico).
+
 ## Purpose
 
 Landing app for PizzaOS product storytelling and primary demo entry.

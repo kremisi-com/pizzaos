@@ -1,5 +1,12 @@
 # Ordinazione cliente e pagamento
 
+Sul client generale del pilota, sia storico sia su client.pilot.pizzaos.app,
+un account con più ruoli opera come cliente. La sessione omette i permessi
+di gestione e gli ordini sono personali. Il servizio rifiuta l'accesso
+alle operazioni riservate, ai canali operatore e alle azioni su ordini
+altrui. Il sito della singola pizzeria limita inoltre le letture alla sede.
+L'operatore accede separatamente su Admin. [Ingressi T024](../architecture/pilot-deployment.md#ingressi-permanenti-del-pilota-tecnico).
+
 Per nuovi ordini il servizio ricontrolla il telefono dell'account nella stessa transazione dell'impegno economico, con lock condiviso con il profilo: contatto legacy utilizzabile oppure numero verificato. Numeri nuovi/modificati seguono la [verifica SMS/WhatsApp](platform-integrations.md#verifica-del-numero-cliente). Un cambiamento concorrente impedisce di inviare uno snapshot di contatto superato; il recupero di tentativi esistenti conserva il numero originale.
 
 Quando il superadmin [oscura il sito](restaurant-onboarding.md#oscuramento-del-sito-di-una-sede), il cliente può seguire gli ordini già ricevuti e recuperare i relativi pagamenti attraverso **Ordini**. Il servizio rifiuta nuovi ordini e nuovi impegni economici.

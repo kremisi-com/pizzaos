@@ -1,3 +1,4 @@
+import { pilotOrigins } from "@pizzaos/domain";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -7,6 +8,12 @@ import { SignInScreen, SignOutButton } from "../features/identity/components/sig
 import styles from "./pilot-extensions.module.css";
 import { OperationalServiceError } from "./operational-service-error";
 import { hasRestaurantRegistration } from "./restaurant-registration-access";
+
+export function riderHref(origin?: string) {
+  const configured = process.env.PIZZAOS_RIDER_ORIGIN?.trim();
+  return origin === pilotOrigins.admin.pilot && configured === pilotOrigins.rider.original
+    ? pilotOrigins.rider.pilot : configured || "/rider";
+}
 
 export async function getRequestOperationalHost() {
   const requestHeaders = await headers();

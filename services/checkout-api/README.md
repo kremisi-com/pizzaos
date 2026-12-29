@@ -1,5 +1,11 @@
 # @pizzaos/checkout-api
 
+Il runtime Pilot aggiunge le sole origini gemelle degli host applicativi
+configurati. Il client generale e le sedi passano per la stessa lista di
+operazioni cliente anche quando l'account ha ruoli di gestione. Sui domini
+di sede si applicano inoltre i vincoli sulla singola sede.
+[Configurazione e verifica](../../.agents/product-definition/architecture/pilot-deployment.md#ingressi-permanenti-del-pilota-tecnico).
+
 ## Orari, produzione e tempi di consegna
 
 Le sedi configurano **Orari di servizio** e **Capacità della cucina** prima di riaprire gli ordini. Non convertire il vecchio limite in posti forno. Il contratto `orderSchedule.services` è revisionato per sede. Il server convalida intervalli, risorse e deroghe, ricalcola le proiezioni settimanali e autorizza la conferma in transazione.
