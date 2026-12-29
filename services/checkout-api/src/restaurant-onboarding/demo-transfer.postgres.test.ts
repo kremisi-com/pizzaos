@@ -38,6 +38,7 @@ it("rolls back missing media and serializes transfer, receipt recovery and regis
           [copy.target.id, ownerId, { restaurantName: copy.target.name }, location]);
         return { mediaIds: missing ? [] : copy.media.map(item => item.targetId) };
       },
+      async revalidate() { /* All fixture data is local to this transaction. */ },
       async record(sql, receipt) {
         await sql.query("INSERT INTO receipts VALUES($1,$2,$3)", [receipt.demoId, receipt.requestId, receipt]);
       }

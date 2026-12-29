@@ -72,7 +72,7 @@ export async function registrationBy(
   value: string
 ): Promise<RegistrationRow | undefined> {
   return (await connection.query<RegistrationRow>(
-    `SELECT * FROM pizzaos_restaurant_onboarding WHERE ${field}=$1${field === "owner_id" ? " AND commercial IS NULL" : ""}${"release" in connection ? " FOR UPDATE" : ""}`, [value]
+    `SELECT * FROM pizzaos_restaurant_onboarding WHERE ${field}=$1${field === "owner_id" ? " AND commercial IS NULL AND NOT transferred" : ""}${"release" in connection ? " FOR UPDATE" : ""}`, [value]
   )).rows[0];
 }
 

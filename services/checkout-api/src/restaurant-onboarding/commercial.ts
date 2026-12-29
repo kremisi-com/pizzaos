@@ -2,7 +2,7 @@ import { proposalCharge } from "@pizzaos/domain";
 import { randomUUID } from "node:crypto";
 import type {
   RestaurantBillingStatus, RestaurantCommercialChange, RestaurantInvoice,
-  RestaurantOffer, RestaurantTrial, SiteSnapshot
+  RestaurantOffer, RestaurantRegistrationInput, RestaurantTrial, SiteSnapshot
 } from "@pizzaos/domain";
 import type { Pool, PoolClient } from "pg";
 import { OrderingError } from "../ordering-error";
@@ -16,6 +16,17 @@ export function restaurantOffer(snapshot: SiteSnapshot): RestaurantOffer {
     plans: snapshot.content.plans.flatMap(plan => plan.id !== "complete" && plan.availability === "trial"
       ? [{ id: plan.id, name: plan.name, cents: plan.priceCents }] : [])
   };
+}
+
+export function registrationDetails(input: RestaurantRegistrationInput): RestaurantRegistrationInput {
+  const details = {
+    firstName: input.firstName.trim(), lastName: input.lastName.trim(), phone: input.phone.trim(),
+    restaurantName: input.restaurantName.trim(), address: input.address.trim()
+  };
+  if (Object.values(details).some(value => !value || [...value].some(character => character.charCodeAt(0) < 32))
+    || !/^\+?[\d ().-]{6,32}$/.test(details.phone)
+    || details.phone.replace(/\D/g, "").length < 6) throw new OrderingError("invalid_input", "Controlla i dati della pizzeria e il numero di telefono.");
+  return details;
 }
 
 export function trialLocation(address: string) {
