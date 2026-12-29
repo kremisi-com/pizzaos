@@ -19,6 +19,7 @@ Entry point: `@pizzaos/ui`
 
 Current exports from `src/index.tsx`:
 
+- `PrivateInvitation` — conferma esplicita di un invito monouso con token nel frammento, senza persistenza. Il chiamante seleziona endpoint ed eventuale conferma della maggiore età.
 - `ShellCard`
 - `Button`
 - `Input`

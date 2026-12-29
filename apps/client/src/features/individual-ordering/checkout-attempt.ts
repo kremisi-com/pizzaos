@@ -1,3 +1,4 @@
+import { orderStorageKey } from "./draft";
 import type { IndividualCheckout } from "@pizzaos/domain";
 import { copyIndividualCart, isIndividualCart } from "./draft";
 
@@ -19,7 +20,7 @@ export function createCheckoutAttempt(actorId: string, input: IndividualCheckout
 }
 
 export function readCheckoutAttempt(storage: Pick<Storage, "getItem">): IndividualCheckoutAttempt | null {
-  const raw: unknown = JSON.parse(storage.getItem(KEY) ?? "null");
+  const raw: unknown = JSON.parse(storage.getItem(orderStorageKey(KEY)) ?? "null");
   if (!raw || typeof raw !== "object" || !("key" in raw) || typeof raw.key !== "string") return null;
   // Old key-only attempts remain blocking: their original request cannot safely be reconstructed.
   if (!("version" in raw) || raw.version !== 1 || !("actorId" in raw) || typeof raw.actorId !== "string"
@@ -43,10 +44,10 @@ export function readCheckoutAttempt(storage: Pick<Storage, "getItem">): Individu
 
 export function writeCheckoutAttempt(storage: Pick<Storage, "setItem">, attempt: IndividualCheckoutAttempt): void {
   if (!attempt.actorId || !attempt.input) return;
-  storage.setItem(KEY, JSON.stringify({ version: 1, ...createCheckoutAttempt(attempt.actorId, attempt.input),
+  storage.setItem(orderStorageKey(KEY), JSON.stringify({ version: 1, ...createCheckoutAttempt(attempt.actorId, attempt.input),
     ...(attempt.orderId ? { orderId: attempt.orderId } : {}) }));
 }
 
 export function removeCheckoutAttempt(storage: Pick<Storage, "removeItem">): void {
-  storage.removeItem(KEY);
+  storage.removeItem(orderStorageKey(KEY));
 }

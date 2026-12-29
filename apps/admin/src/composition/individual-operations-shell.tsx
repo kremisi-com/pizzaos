@@ -128,6 +128,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [topicVersions, setTopicVersions] = useState<Partial<Record<UpdateTopic, number>>>({});
   const restaurantState = useRestaurantStore(requireSuperadminStore ? storeId : "", refreshVersion + (topicVersions.access ?? 0));
+  const readingQueue = useRef(false);
   const orderUpdates = refreshVersion + (topicVersions.orders ?? 0);
   const groupUpdates = refreshVersion + (topicVersions.groups ?? 0);
   const catalogUpdates = refreshVersion + (topicVersions.catalog ?? 0) + (topicVersions.configuration ?? 0);
@@ -168,6 +169,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   useEffect(() => {
     if (!storeId) return;
     let active = true;
+    readingQueue.current = true;
     void api.orders(storeId).then(orders => {
       if (!active) return;
       setQueue(previous => {
@@ -178,8 +180,9 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
         }) };
       });
       setOrderError("");
-    }).catch(failure => { if (active) setOrderError(errorText(failure)); });
-    return () => { active = false; };
+    }).catch(failure => { if (active) setOrderError(errorText(failure)); })
+      .finally(() => { if (active) readingQueue.current = false; });
+    return () => { active = false; readingQueue.current = false; };
   }, [api, storeId, orderUpdates]);
 
   useEffect(() => {
@@ -262,6 +265,10 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
         setStores([]); setStoreId(""); setCatalog(null); setQueue(null);
       });
     }
+  }, false, () => {
+    if (readingQueue.current) return;
+    // Reload the order queue and dispatch without touching the catalog or active editor.
+    setTopicVersions(previous => ({ ...previous, orders: (previous.orders ?? 0) + 1 }));
   });
   const connection = updateState === "live" ? "Aggiornamenti in tempo reale" : updateState === "connecting"
     ? "Connessione agli aggiornamenti in corso" : "Connessione interrotta. Riprovo al ritorno della connessione.";

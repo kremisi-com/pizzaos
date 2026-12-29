@@ -1,14 +1,50 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sandboxDemoOrigins } from "@pizzaos/domain";
-import { getExperienceMode } from "./src/composition/session-mode";
+import { getExperienceMode, readSandboxSession } from "./src/composition/session-mode";
 import { resolveClientHost, sandboxMode } from "./src/composition/ordering-host";
 
 const demoPage = /^\/(?:poc|menu|products|product\/[^/]+|cart|checkout|orders|group-order|rewards|profile)?$/;
 
 export async function middleware(request: NextRequest) {
+  const response = await routeRequest(request);
+  if (sandboxMode(request.headers) === "operational") {
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("X-Frame-Options", "DENY");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    response.headers.set("Content-Security-Policy", "connect-src 'self'; img-src 'self' data: blob:; frame-src 'none'; form-action 'self'; worker-src 'none'; script-src 'self' 'unsafe-inline'");
+  }
+  return response;
+}
+
+async function routeRequest(request: NextRequest) {
   const sandbox = sandboxMode(request.headers);
   const route = request.nextUrl.pathname;
+  const routedHeaders = new Headers(request.headers);
+  routedHeaders.delete("x-pizzaos-invitation");
+  routedHeaders.delete("x-pizzaos-sandbox-actor");
   if (sandbox === "blocked") return new NextResponse(null, { status: 404 });
+  if (sandbox === "operational") {
+    if (route === "/invito") {
+      routedHeaders.set("x-pizzaos-invitation", "1");
+      return NextResponse.next({ request: { headers: routedHeaders } });
+    }
+    const origin = sandboxDemoOrigins.client;
+    if (route.startsWith("/accesso")) return NextResponse.redirect(new URL("/invito", origin));
+    if (route !== "/" && !/^\/ordina(?:\/|$)/.test(route) && route !== "/termini") {
+      return new NextResponse(null, { status: 404 });
+    }
+    const session = await readSandboxSession(request.headers);
+    if (session === "anonymous") return NextResponse.redirect(new URL("/invito", origin));
+    if (session === "unavailable") {
+      return new NextResponse(
+        '<!doctype html><html lang="it"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Accesso da verificare</title><main><p>Accesso da verificare.</p><a href="">Controlla la sessione</a></main></html>',
+        { status: 503, headers: { "content-type": "text/html; charset=utf-8", "retry-after": "5" } }
+      );
+    }
+    routedHeaders.set("x-pizzaos-sandbox-actor", session.actorId);
+    if (route === "/termini") return NextResponse.next({ request: { headers: routedHeaders } });
+  } else if (route === "/invito") return new NextResponse(null, { status: 404 });
   if (sandbox === "demo") {
     if (request.method !== "GET" && request.method !== "HEAD") return new NextResponse(null, { status: 404 });
     if (!demoPage.test(route) ||
@@ -34,7 +70,6 @@ export async function middleware(request: NextRequest) {
     if (reference) clean.hash = (targeted ? "ritorno-ordine=" : "ritorno-satispay=") + encodeURIComponent(reference);
     return NextResponse.redirect(clean, { headers: { "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" } });
   }
-  const routedHeaders = new Headers(request.headers);
   routedHeaders.delete("x-pizzaos-private-order-page");
   if (["/ordina/ordini", "/ordina/checkout", "/accesso", "/accesso/telefono"].includes(pathname)) {
     routedHeaders.set("x-pizzaos-private-order-page", "1");
@@ -57,5 +92,5 @@ export async function middleware(request: NextRequest) {
   return next();
 }
 
-export const config = { matcher: ["/", "/accesso/:path*", "/menu/:path*", "/products/:path*", "/product/:path*", "/cart/:path*", "/checkout/:path*", "/orders/:path*", "/group-order/:path*", "/rewards/:path*", "/profile/:path*", "/ordina/:path*", "/poc/:path*",
+export const config = { matcher: ["/invito", "/", "/accesso/:path*", "/menu/:path*", "/products/:path*", "/product/:path*", "/cart/:path*", "/checkout/:path*", "/orders/:path*", "/group-order/:path*", "/rewards/:path*", "/profile/:path*", "/ordina/:path*", "/poc/:path*",
   "/termini", "/order-push-sw.js", "/api/deploy-probe", "/oauth/:path*", "/.well-known/:path*"] };

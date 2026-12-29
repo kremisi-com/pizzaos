@@ -4,6 +4,7 @@ import type { AgreementApproval } from "@pizzaos/domain";
 import { AgreementProof, AgreementUpdates, type NoticeAction } from "./agreements";
 import agreementsLayout from "./agreements.module.css";
 import { PrivacyRequests } from "./privacy-queue";
+import { SandboxInvite } from "./sandbox-invite";
 import { PlatformEnvironment } from "./platform-environment";
 import { ExecutionPanel, type ExecutionControl } from "./execution";
 import { PcPowerPanel, type PowerControl } from "./pc-power";
@@ -263,7 +264,7 @@ export function PrivateProposals({selected}:{selected:string}){
   if(!view||!api.proposals)return <p role="status">Apro le proposte…</p>;
   return <>
     {view.releaseTarget && <header className={consoleStyles.header}>
-      <PlatformEnvironment target={view.releaseTarget} sandboxAvailable={sandboxAvailable} />
+      <PlatformEnvironment key={actorId} operational={view.copyDestinations?.includes("sandbox")} target={view.releaseTarget} sandboxAvailable={sandboxAvailable} />
     </header>}
     <ProposalCenter key={actorId} api={api.proposals} view={view} selected={selected}/>
   </>;
@@ -642,8 +643,9 @@ export function RestaurantPlatformScreen({ section, selected = "", demo, integra
           {section !== "dashboard" && !independent && <RefreshButton />}
           {section !== "billing" && !independent && <Link className={styles.primaryLink} href="/operazioni/profilo?nuova=1">Nuova sede</Link>}
         </div>
-        {view?.releaseTarget && !readError && <PlatformEnvironment target={view.releaseTarget} sandboxAvailable={sandboxAvailable} />}
+        {view?.releaseTarget && !readError && <PlatformEnvironment key={actorId} operational={view.copyDestinations?.includes("sandbox")} target={view.releaseTarget} sandboxAvailable={sandboxAvailable} />}
       </header>
+      {section === "dashboard" && view?.releaseTarget === "sandbox" && !readError && <SandboxInvite key={actorId} />}
       {section === "integrations" && integrations}
       {section === "marketing" && marketing}
       {section === "agents" && (readError ? <p role="alert">{readError}</p> :

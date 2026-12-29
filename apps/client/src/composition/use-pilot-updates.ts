@@ -5,7 +5,7 @@ import { useUpdates, type LiveSubscription } from "@pizzaos/realtime";
 import { useCallback, useRef, useState } from "react";
 import { useOptionalOrderingData } from "./ordering-data";
 
-export function usePilotUpdates(scopes: readonly UpdateScope[], changed: (signals: readonly UpdateSignal[]) => void) {
+export function usePilotUpdates(scopes: readonly UpdateScope[], changed: (signals: readonly UpdateSignal[]) => void, onPoll?: () => void) {
   const data = useOptionalOrderingData();
   const [state, setState] = useState<UpdatesState>("connecting");
   const connection = useRef<UpdatesState>("connecting");
@@ -23,7 +23,9 @@ export function usePilotUpdates(scopes: readonly UpdateScope[], changed: (signal
     const previous = connection.current; connection.current = next; setState(next);
     if (previous !== next && (next === "stale" || next === "error")) invalidate([]);
   };
-  useUpdates({ authorize, enabled: scopes.length > 0, onChange: invalidate, onState: connectionChanged, onRefresh: () => invalidate([]) });
+  useUpdates({ authorize, enabled: scopes.length > 0,
+    polling: typeof document !== "undefined" && document.body.dataset.sandboxOperational === "1",
+    onPoll, onChange: invalidate, onState: connectionChanged, onRefresh: () => invalidate([]) });
   return state;
 }
 

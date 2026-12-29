@@ -1,3 +1,4 @@
+import { orderStorageKey } from "./draft";
 import type { IndividualCart, IndividualOrder } from "@pizzaos/domain";
 import { copyIndividualCart, isIndividualCart } from "./draft";
 import { readCheckoutAttempt } from "./checkout-attempt";
@@ -12,7 +13,7 @@ export interface OrderModificationDraft {
 
 export function readOrderModification(storage: Pick<Storage, "getItem" | "removeItem">, now = new Date()): OrderModificationDraft | null {
   let raw: string | null;
-  try { raw = storage.getItem(ORDER_MODIFICATION_KEY); } catch { return null; }
+  try { raw = storage.getItem(orderStorageKey(ORDER_MODIFICATION_KEY)); } catch { return null; }
   if (!raw) return null;
   try {
     const value: unknown = JSON.parse(raw);
@@ -28,7 +29,7 @@ export function readOrderModification(storage: Pick<Storage, "getItem" | "remove
         updatedAt: value.updatedAt, cart: copyIndividualCart(value.cart) };
     }
   } catch { /* Invalid composition is discarded, never trusted. */ }
-  try { storage.removeItem(ORDER_MODIFICATION_KEY); } catch { /* Standard ordering still works in memory when storage is denied. */ }
+  try { storage.removeItem(orderStorageKey(ORDER_MODIFICATION_KEY)); } catch { /* Standard ordering still works in memory when storage is denied. */ }
   return null;
 }
 
@@ -36,7 +37,7 @@ export function beginOrderModification(storage: Storage, order: IndividualOrder)
   if (readCheckoutAttempt(storage)) throw new Error("Recupera il tentativo esistente prima di modificare l'ordine.");
   const recovering = order.additions?.some(item => !item.applied && ["requires_action", "processing"].includes(item.payment));
   if (!["awaiting_acceptance", "awaiting_customer", "accepted"].includes(order.status) && !recovering) throw new Error("L'ordine non consente più aggiunte.");
-  if (storage.getItem(`pizzaos.group-active.${order.storeId}`) || storage.getItem(`pizzaos.cart-transition.${order.storeId}`)) {
+  if (storage.getItem(orderStorageKey(`pizzaos.group-active.${order.storeId}`)) || storage.getItem(orderStorageKey(`pizzaos.cart-transition.${order.storeId}`))) {
     throw new Error("Concludi il flusso del gruppo prima di modificare l'ordine.");
   }
   const current = readOrderModification(storage);
@@ -47,7 +48,7 @@ export function beginOrderModification(storage: Storage, order: IndividualOrder)
   const draft: OrderModificationDraft = { version: 1, id: crypto.randomUUID(), orderId: order.id,
     customerId: order.customerId, updatedAt: new Date().toISOString(),
     cart: { storeId: order.storeId, mode: order.cart.mode, slotId: null, notes: "", lines: [] } };
-  storage.setItem(ORDER_MODIFICATION_KEY, JSON.stringify(draft));
+  storage.setItem(orderStorageKey(ORDER_MODIFICATION_KEY), JSON.stringify(draft));
   return draft;
 }
 
@@ -58,9 +59,9 @@ export function writeOrderModification(storage: Storage, draft: OrderModificatio
   if (!isIndividualCart(draft.cart)) throw new Error("Composizione non valida.");
   const next: OrderModificationDraft = { version: 1, id: current.id, orderId: current.orderId, customerId: current.customerId,
     updatedAt: new Date().toISOString(), cart: copyIndividualCart(draft.cart) };
-  storage.setItem(ORDER_MODIFICATION_KEY, JSON.stringify(next));
+  storage.setItem(orderStorageKey(ORDER_MODIFICATION_KEY), JSON.stringify(next));
 }
 
 export function endOrderModification(storage: Storage, id: string): void {
-  if (readOrderModification(storage)?.id === id) storage.removeItem(ORDER_MODIFICATION_KEY);
+  if (readOrderModification(storage)?.id === id) storage.removeItem(orderStorageKey(ORDER_MODIFICATION_KEY));
 }

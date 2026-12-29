@@ -4,7 +4,7 @@ import type { UpdateScope, UpdateSignal, UpdatesState } from "@pizzaos/domain";
 import { useUpdates, type LiveSubscription } from "@pizzaos/realtime";
 import { useCallback, useRef, useState } from "react";
 
-export function usePilotUpdates(scopes: readonly UpdateScope[], changed: (signals: readonly UpdateSignal[]) => void, rider = false) {
+export function usePilotUpdates(scopes: readonly UpdateScope[], changed: (signals: readonly UpdateSignal[]) => void, rider = false, onPoll?: () => void) {
   const [state, setState] = useState<UpdatesState>("connecting");
   const receivedBaseline = useRef(false);
   const key = JSON.stringify(scopes);
@@ -18,6 +18,8 @@ export function usePilotUpdates(scopes: readonly UpdateScope[], changed: (signal
   }, [key, rider]);
   useUpdates({
     authorize, enabled: scopes.length > 0,
+    polling: typeof document !== "undefined" && document.body.dataset.sandboxOperational === "1",
+    onPoll,
     onChange(signals) {
       // The first snapshot of a rider connection refreshes the list silently.
       const baseline = rider && !receivedBaseline.current;

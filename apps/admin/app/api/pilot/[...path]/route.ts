@@ -23,12 +23,13 @@ async function proxy(request: NextRequest, context: Context): Promise<Response> 
   if (host.surface === "rider" && ((path[0] === "auth" && path[1] === "demo") || (path[0] !== "auth" && path[2] !== "rider"))) return Response.json({ code: "forbidden", message: "Questa funzione non è disponibile nell'area rider." }, { status: 403 });
   const targetPath = (path[0] === "auth" ? "/api/pilot/" : "/") + path.map(encodeURIComponent).join("/");
   const sandbox = sandboxMode(request.headers);
-  if (sandbox !== "off" && (sandbox !== "demo" ||
-    !sandboxDemoAuthAllowed(request.method, targetPath, suppliedOrigin, publicOrigin))) {
+  if (sandbox === "blocked" ||
+    (sandbox === "operational" && path[0] === "auth" && !["session", "csrf", "signout", "demo", "sandbox-redeem", "sandbox-invite"].includes(path.slice(1).join("/"))) ||
+    (sandbox === "demo" && !sandboxDemoAuthAllowed(request.method, targetPath, suppliedOrigin, publicOrigin))) {
     return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
   }
   const target = new URL(targetPath, endpoint);
-  if (sandbox === "off") target.search = new URL(request.url).search;
+  if (sandbox !== "demo") target.search = new URL(request.url).search;
   const headers = new Headers({ ...await proxyNetwork(secret, request.headers), "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": publicOrigin });
   for (const name of ["content-type", "cookie", "last-event-id", "accept"]) { const value = request.headers.get(name); if (value) headers.set(name, value); }
   if (sandbox === "demo") {

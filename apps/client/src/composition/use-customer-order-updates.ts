@@ -5,6 +5,7 @@ import { usePilotUpdates, updatesMessage } from "./use-pilot-updates";
 
 /** Revision signals invalidate authoritative reads; browser timers never advance orders. */
 export function useCustomerOrderUpdates() {
+  const [orderPoll, setOrderPoll] = useState(0);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [trackingRefreshVersion, setTrackingRefreshVersion] = useState(0);
   const state = usePilotUpdates([{ kind: "customer", id: "self" }], signals => {
@@ -12,6 +13,9 @@ export function useCustomerOrderUpdates() {
     if (!signals.length || signals.some(signal => signal.topic === "delivery-tracking" || signal.topic === "access")) {
       setTrackingRefreshVersion(value => value + 1);
     }
+  }, () => {
+    setOrderPoll(value => value + 1);
+    setTrackingRefreshVersion(value => value + 1);
   });
-  return { refreshVersion, trackingRefreshVersion, connection: updatesMessage(state) };
+  return { orderPoll, refreshVersion, trackingRefreshVersion, connection: updatesMessage(state) };
 }

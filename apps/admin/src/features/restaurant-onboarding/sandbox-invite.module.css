@@ -1,0 +1,23 @@
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  padding: .5rem 0;
+  border: none;
+  min-width: 0;
+  margin: 0;
+}
+.fields label {
+  display: grid;
+  gap: .4rem;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.fields input, .fields select {
+  font: inherit;
+  min-width: 0;
+  padding: .7rem;
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: .6rem;
+}

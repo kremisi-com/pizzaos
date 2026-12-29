@@ -46,6 +46,7 @@ function OperationalBoardContent({ storeId, superadmin, rules, embeddedVersion }
   const aboard = useRef<Snapshot>({});
   const write = useRef(false);
   const afterWrite = useRef(false);
+  const readingBoard = useRef(false);
   const metadataVersion = useRef(0);
   const latestMetadata = useRef(-1);
   const requests = useRef(new Map<string, string>());
@@ -62,6 +63,7 @@ function OperationalBoardContent({ storeId, superadmin, rules, embeddedVersion }
       afterWrite.current = true;
       return null;
     }
+    readingBoard.current = true;
     const currentGeneration = ++generation.current;
     const requestedMetadata = metadataVersion.current;
     const needsMetadata = latestMetadata.current !== requestedMetadata || !aboard.current.setup || (!embedded && !aboard.current.catalog);
@@ -89,7 +91,7 @@ function OperationalBoardContent({ storeId, superadmin, rules, embeddedVersion }
       setProblem(messageOf(failure));
       return null;
     } finally {
-      if (isCurrent()) setLoading(false);
+      if (isCurrent()) { readingBoard.current = false; setLoading(false); }
     }
   }, [api, embedded, rules, storeId]);
 
@@ -117,7 +119,7 @@ function OperationalBoardContent({ storeId, superadmin, rules, embeddedVersion }
     const topics = new Set(signals.filter(signal => signal.scopeId === storeId).map(signal => signal.topic));
     const metadata = signals.length === 0 || topics.has("catalog") || topics.has("access") || topics.has("deliveries");
     if (metadata || topics.has("orders")) void refresh({ metadata });
-  });
+  }, false, () => { if (!readingBoard.current) void refresh({ metadata: false }); });
 
   function requestId(intent: string) {
     const existing = requests.current.get(intent);

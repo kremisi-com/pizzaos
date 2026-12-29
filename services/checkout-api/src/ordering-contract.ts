@@ -208,6 +208,8 @@ export interface RiderOrderingService extends OrderingService {
   riderProgress(actor: IndividualActor | null, orderId: string, action: "dispatch" | "complete", collection?: import("@pizzaos/domain").OperatorCollection): Promise<IndividualOrder>;
 }
 export interface OrderingServiceOptions {
+  /** Operational Sandbox has only a shared client host. Copy activation still requires a confirmed address. */
+  operationalSandbox?: true;
   customerDocuments?: Pick<import("./customer-documents").CustomerDocumentStore, "read">;
   operationalRoadTimes?: (input: Pick<OperationalPlanningInput, "store" | "orders" | "riders" | "settings">) => Promise<OperationalRoadTime>;
   environment?: "test" | "production";

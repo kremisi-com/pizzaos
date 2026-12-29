@@ -7,14 +7,35 @@ import { connectNeonUpdates } from "./neon";
 interface UseUpdatesOptions extends Omit<UpdatesControllerOptions, "connect"> {
   connect?: UpdatesControllerOptions["connect"];
   enabled?: boolean;
+  /** Explicit alternative to the provider. Only the supplied read is invalidated. */
+  polling?: boolean;
+  onPoll?: () => void;
   onRefresh?: () => void;
 }
 
-export function useUpdates({ authorize, connect = connectNeonUpdates, enabled = true, ...callbacks }: UseUpdatesOptions) {
+export function useUpdates({ authorize, connect = connectNeonUpdates, enabled = true, polling = false, ...callbacks }: UseUpdatesOptions) {
   const current = useRef(callbacks);
   current.current = callbacks;
+  const hasPoll = Boolean(callbacks.onPoll);
   useEffect(() => {
     if (!enabled) return;
+    if (polling) {
+      current.current.onState?.("live");
+      if (!hasPoll) return;
+      const refresh = () => {
+        if (document.visibilityState === "visible") current.current.onPoll?.();
+      };
+      const timer = window.setInterval(refresh, 10000);
+      window.addEventListener("online", refresh);
+      window.addEventListener("focus", refresh);
+      document.addEventListener("visibilitychange", refresh);
+      return () => {
+        window.clearInterval(timer);
+        window.removeEventListener("online", refresh);
+        window.removeEventListener("focus", refresh);
+        document.removeEventListener("visibilitychange", refresh);
+      };
+    }
     let alive = true;
     let previous = "connecting";
     let connected = false;
@@ -45,5 +66,5 @@ export function useUpdates({ authorize, connect = connectNeonUpdates, enabled = 
       window.removeEventListener("focus", recover);
       document.removeEventListener("visibilitychange", recover);
     };
-  }, [authorize, connect, enabled]);
+  }, [authorize, connect, enabled, polling, hasPoll]);
 }

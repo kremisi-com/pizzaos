@@ -15,6 +15,7 @@ export interface RiderDeliveriesScreenProps {
   loginUrl: string;
   refreshVersion?: number;
   soundVersion?: number;
+  onReading?: (active: boolean) => void;
   onSessionChanged?: (session: RiderSession) => void;
 }
 
@@ -31,7 +32,7 @@ function sessionOwner(session: RiderSession | null): string | null {
   return JSON.stringify([session.actor.id, session.actor.email, [...session.storeIds].sort()]);
 }
 
-export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersion = 0, soundVersion = 0, onSessionChanged }: RiderDeliveriesScreenProps): ReactElement {
+export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersion = 0, soundVersion = 0, onSessionChanged, onReading }: RiderDeliveriesScreenProps): ReactElement {
   const showToast = useAdminToast();
   const lastNotifiedError = useRef("");
   const [session, setSession] = useState<RiderSession | null>(null);
@@ -107,11 +108,13 @@ export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersi
       }
     }
 
-    void load();
+    onReading?.(true);
+    void load().finally(() => { if (active) onReading?.(false); });
     return () => {
       active = false;
+      onReading?.(false);
     };
-  }, [api, refreshVersion, refresh, showToast, onSessionChanged, soundVersion]);
+  }, [api, refreshVersion, refresh, showToast, onSessionChanged, onReading, soundVersion]);
 
   const waiting = current?.loads.some(load => load.wait);
   useEffect(() => {

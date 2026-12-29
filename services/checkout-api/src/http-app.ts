@@ -215,6 +215,15 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     return service.duplicateStore(actor, request.params.id, request.body);
   });
   const copies = options.environmentCopy;
+  if (copies) app.post("/v1/pilot/sandbox-access", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    const origin = request.headers["x-pizzaos-origin"];
+    if ((origin !== "https://admin.pilot.pizzaos.app" && origin !== "https://admin.pizzaos.app")
+      || request.headers.origin !== origin) throw new OrderingError("forbidden", "Origine non ammessa.");
+    const actor = await authenticateOperator(request);
+    if (!actor || !(await service.session(actor)).superadmin) throw new OrderingError("forbidden", "Accesso riservato.");
+    return copies.invite(actor.id, request.body);
+  });
   if (copies) app.post<{ Params: { from: string } }>("/v1/internal/store-copy/:from", async (request, reply) => {
     reply.header("cache-control", "no-store");
     const { from } = request.params;

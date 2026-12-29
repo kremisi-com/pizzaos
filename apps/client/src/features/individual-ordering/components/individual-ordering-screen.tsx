@@ -1,5 +1,6 @@
 "use client";
 
+import { orderStorageKey } from "../draft";
 import { PrivacyLinks, useOrderDocuments } from "@/features/privacy";
 import { OrderNoteLabel, OrderNoteInput, OrderNoteTextarea } from "@pizzaos/ui";
 import {planningFailure} from "@pizzaos/domain";
@@ -75,7 +76,7 @@ function errorText(error: unknown): string {
 }
 
 function readGeneration(storeId: string): string | null {
-  try { return localStorage.getItem(`pizzaos.cart-generation.${storeId}`); } catch { return null; }
+  try { return localStorage.getItem(orderStorageKey(`pizzaos.cart-generation.${storeId}`)); } catch { return null; }
 }
 
 export type IndividualOrderingView = "all" | "menu" | "cart" | "checkout";
@@ -86,7 +87,22 @@ export interface IndividualOrderingBootstrap {
   cart: IndividualCart;
 }
 
-export function IndividualOrderingScreen({ view = "all", api, contactApi, promotionsApi, storePromotionsApi, preferencesApi, pushApi, menuTelemetryApi, refreshVersion = 0, connection = "", storefront = false, onStoreChanged, contextReady = true, initialData, preferredStoreId }: { view?: IndividualOrderingView; api: IndividualApi; contactApi?: CustomerContactApi; promotionsApi?: PromotionsApi; storePromotionsApi?: StorePromotionsClientApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; menuTelemetryApi?: MenuTelemetryApi; refreshVersion?: number; connection?: string; storefront?: boolean; onStoreChanged?: (storeId: string) => void; contextReady?: boolean; initialData?: IndividualOrderingBootstrap; preferredStoreId?: string }) {
+type OrderingScreenProps = { readOrderSession?: IndividualApi["session"]; orderPoll?: number; view?: IndividualOrderingView; api: IndividualApi; contactApi?: CustomerContactApi; promotionsApi?: PromotionsApi; storePromotionsApi?: StorePromotionsClientApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; menuTelemetryApi?: MenuTelemetryApi; refreshVersion?: number; connection?: string; storefront?: boolean; onStoreChanged?: (storeId: string) => void; contextReady?: boolean; initialData?: IndividualOrderingBootstrap; preferredStoreId?: string };
+
+export function IndividualOrderingScreen(props: OrderingScreenProps) {
+  const [binding, setBinding] = useState({ api: props.api, generation: 0 });
+  const [expired, setExpired] = useState(false);
+  const expire = useCallback(() => setExpired(true), []);
+  if (props.api !== binding.api) {
+    setBinding({ api: props.api, generation: binding.generation + 1 });
+    setExpired(false);
+    return null;
+  }
+  if (expired) return <a className={styles.linkButton} href="/accesso">Accedi</a>;
+  return <OrderingSession key={binding.generation} {...props} expire={expire} />;
+}
+
+function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all", api, contactApi, promotionsApi, storePromotionsApi, preferencesApi, pushApi, menuTelemetryApi, refreshVersion = 0, connection = "", storefront = false, onStoreChanged, contextReady = true, initialData, preferredStoreId }: OrderingScreenProps & { expire: () => void }) {
   const contextReadyRef = useRef(contextReady);
   contextReadyRef.current = contextReady;
   const [session, setSession] = useState<IndividualSession | null>(initialData?.session ?? null);
@@ -180,6 +196,9 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const sending = useRef(false);
   const loadRequest = useRef(0);
   const ordersRequest = useRef(0);
+  const orderActor = useRef(initialData?.session.actor?.id);
+  const [pollError, setPollError] = useState("");
+  const pendingOrderRead = useRef<number | null>(null);
   const screenMounted = useRef(true);
   const retireScreen = useCallback(() => {
     screenMounted.current = false; quoteRequest.current++; loadRequest.current++; ordersRequest.current++; priceRequest.current++;
@@ -227,20 +246,46 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     if (sending.current) quoteQueued.current = true;
   }, []);
 
-  const reloadOrders = useCallback(async () => {
+  const reloadOrders = useCallback(async (poll = false) => {
+    const actor = orderActor.current;
+    if (!actor || !screenMounted.current) return [];
     const request = ++ordersRequest.current;
-    const next = await api.orders();
-    if (request === ordersRequest.current) {
-      ordersRef.current = next; setOrders(next); ordersReadyRef.current = true; setOrdersReady(true); setBenefitsRefresh(value => value + 1);
+    pendingOrderRead.current = request;
+    try {
+      const next = await api.orders();
+      const foreign = next.some(order => order.customerId !== actor);
+      const changed = foreign || (poll && (await (readOrderSession ?? api.session)()).actor?.id !== actor);
+      if (request !== ordersRequest.current || actor !== orderActor.current) return [];
+      if (changed) {
+        retireScreen(); expire();
+        return [];
+      }
+      setPollError("");
+      if (poll && orderingValueSnapshot(ordersRef.current) === orderingValueSnapshot(next)) return next;
+      if (request === ordersRequest.current) {
+        ordersRef.current = next; setOrders(next); ordersReadyRef.current = true; setOrdersReady(true); setBenefitsRefresh(value => value + 1);
+      }
+      return next;
+    } catch (failure) {
+      if (request === ordersRequest.current && failure && typeof failure === "object" && "code" in failure &&
+          (failure.code === "unauthorized" || failure.code === "forbidden")) {
+        retireScreen(); expire();
+      }
+      throw failure;
+    } finally {
+      if (pendingOrderRead.current === request) pendingOrderRead.current = null;
     }
-    return next;
-  }, [api]);
+  }, [api, expire, readOrderSession, retireScreen]);
   const load = useCallback(async () => {
     const request = ++loadRequest.current;
     setError(""); setOutsideDeliveryArea(false);
     try {
       const [nextSession, nextStores] = await Promise.all([api.session(), api.stores()]);
       if (request !== loadRequest.current) return;
+      if (orderActor.current && orderActor.current !== nextSession.actor?.id) {
+        retireScreen(); expire(); return;
+      }
+      orderActor.current = nextSession.actor?.id;
       setSession(nextSession); setStores(nextStores);
       let draft: IndividualCart | null = null;
       try {
@@ -261,7 +306,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       if (request !== loadRequest.current) return;
       setLoaded(true);
     } catch (failure) { if (request === loadRequest.current) { setError(errorText(failure)); setLoaded(true); } }
-  }, [api, preferredStoreId, reloadOrders, view]);
+  }, [api, preferredStoreId, reloadOrders, view, retireScreen, expire]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { if (checkoutOpen) checkoutRef.current?.focus(); }, [checkoutOpen, loaded, stores.length]);
   useEffect(() => { if (confirmation) confirmationRef.current?.focus(); }, [confirmation]);
@@ -285,6 +330,14 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     void reloadOrders().catch(failure => { if (active) setError(errorText(failure)); });
     return () => { active = false; };
   }, [reloadOrders, refreshVersion, session?.actor]);
+  useEffect(() => {
+    if (!session?.actor || !orderPoll || !ordersReadyRef.current || sending.current || pendingOrderRead.current !== null) return;
+    const read = reloadOrders(true);
+    const version = ordersRequest.current;
+    void read.catch(failure => {
+      if (screenMounted.current && ordersRequest.current === version) setPollError(errorText(failure));
+    });
+  }, [reloadOrders, orderPoll, session?.actor]);
 
   useEffect(() => {
     if (!api.cartPrices || !loaded || !cart.lines.length) return;
@@ -334,10 +387,10 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     if (!screenMounted.current) return false;
     if (!contextReadyRef.current && !allowPendingContext) return false;
     try {
-      if (localStorage.getItem("pizzaos.order-modification.v1")) {
+      if (localStorage.getItem(orderStorageKey("pizzaos.order-modification.v1"))) {
         setError("È in corso una modifica ordine. Riapri il carrello prima di continuare."); return false;
       }
-      if (cartGeneration.current !== readGeneration(cartRef.current.storeId) || localStorage.getItem(`pizzaos.group-active.${cartRef.current.storeId}`) || localStorage.getItem(`pizzaos.cart-transition.${cartRef.current.storeId}`)) {
+      if (cartGeneration.current !== readGeneration(cartRef.current.storeId) || localStorage.getItem(orderStorageKey(`pizzaos.group-active.${cartRef.current.storeId}`)) || localStorage.getItem(orderStorageKey(`pizzaos.cart-transition.${cartRef.current.storeId}`))) {
         setError(new CartContextChangedError().message); return false;
       }
     } catch { /* In-memory ordering remains available when storage is denied. */ }
@@ -696,6 +749,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     <div inert={!contextReady && !busy && !confirmingPayment ? true : undefined} className={view === "cart" ? styles.cartPage : view === "checkout" ? checkoutStyles.page : styles.page}>
     {(view === "all" || view === "menu") && <OrderingMenuHeader store={store} hasStores={stores.length > 0} />}
     {(view === "all" || view === "menu") && store && storePromotionsApi && <StorePromotionsCarousel api={storePromotionsApi} storeId={store.id} refreshVersion={refreshVersion} />}
+    {pollError && !error && <div role="alert" className={styles.error}>{pollError}</div>}
     {connection && <p className={styles.connection} role="status">{connection}</p>}
     {error && !(view === "checkout" && (couponError || availability)) && <div className={styles.error} role="alert">{error}{(view !== "checkout" || !loaded || !ordersReady || stores.length === 0) && <div><button type="button" className={styles.secondary} disabled={busy} onClick={() => { setCatalogReload(value => value + 1); void load(); }}>Riprova caricamento</button></div>}</div>}
     {confirmation && <section ref={confirmationRef} tabIndex={-1} className={styles.confirmation} aria-labelledby="conferma-ordine">

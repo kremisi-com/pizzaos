@@ -1587,6 +1587,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
     (state.menuDrafts ??= {})[storeId] = { revision: current.revision + 1, drafts };
   }
 
+  function incompleteCopy(store: IndividualStore) {
+    return !store.address || (!options.operationalSandbox && !store.orderingSubdomain);
+  }
+  function rejectIncompleteCopy(): never {
+    return fail("invalid_input", options.operationalSandbox ? "Conferma l’indirizzo prima di aprire gli ordini."
+      : "Conferma indirizzo e sottodominio prima di aprire gli ordini.");
+  }
   async function saveStoreConfiguration(actor: IndividualActor | null, submitted: IndividualStore | import("@pizzaos/domain").StoreProfileInput, confirmation?: string, profileOnly = false): Promise<IndividualStore> {
       let input = submitted as IndividualStore;
       const user = authenticated(actor);
@@ -1756,8 +1763,8 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (existing?.siteVisibility) saved.siteVisibility = existing.siteVisibility;
         if (currentSubdomain) saved.orderingSubdomain = currentSubdomain;
         delete saved.pendingCopySetup;
-        if (existing?.pendingCopySetup && (!saved.address || !saved.orderingSubdomain)) {
-          if (saved.acceptingOrders) fail("invalid_input", "Conferma indirizzo e sottodominio prima di aprire gli ordini.");
+        if (existing?.pendingCopySetup && incompleteCopy(saved)) {
+          if (saved.acceptingOrders) rejectIncompleteCopy();
           saved.pendingCopySetup = true;
         }
         delete saved.protectedOrderDates;
@@ -2111,7 +2118,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           return transact(state => {
             const store = getStore(state, input.storeId);
             operator(state, user, store.id);
-            if (store.pendingCopySetup) fail("invalid_input", "Conferma indirizzo e sottodominio prima di aprire gli ordini.");
+            if (store.pendingCopySetup && (!options.operationalSandbox || !store.address)) rejectIncompleteCopy();
             if (store.acceptingOrders || storeConfigurationVersion(store) !== input.configurationRevision || store.menu?.id !== input.menuId) {
               fail("revision_conflict", "La configurazione o il menu pubblicato è cambiato. Ripeti la verifica anonima.");
             }

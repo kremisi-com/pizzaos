@@ -62,6 +62,52 @@ beforeEach(() => { cleanup(); window.localStorage.clear(); window.history.replac
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("pagina ordini operativa: contratto pubblico", () => {
+  it("rimuove le note di A se il cookie passa a B e ignora la risposta tardiva di A", async () => {
+    const { api } = ports([orderFixture({ status: "accepted" })]);
+    const view = render(<OperationalOrdersScreen api={api} />);
+    const notes = await screen.findByLabelText("Note ordine ordine-storico");
+    fireEvent.change(notes, { target: { value: "Bozza privata A" } });
+    const slow = deferred<IndividualOrder[]>();
+    vi.mocked(api.orders).mockReturnValueOnce(slow.promise)
+      .mockResolvedValueOnce([orderFixture({ id: "privato-B", customerId: "B", status: "accepted" })]);
+    view.rerender(<OperationalOrdersScreen api={api} orderPoll={1} />);
+    view.rerender(<OperationalOrdersScreen api={api} orderPoll={1} refreshVersion={1} />);
+    await screen.findByRole("link", { name: "Accedi" });
+    await act(async () => { slow.resolve([orderFixture({ status: "accepted" })]); });
+    expect(screen.queryByDisplayValue("Bozza privata A")).toBeNull();
+    expect(screen.queryByText(/Pizza acquistata/)).toBeNull();
+    expect(screen.queryByText("privato-B")).toBeNull();
+  });
+
+  it("una lista vuota sul nuovo account non autorizza a mantenere i dettagli precedenti", async () => {
+    const { api } = ports([orderFixture()]);
+    const view = render(<OperationalOrdersScreen api={api} />);
+    await screen.findAllByText(/Pizza acquistata/);
+    vi.mocked(api.orders).mockResolvedValueOnce([]);
+    vi.mocked(api.session).mockResolvedValueOnce({ ...authenticated, actor: { id: "B", name: "B", email: "b@example.test" } });
+    view.rerender(<OperationalOrdersScreen api={api} orderPoll={1} />);
+    expect(await screen.findByRole("link", { name: "Accedi" })).toBeTruthy();
+  });
+
+  it("il polling non scarta la lettura iniziale se dura più dell’intervallo", async () => {
+    vi.useFakeTimers();
+    try {
+      const { api } = ports();
+      vi.mocked(api.orders).mockImplementationOnce(async () => {
+        await new Promise(resolve => setTimeout(resolve, 12000));
+        return [orderFixture()];
+      });
+      const view = render(<OperationalOrdersScreen api={api} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+      view.rerender(<OperationalOrdersScreen api={api} orderPoll={1} />);
+      expect(api.orders).toHaveBeenCalledTimes(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(screen.getAllByText(/Pizza acquistata/).length).toBeGreaterThan(0);
+      view.rerender(<OperationalOrdersScreen api={api} orderPoll={2} />);
+      expect(api.orders).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("mostra l'accesso all'ospite senza leggere ordini riservati", async () => {
     const { api, onReorder } = ports([orderFixture()]);
     vi.mocked(api.session).mockResolvedValue({ actor: null, superadmin: false, storeIds: [] });

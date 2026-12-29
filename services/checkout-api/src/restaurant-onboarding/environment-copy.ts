@@ -27,7 +27,13 @@ const command = z.strictObject({
 type Command = z.infer<typeof command>;
 type Envelope = ReturnType<typeof seal>;
 interface Peer { key: KeyObject; send(message: Envelope): Promise<unknown> }
+const access = z.strictObject({
+  protocol: z.literal("pizzaos-sandbox-access-1"), actor: z.email(), requestId, release: z.string().regex(/^[a-f0-9]{40}$/),
+  issued: z.number().int(), nonce: z.uuid()
+});
+
 export interface CopyNetwork {
+  issue?: (actor: { name: string; email: string }, requestId: string) => Promise<{ url: string }>;
   target: ReleaseTarget; release: string; key: KeyObject; admins: Set<string>;
   peers: Partial<Record<ReleaseTarget, Peer>>;
 }
@@ -137,6 +143,25 @@ export function environmentCopy(pool: Pool, network: CopyNetwork) {
 
   return {
     destinations: copyDestinations(network.target).filter(id => !!network.peers[id]),
+    async invite(actorId: string, value: unknown) {
+      if (network.target !== "pilot") unavailable("forbidden");
+      const parsed = z.strictObject({ requestId }).safeParse(value);
+      if (!parsed.success) throw new OrderingError("invalid_input", "Verifica la richiesta di accesso.");
+      const remote = peer("sandbox");
+      const { email } = await inTransaction(pool, sql => identity(sql, { id: actorId }));
+      if (!network.admins.has(email)) unavailable("forbidden");
+      const ticket = access.parse({ protocol: "pizzaos-sandbox-access-1", actor: email, ...parsed.data,
+        release: network.release, issued: Date.now(), nonce: randomUUID() });
+      const reply = await remote.send(seal(network.key, ticket));
+      const data = z.union([
+        z.strictObject({ challenge: z.string(), conflict: z.literal(true) }),
+        z.strictObject({ challenge: z.string(), url: z.string() })
+      ]).parse(open(remote.key, reply));
+      if (data.challenge !== hash(ticket)) unavailable();
+      if ("conflict" in data) throw new OrderingError("revision_conflict", "Richiesta già utilizzata. Crea un nuovo invito.");
+      if (!data.url.startsWith("https://admin.sandbox.pizzaos.app/invito#token=")) unavailable();
+      return { url: data.url };
+    },
     async start(actorId: string, store: string, raw: unknown) {
       const lookup = localStatus.safeParse(raw);
       if (lookup.success) {
@@ -160,6 +185,21 @@ export function environmentCopy(pool: Pool, network: CopyNetwork) {
     async receive(from: ReleaseTarget, envelope: unknown) {
       const remote = peer(from);
       const raw = open(remote.key, envelope);
+      const invite = access.safeParse(raw);
+      if (invite.success) {
+        const { actor, issued, release, requestId } = invite.data;
+        if (from !== "pilot" || network.target !== "sandbox" || !network.issue || release !== network.release
+          || Math.abs(Date.now() - issued) > 30_000 || !network.admins.has(actor)) unavailable("forbidden");
+        await inTransaction(pool, sql => identity(sql, { email: actor }));
+        const challenge = hash(invite.data);
+        try {
+          const { url } = await network.issue({ email: actor, name: actor.split("@")[0] }, requestId);
+          return seal(network.key, { challenge, url });
+        } catch (error) {
+          if (error instanceof OrderingError && error.code === "revision_conflict") return seal(network.key, { challenge, conflict: true });
+          throw error;
+        }
+      }
       const callback = callbackSchema.safeParse(raw);
       try {
         if (callback.success) {

@@ -15,7 +15,14 @@ export function sandboxAuthority(host: string | null) {
   return /(?:^|\.)sandbox\.pizzaos\.app\.?(?::\d+)?$/i.test(host ?? "");
 }
 
+export function operationalSandbox() {
+  return process.env.PIZZAOS_RELEASE_TARGET === "sandbox" &&
+    process.env.PIZZAOS_ENVIRONMENT === "test" && process.env.PIZZAOS_SANDBOX_MODE === "operational" &&
+    process.env.PIZZAOS_SERVICE_URL === sandbox.api;
+}
+
 export function sandboxRoutingValid() {
+  if (operationalSandbox()) return true;
   return process.env.PIZZAOS_RELEASE_TARGET === "sandbox" &&
     process.env.PIZZAOS_ENVIRONMENT === "test" && process.env.PIZZAOS_SANDBOX_MODE === "demo" &&
     process.env.PIZZAOS_SERVICE_URL === sandbox.api &&
@@ -24,7 +31,7 @@ export function sandboxRoutingValid() {
 
 /** Runtime only. Never return credentials as page props. */
 export function sandboxCredentials(host: string | null) {
-  if (!sandboxRoutingValid() || host?.toLowerCase() !== new URL(sandbox.origin).host) return null;
+  if (operationalSandbox() || !sandboxRoutingValid() || host?.toLowerCase() !== new URL(sandbox.origin).host) return null;
   const proxy = process.env.PIZZAOS_SITE_PROXY_SECRET?.trim();
   const handoff = process.env.PIZZAOS_DEMO_HANDOFF_SECRET?.trim();
   if (!proxy || proxy.length < 32 || !handoff || handoff.length < 32 || proxy === handoff) return null;

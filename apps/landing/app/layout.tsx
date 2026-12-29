@@ -5,7 +5,7 @@ import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import "./globals.css";
 import { deployedDestinations } from "../src/features/showcase/destinations";
-import { isSandbox, sandboxRoutingValid } from "../src/features/showcase/sandbox";
+import { operationalSandbox, isSandbox, sandboxRoutingValid } from "../src/features/showcase/sandbox";
 import { landingMetadata, landingViewport } from "./seo";
 
 // Next loads the layout while collecting page data, before aliases can move.
@@ -14,7 +14,7 @@ if (isSandbox()) {
 } else if (process.env.VERCEL_ENV === "production") deployedDestinations();
 
 export const metadata: Metadata = isSandbox()
-  ? { title: "Accesso demo", robots: { index: false, follow: false }, referrer: "origin" }
+  ? { title: operationalSandbox() ? "Accesso su invito" : "Accesso demo", robots: { index: false, follow: false }, referrer: "origin" }
   : landingMetadata;
 export const viewport: Viewport = landingViewport;
 

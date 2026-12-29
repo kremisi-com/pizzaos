@@ -348,3 +348,29 @@ describe("mutazioni incerte attraverso il contratto pubblico", () => {
     expect(individual.catalog).toHaveBeenCalledTimes(2); expect(individual.stores).toHaveBeenCalledTimes(2); expect(groups.context).toHaveBeenCalledTimes(2);
   });
 });
+
+it("non rimonta B nel documento Sandbox di A dopo il cambio cookie in un’altra scheda", async () => {
+  const { individual, groups } = setup();
+  const onChange = vi.fn();
+  const data = createOrderingData({ individual, groups }, { actorId: "X", onChange });
+  individual.session.mockResolvedValue(member);
+  await data.individual.session();
+  const old = deferred<IndividualStore>();
+  individual.catalog.mockReturnValueOnce(old.promise);
+  const pending = data.individual.catalog("A");
+  await Promise.resolve();
+  individual.session.mockResolvedValue({ ...member, actor: { id: "B", name: "B", email: "b@example.test" } });
+  data.invalidate();
+  await expect(data.individual.session()).rejects.toMatchObject({ code: "superseded_read" });
+  expect(onChange).toHaveBeenCalledTimes(1);
+  old.resolve(store);
+  await expect(pending).rejects.toMatchObject({ code: "superseded_read" });
+  expect(data.peekSession()).toBeUndefined();
+  expect(data.peekCatalog("A")).toBeUndefined();
+  await expect(data.individual.checkout(checkout)).rejects.toMatchObject({ code: "superseded_read" });
+  expect(individual.checkout).not.toHaveBeenCalled();
+  individual.session.mockResolvedValue(member);
+  await expect(data.individual.session()).rejects.toMatchObject({ code: "superseded_read" });
+  const reloaded = createOrderingData({ individual, groups }, { actorId: "X", onChange });
+  expect(await reloaded.individual.session()).toEqual(member);
+});

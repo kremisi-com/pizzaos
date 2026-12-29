@@ -12,7 +12,7 @@ export default async function ClientPage(): Promise<ReactElement>
   const requestHeaders = await headers();
   const host = await resolveClientHost(requestHeaders);
   if (host?.storefront || await getExperienceMode(requestHeaders, (await cookies()).toString()) !== "demo") {
-    if (sandboxMode(requestHeaders) !== "off") redirect(sandboxDemoOrigins.landing);
+    if (["demo", "blocked"].includes(sandboxMode(requestHeaders))) redirect(sandboxDemoOrigins.landing);
     return <IndividualOrderingShell storefront={host?.storefront} />;
   }
   return <ClientShell />;

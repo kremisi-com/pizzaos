@@ -1,13 +1,15 @@
+import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IndividualApi, IndividualStore, InventoryApi, InventoryMutation, StoreProfileApi } from "@pizzaos/domain";
 import { cleanupDom, domFireEvent, domScreen, domWaitFor, renderDom } from "@pizzaos/testing";
 import { IndividualOperationsShell } from "../composition/individual-operations-shell";
 import { AdminToastProvider } from "../composition/admin-toast";
 
-const { create, refresh } = vi.hoisted(() => ({ create: vi.fn(), refresh: { current: undefined as (() => void) | undefined } }));
+const { create, refresh, poll } = vi.hoisted(() => ({ create: vi.fn(), poll: { current: undefined as (() => void) | undefined }, refresh: { current: undefined as (() => void) | undefined } }));
 vi.mock("../composition/api/individual-api", () => ({ createIndividualApi: create }));
 vi.mock("../composition/use-pilot-updates", () => ({
-  usePilotUpdates: (_scopes: unknown, onSignals: (signals: readonly unknown[]) => void) => {
+  usePilotUpdates: (_scopes: unknown, onSignals: (signals: readonly unknown[]) => void, _rider: boolean, onPoll: () => void) => {
+    poll.current = onPoll;
     refresh.current = () => onSignals([]);
     return "live";
   }
@@ -23,7 +25,7 @@ function reorderObjectKeys<T>(value: T): T {
 
 const conflict = () => Object.assign(new Error("La configurazione è cambiata. Ricarica la sede e ripeti la modifica."), { code: "revision_conflict" });
 
-function fixture(initial: Partial<IndividualStore> = {}, response: (store: IndividualStore) => IndividualStore = store => store, otherStores: IndividualStore[] = []) {
+function fixture(initial: Partial<IndividualStore> = {}, response: (store: IndividualStore) => IndividualStore = store => store, otherStores: IndividualStore[] = [], orders: IndividualApi["orders"] = async () => []) {
   let current: IndividualStore = {
     id: "roma", name: "Roma", address: "Via Roma 10", latitude: 41.9, longitude: 12.5,
     configurationRevision: "original", acceptingOrders: true,
@@ -83,7 +85,7 @@ function fixture(initial: Partial<IndividualStore> = {}, response: (store: Indiv
   });
   const api: IndividualApi & InventoryApi & StoreProfileApi = {
     session: async () => ({ actor: { id: "staff", name: "Operatore", email: "staff@example.test" }, superadmin: false, storeIds: ["roma", ...otherStores.map(store => store.id)] }),
-    stores: async () => [structuredClone(current), ...structuredClone(otherStores)], catalog, orders: async () => [], saveStore, saveInventory, saveProfile, suggestQuantities: async () => [], suggestAllergens: async () => [{ ingredientId: "farina", name: "Farina", food: { contains: ["Glutine"], mayContain: [] } }],
+    stores: async () => [structuredClone(current), ...structuredClone(otherStores)], catalog, orders, saveStore, saveInventory, saveProfile, suggestQuantities: async () => [], suggestAllergens: async () => [{ ingredientId: "farina", name: "Farina", food: { contains: ["Glutine"], mayContain: [] } }],
     quote: unexpected, checkout: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected, invite: unexpected
   };
   create.mockReturnValue(api);
@@ -117,6 +119,34 @@ async function confirmAi() {
 }
 
 describe("salvataggio configurazione dalla bozza operatore", () => {
+  it("attende il risultato della coda lenta prima del polling successivo", async () => {
+    vi.useFakeTimers();
+    try {
+      const orders = vi.fn<IndividualApi["orders"]>(async () => {
+        await new Promise(resolve => setTimeout(resolve, 12000));
+        return [];
+      });
+      await act(async () => { fixture({}, store => store, [], orders); });
+      expect(orders).toHaveBeenCalledTimes(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); poll.current?.(); });
+      expect(orders).toHaveBeenCalledTimes(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); poll.current?.(); });
+      expect(orders).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("il polling della coda non azzera la modifica locale del magazzino", async () => {
+    const f = fixture();
+    const field = await domScreen.findByLabelText<HTMLInputElement>("Scorta Farina");
+    domFireEvent.change(field, { target: { value: "22" } });
+    const count = f.catalog.mock.calls.length;
+    expect(poll.current).toBeDefined();
+    poll.current?.();
+    await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+    expect(f.catalog.mock.calls.length).toBe(count);
+    expect(domScreen.getByLabelText<HTMLInputElement>("Scorta Farina").value).toBe("22");
+  });
+
   it("riconcilia la conferma AI persa e riallinea l’indirizzo remoto senza duplicare il PUT", async () => {
     const f = fixture({}, () => { throw new TypeError("Connessione interrotta"); });
     await domScreen.findByLabelText("Scorta Farina");

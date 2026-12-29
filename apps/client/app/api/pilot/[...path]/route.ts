@@ -22,12 +22,13 @@ async function proxy(request: NextRequest, context: Context): Promise<Response> 
   if (!path.length || path.some(part => !part || part === "." || part === ".." || part.includes("/") || part.includes("\\")) || !(path[0] === "auth" || (path[0] === "v1" && path[1] === "pilot"))) return Response.json({ code: "not_found", message: "Percorso non disponibile." }, { status: 404 });
   const targetPath = (path[0] === "auth" ? "/api/pilot/" : "/") + path.map(encodeURIComponent).join("/");
   const sandbox = sandboxMode(request.headers);
-  if (sandbox !== "off" && (sandbox !== "demo" ||
-    !sandboxDemoAuthAllowed(request.method, targetPath, suppliedOrigin, publicOrigin))) {
+  if (sandbox === "blocked" ||
+    (sandbox === "operational" && path[0] === "auth" && !["session", "csrf", "signout", "demo", "sandbox-redeem"].includes(path.slice(1).join("/"))) ||
+    (sandbox === "demo" && !sandboxDemoAuthAllowed(request.method, targetPath, suppliedOrigin, publicOrigin))) {
     return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
   }
   const target = new URL(targetPath, endpoint);
-  if (sandbox === "off" && !menuTelemetry) target.search = new URL(request.url).search;
+  if (sandbox !== "demo" && !menuTelemetry) target.search = new URL(request.url).search;
   const headers = new Headers({ ...(!menuTelemetry ? await proxyNetwork(secret, request.headers) : {}), "x-pizzaos-proxy-secret": secret, "x-pizzaos-origin": publicOrigin });
   for (const name of menuTelemetry ? ["content-type"] : ["content-type", "cookie", "last-event-id", "accept"]) { const value = request.headers.get(name); if (value) headers.set(name, value); }
   const session=request.headers.get("x-pizzaos-checkout-session");

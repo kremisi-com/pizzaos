@@ -148,8 +148,7 @@ Verifiche locali in `store-promotions.postgres.contract.test.ts`, `http-app.test
 ## Copia selettiva fra ambienti operativi
 
 In Pizzerie il SuperAdmin vede **Copia in Sandbox** e **Copia in Produzione** dal Pilot,
-solo **Copia in Produzione** dalla Sandbox operativa. In Produzione rimane la duplicazione
-locale. Senza collegamento configurato l'azione remota è disattivata. Il simulatore
+solo **Copia in Produzione** dalla Sandbox operativa. In Produzione il ricevitore privato non espone il pannello. Senza collegamento configurato l'azione remota è disattivata. Il simulatore
 Sandbox non contiene questa funzione. L'ambiente di destinazione deve consentire
 l'accesso a un SuperAdmin verificato con la stessa email. Nessuna sessione viene copiata.
 
@@ -158,17 +157,33 @@ ed esclusioni. Controllare direzione e conteggi, poi confermare. Cambiare nome o
 richiede una nuova anteprima. Cambiamenti ai contenuti selezionati o ai media
 invalidano la conferma. La copia nasce nascosta e a ordini sospesi, con nuovi ID
 e senza titolare. In Sandbox il gestionale, il cliente e il rider usano il normale
-percorso di test dopo la configurazione degli accessi, dell'indirizzo e del dominio
-e la riattivazione esplicita. In Produzione restano necessarie le condizioni
+percorso di test dopo la configurazione degli accessi, dell'indirizzo e la riattivazione esplicita sul dominio cliente condiviso. In Produzione restano necessarie le condizioni
 di apertura della sede. La copia non equivale alla conversione commerciale.
 
 Se la risposta manca, **Verifica esito** interroga la ricevuta della destinazione.
-Il collegamento diretto apre Pizzerie nell'altro ambiente con la sua sessione e legge
-solo la ricevuta. Se assente, riprovare dalla scheda di origine con la stessa richiesta.
+Per Sandbox il collegamento diretto apre Pizzerie con la sessione locale e legge
+solo la ricevuta. Per Produzione si verifica l'esito dalla sorgente. Se assente, riprovare dalla scheda di origine con la stessa richiesta.
 La disattivazione della sorgente impedisce nuove copie. Nessun aggiornamento automatico
 delle copie già create.
 
-[Specifica](../../design/2026-12-29-store-environment-copy/design.md).
+Il SuperAdmin autenticato nel Pilot apre Sandbox dal selettore tramite un invito
+monouso associato alla stessa email verificata. Da Pizzerie in Sandbox emette
+inviti nominativi distinti per gestionale, cliente e rider. Condivide privatamente
+i link, validi 15 minuti. Una sessione dura 12 ore ed è vincolata al dominio.
+L'invito non concede incarichi sulla sede. Assegnarli dal gestionale dopo il primo
+accesso. La prima operazione sugli inviti dopo la scadenza elimina i dati nominativi
+scaduti conservando il riferimento opaco contro i duplicati.
+
+Il cliente di prova conferma maggiore età e documenti e usa il numero simulato.
+Indirizzi e coordinate sono simulati, senza geocodifica esterna. Sono ammessi solo
+contanti di prova, senza email, notifiche push o incassi esterni. La Produzione
+riceve richieste firmate, con verifica dell'identità anche in destinazione.
+Una revisione diversa dei servizi blocca la copia e l'ingresso dal Pilot.
+
+[Specifica](../../design/2026-12-29-store-environment-copy/design.md) e
+[profilo operativo](../../design/2026-12-29-operational-copy/design.md).
+Prove con PostgreSQL in sandbox-operational.contract.test.ts, sandbox-invites.contract.test.ts
+e initialization.contract.test.ts. Il collaudo online richiede verifiche separate per ambiente.
 Prove locali in demo-transfer-adapter.postgres.test.ts, restaurant-onboarding-ui.contract.test.tsx
 e restaurant-proposal.spec.ts con risposte simulate del pannello. T024 resta aperta per
 l'abilitazione e il collaudo degli ambienti reali.

@@ -1,5 +1,6 @@
 "use client";
 
+import { orderStorageKey } from "../draft";
 import { PizzaLoading } from "@/features/loading";
 import type { FoodPreferencesApi, IndividualApi, IndividualCart, IndividualOrder, IndividualStore } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -33,7 +34,7 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
   const preferences = useMenuPreferences(preferencesApi, valid ? draft.customerId : undefined);
   useStoreClientTheme(store);
   useEffect(() => {
-    try { setSavedAttempt(Boolean(localStorage.getItem(`pizzaos.individual-addition-request.${draft.orderId}`))); } catch { /* Payment retains the in-memory attempt. */ }
+    try { setSavedAttempt(Boolean(localStorage.getItem(orderStorageKey(`pizzaos.individual-addition-request.${draft.orderId}`)))); } catch { /* Payment retains the in-memory attempt. */ }
   }, [draft.orderId, reload, refreshVersion]);
   useEffect(() => {
     let active = true;
@@ -61,8 +62,8 @@ export function OrderModificationScreen({ api, draft, view, preferencesApi, refr
       } catch { setValid(false); setError("Non è stato possibile recuperare la modifica ordine."); }
     }
     const storage = (event: StorageEvent) => {
-      if (event.key === null || event.key === "pizzaos.order-modification.v1") sync();
-      if (event.key === `pizzaos.individual-addition-request.${draft.orderId}`) setReload(value => value + 1);
+      if (event.key === null || event.key === orderStorageKey("pizzaos.order-modification.v1")) sync();
+      if (event.key === orderStorageKey(`pizzaos.individual-addition-request.${draft.orderId}`)) setReload(value => value + 1);
     };
     window.addEventListener("storage", storage); window.addEventListener("focus", sync);
     return () => { window.removeEventListener("storage", storage); window.removeEventListener("focus", sync); };
