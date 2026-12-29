@@ -59,3 +59,25 @@ Una richiesta di dimostrazione resta un lead. Nessuna iscrizione automatica da d
 La landing commerciale resta bloccata in assenza di attivazione. Prove locali
 in destinations.test.ts, showcase.test.tsx e scripts/release-isolation.test.mjs.
 [Contratto e limiti del preflight](../architecture/pilot-deployment.md#t024--contratto-di-separazione).
+
+## F21 · Accesso alle due demo simulate in Sandbox
+
+Su sandbox.pizzaos.app il modulo esistente con consenso è l'unico ingresso.
+Non pubblica una seconda copia del CMS. Nessuna registrazione, profilazione,
+email, attributo di campagna, né apertura diretta delle app. La landing
+invia la richiesta al solo proxy del sito Sandbox. Solo dopo un 200 con
+ok confermato emette due inviti vincolati alle rispettive origini, validi
+dieci minuti. La sessione demo rimane sul singolo host. Un ingresso senza
+invito e senza sessione valida riporta alla landing Sandbox. Un pass non
+valido non crea alcuna sessione. La disconnessione chiude la sessione locale.
+
+POST /v1/site/leads è l'unica scrittura persistente. Stessa transazione e
+confronto idempotente del CMS, contatto conservato in pizzaos_sandbox.
+Nessuna esposizione di elenco o note in Sandbox. Nessuna sincronizzazione
+con il pilota. Campi obbligatori requestId, kind demo, name, contact, store,
+message con conferma consenso. Campi ulteriori e null rifiutati. Dopo
+timeout conservare il modulo e verificare lo stesso invio con l'ID iniziale.
+Un conflitto non sovrascrive i dati. Nessuna scelta di demo senza risposta
+confermata. Verifiche in sandbox-landing.test.ts, sandbox-api.test.ts e
+sandbox-demo-web.test.ts. Per il rilascio seguire la procedura
+[dedicata](../architecture/pilot-deployment.md#pubblicazione-manuale-delle-sole-demo-simulate).

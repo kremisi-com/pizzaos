@@ -128,3 +128,54 @@ l’invariante con fixture discordanti, build Next e smoke dei cinque domini.
 Ripristino autorizzato alla precedente versione verificata d8a4ede4,
 nove binding e cinque smoke riletti con successo. Nessuna modifica persistente
 alle variabili di progetto, allo schema o al DNS.
+
+## Sandbox simulata e preparazione di Produzione · rischio critico
+
+### Requisiti e accettazione indipendente
+
+Andrea autorizza la pubblicazione delle due demo simulate con raccolta
+dati tramite il modulo attuale della landing. La prima apertura riguarda
+solo sandbox.pizzaos.app, admin, client e api sotto tale dominio. Nessun
+Rider, registrazione, sede persistente, importazione, ordine operativo,
+pagamento, notifica reale, credenziale di altro ambiente, CMS o tracciatore.
+La sola scrittura persistente è il contatto nel database Sandbox.
+Il selettore del Pilot può aprire il modulo solo dopo il collaudo.
+Produzione rimane chiusa. Nessun cambio degli indirizzi esistenti.
+
+- Senza consenso o senza conferma del salvataggio, nessun accesso. Verificare
+  invio parallelo, stesso ID con altro contenuto, timeout dopo commit, dati
+  modificati durante l'attesa, cambio pagina e risposta tardiva.
+- Apertura diretta, cookie Pilot, pass scaduto, pass sull'altra app, host
+  imprevisto, destinatario operativo e configurazioni miste non consentono
+  l'accesso. Verificare entrambe le sessioni e la disconnessione.
+- Testare che la versione senza provider operativi non possa avviare API,
+  processi pianificati o workflow operativi neanche con configurazioni extra.
+- Rifiutare SHA, tentativo, destinazione o inventario non verificato, un
+  altro rilascio in corso e DB invertiti. La verifica di schema non vale
+  come pubblicazione. Questa demo non abilita la promozione in produzione.
+
+### Contratto
+
+Il server landing invia a POST /v1/site/leads solo kind demo, requestId,
+name, contact, store e message con conferma del consenso. Niente null,
+campi supplementari o attribuzione. La credenziale del proxy sito è
+distinta da firma degli inviti, sessione e proxy delle app. Checkout API
+valida origine e credenziale e riusa la transazione F21. Tipi e permessi
+non cambiano. Identificativo univoco e confronto JSONB rendono il reinvio
+identico una rilettura di conferma. Dati diversi danno 409 senza riscrivere
+note o stato. In esito incerto mantenere bozza e chiave, riconciliare il
+medesimo invio. Ignorare risposte obsolete. Solo il successo confermato
+sblocca i pass firmati specifici di origine. Non spedire email.
+Sul database la preparazione manuale riguarda un solo ambiente per volta,
+con identità, schema e privilegi controllati prima della pubblicazione.
+Non ripetere una mutazione incerta senza rilettura. Nessuna copia di dati.
+
+### Progetto interno
+
+Profilo esplicito sandbox/test/demo, runtime HTTP isolato con lista chiusa
+di operazioni, quattro progetti dedicati. Usare il rilascio Pilot verificato
+come fonte, preparare la revisione senza assegnazioni di domini e controllare
+ogni destinazione prima di collegarla, landing per ultima. Non cambiare
+domini estranei. In caso di esito incerto rileggere il singolo binding e
+interrompere alla prima incongruenza. Prove e log senza segreti o contatti.
+Le condizioni del rilascio commerciale completo restano invariate.

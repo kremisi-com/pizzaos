@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Accesso Sandbox simulato dal modulo demo",
+      "reason": "Il visitatore compila il modulo con consenso e apre le demo nel browser. Il SuperAdmin può aprire il modulo. Contatti, inviti, sessioni e pubblicazione degli ambienti non sono azioni MCP.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/app/api/pilot/[...path]/route.ts",
+          "digest": "2dd3353e89b5556064bd433b91c4227c4fa6af4293ef4fe5413c3cb30ccf944b"
+        },
+        {
+          "path": "apps/admin/app/layout.tsx",
+          "digest": "3af80ac12ca497760ede5c36647e2b0bfe0872c8c65657c9242845a9f6d93d0c"
+        },
+        {
+          "path": "apps/admin/app/page.tsx",
+          "digest": "8bd475e81e6da7fa2529dbb610e820ef8efab7739a0233dd06988431ca162669"
+        },
+        {
+          "path": "apps/admin/app/piattaforma/layout.tsx",
+          "digest": "1172b41ae6282dd513952c9290bed02cd61e23ec8c79d6c2dbc0fbdc63b4cf3b"
+        },
+        {
+          "path": "apps/admin/app/poc/page.tsx",
+          "digest": "57e669e25365733d48269af7dc09339b8f17acedbe177f555e5284c9ebd1c948"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-host.ts",
+          "digest": "c5fdfd4ec4500e98094d30d29fba78f1f2f7cc07fc29520777296348c1b3e6e9"
+        },
+        {
+          "path": "apps/admin/src/composition/restaurant-onboarding-pages.tsx",
+          "digest": "b288dacff753e8fe331ca6e6e03e466cc43299889ebd4215574d5de549fb15d0"
+        },
+        {
+          "path": "apps/admin/src/composition/session-mode.ts",
+          "digest": "a8bf808b975bfa2d01dbcca1fe8d0a260acf39f2b59ec46131450285ea649f0a"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform-environment.module.css",
+          "digest": "e195e2dd41e0eb4604c24d00e8a89eee88b7a416587405157e31c8de769f9bf1"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform-environment.tsx",
+          "digest": "63e06676c981fce133e84d53a0de1f4fa3eabaab5a56d5d93486cf7993b1f440"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "5e34f7a24fd4de475c91c2d2f72e6b13bcfee743aa451c45f3721b5d5affd471"
+        },
+        {
+          "path": "apps/client/app/api/pilot/[...path]/route.ts",
+          "digest": "2e4cfd907adfed6fd07e56abe1e7220af60ebcc6f5b857fcc864c088b6ee4783"
+        },
+        {
+          "path": "apps/client/app/layout.tsx",
+          "digest": "a2af07da8950e85bf61af2bf838abb678c1a4449007b3bc029f8b027bd3e5738"
+        },
+        {
+          "path": "apps/client/app/page.tsx",
+          "digest": "fe28118b37c0edb87bd0bba063ef0a1b76ec5797a2e9a8b2de9798659248435d"
+        },
+        {
+          "path": "apps/client/app/poc/page.tsx",
+          "digest": "ef83c190402b76d8cbf5605db4611cedbd8594d641be290d2dde90686799d671"
+        },
+        {
+          "path": "apps/client/src/composition/ordering-host.ts",
+          "digest": "077bd285c65d0d2693600ade0b7e06af5a17d32dac2e641fa1725281523f335c"
+        },
+        {
+          "path": "apps/client/src/composition/powered-by.tsx",
+          "digest": "ba30941b3ac658a4d940a7fff1f2ab2b7ef62126eb2fd6590b95e97ac91e8055"
+        },
+        {
+          "path": "apps/client/src/composition/session-mode.ts",
+          "digest": "e97e643f31c1bd26844a1679df538d35edf84e21e53738ad11957de52c04b9c8"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/group-order-screen.tsx",
+          "digest": "24de60cda343d9c753a39737920ee176028553801818d28574f4268ca99bbbdd"
+        },
+        {
+          "path": "apps/client/src/features/menu/components/ordering-cover.module.css",
+          "digest": "750a436f637b831402ccfe5b34844d27857831e2c318ed33b3dee9930a5dd89a"
+        },
+        {
+          "path": "apps/landing/app/api/demo-request/route.ts",
+          "digest": "fc2246ed31926df4d5ac2d56b73062cf622dc60dd6c600a10f2696355529da50"
+        },
+        {
+          "path": "apps/landing/app/api/site/[action]/route.ts",
+          "digest": "4aefb269c6cc61c2c87734150c9ec62da8a5b2d845a8bdbacbcee1cdc7ed630a"
+        },
+        {
+          "path": "apps/landing/app/globals.css",
+          "digest": "457c733df089c24468afb7315713995848e78ba2cf38e5118ed0475f3ec82cb1"
+        },
+        {
+          "path": "apps/landing/app/layout.tsx",
+          "digest": "79ea9dfc12bcc793c6251608c30c20d1940c18b696138e8f5070d25404623553"
+        },
+        {
+          "path": "apps/landing/app/manifest.ts",
+          "digest": "d97f36181d0adeafe9ad7a622c0761854c6022232761b36a9c502c1c8522acc0"
+        },
+        {
+          "path": "apps/landing/app/page.tsx",
+          "digest": "b6e64cb7ea44441044169d19745e7b5fec26b8265d3a925250f6ac812ed53fee"
+        },
+        {
+          "path": "apps/landing/app/robots.ts",
+          "digest": "89d07cf462d466b579803a340bf6c850567ae5e15c52fab62ae9ea9ee50cf43d"
+        },
+        {
+          "path": "apps/landing/app/sitemap.ts",
+          "digest": "b5b587e87a021dcd63cb3573957b82b99b122a141bfa83c980a610a314cf0394"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/demo-request-modal.module.css",
+          "digest": "f8c21a4f80acaa9e6eda09fdce586fb7977c46531902de571ef9945fa8a99acf"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/demo-request-modal.tsx",
+          "digest": "a0d16989bd962301266ddbfcd9e09c236f8dab611b6e95f6781c6e1e8b744884"
+        },
+        {
+          "path": "apps/landing/src/features/home/demo-handoff.ts",
+          "digest": "6a763bba5c3bfdab965de6a1108816e2971e26d3239e652e2c073b4edb3e0155"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/post-site.ts",
+          "digest": "a155a72d5da06a7cc357293da0930f0c962d4d26bba56a7e797decaa419ad621"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/sandbox.ts",
+          "digest": "393e8fb0ab26691286b9b18719ab5ecb8e35b62a93a426714b82f3a2a10372c2"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/server.ts",
+          "digest": "165331e36c23892027de45fd35003fbc280325252f9202eb25a75977d66e1aeb"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "ad996251eca4cbe6a0024992f5d74560fb91392ae34c2cbff3245a23bbc6993d"
+        },
+        {
+          "path": "packages/domain/src/sandbox-demo.ts",
+          "digest": "1b5efb8073f49fb776ac6d58d7db81bffa2281c9e2075972d2fd97fffdf5a7da"
+        },
+        {
+          "path": "services/checkout-api/src/demo-access.ts",
+          "digest": "44e9ee12d2268cb43a0f3fbc8576a3535d2bfe89c3cc9e2018f574ebf9c1dbfe"
+        },
+        {
+          "path": "services/checkout-api/src/sandbox-api.ts",
+          "digest": "19e2ce0bf4bcecc3b3c05817cec13821fa7b249782d678b3e5c76ff27ee3af95"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/index.ts",
+          "digest": "ce8d69253e7cd076bea2c41b240e4c5baa46504faec1d7f2de01fc1c7177efe0"
+        }
+      ]
+    }
+  ]
+}

@@ -100,6 +100,49 @@ Se una nuova associazione è errata, sospendere le promozioni e riconciliare
 solo quell'indirizzo con il progetto già verificato. Non spostare gli host
 storici né promuovere i progetti commerciali.
 
+### Pubblicazione manuale delle sole demo simulate
+
+Questo percorso è distinto dal runtime commerciale completo. Su
+sandbox.pizzaos.app il modulo attuale registra esclusivamente il contatto
+su pizzaos_sandbox e solo dopo la conferma apre le due demo. Inviti,
+sessioni e proxy sono dedicati. Admin e Client non hanno alcun accesso
+alle API operative. Nessun Rider, registrazione, CMS, invio, servizio di
+pagamento o processo pianificato. Non importare dati o chiavi del pilota.
+Il database contiene dati di contatto, da trattare come tali anche se gli
+ordini sono simulati. Il pannello lead del pilota non legge questi dati.
+
+1. Verificare su main il rilascio pilota e il registro per SHA e tentativo.
+   Eseguire commercial-schema.yml con source_run del pilota, target sandbox
+   e operation verify. In presenza di migrazioni revisionate e autorizzate,
+   prepare esegue il contratto transazionale esistente solo in Sandbox.
+   Dopo esito incerto usare prima verify. Per production è ammesso solo
+   verify, senza segreto di migrazione. Non è una prova di pubblicazione.
+2. Nella stessa revisione eseguire `node scripts/sandbox-demo.mjs plan <run-pilot> <run-verify>`.
+   L'operatore autenticato controlla il profilo dei quattro progetti con
+   checkProject, inclusi ID, origini, assenza di credenziali operative e
+   separazione dei segreti. Profili sandbox/test/demo, con PIZZAOS_SANDBOX_MODE=demo.
+   I valori sensibili della firma inviti e del proxy sito devono essere
+   indipendenti e condivisi solo tra landing e API. Il proxy delle due app
+   è separato. Non includere segreti in output, bundle o registro.
+3. Eseguire da un archivio pulito del commit verificato lo staging remoto
+   Vercel con --prod --skip-domain sui soli progetti del piano. In Vercel
+   questo target indica il deployment principale del progetto Sandbox.
+   Metadati githubCommitSha e pizzaosDemo (ID e tentativo di verify uniti
+   da trattino). Controllare i quattro ID READY tramite checkDeployment.
+   Una promozione già in corso, versione cambiata o binding incerto blocca
+   il passaggio. Rileggere i target e gli alias prima e dopo ogni promozione,
+   API, Admin, Client, landing per ultima. Al primo rilascio assegnare solo i
+   quattro nomi esatti liberi, senza spostare alias o wildcard. In caso di
+   errore fermarsi e riconciliare il singolo progetto col registro precedente.
+4. Verificare TLS, `node scripts/sandbox-demo.mjs smoke` (senza nuovi
+   contatti), i dieci ingressi Pilot e le due sessioni. Solo dopo l'esito
+   positivo attivare PIZZAOS_SANDBOX_DEMO_AVAILABLE=enabled sull'Admin
+   pilota e ripubblicare con il normale workflow Pilot. Il flag serve solo
+   alla navigazione. Nessun passaggio di sessioni o dati.
+
+Il piano, lo smoke e le prove schema non sono sandbox-release.yml.
+Non costituiscono alcuna autorizzazione al rilascio di produzione.
+
 ### Destinazioni approvate e risorse predisposte
 
 | Destinazione | Dominio a regime | GitHub | Database | Rilascio |
