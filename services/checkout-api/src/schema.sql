@@ -342,6 +342,11 @@ DO $$ BEGIN
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS pizzaos_registration_legacy_owner ON pizzaos_restaurant_onboarding(owner_id) WHERE commercial IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS pizzaos_trial_location ON pizzaos_restaurant_onboarding(trial_location) WHERE trial_location IS NOT NULL;
+CREATE TABLE IF NOT EXISTS pizzaos_proposals (
+  id text PRIMARY KEY,
+  revision integer NOT NULL,
+  payload jsonb NOT NULL
+);
 CREATE TABLE IF NOT EXISTS pizzaos_agreement_editions (
   edition integer PRIMARY KEY,
   digest text NOT NULL,

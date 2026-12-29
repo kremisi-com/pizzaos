@@ -13,6 +13,8 @@ import { OrderingError } from "../ordering-service";
 
 type Agreements = ReturnType<typeof import("./agreements").restaurantAgreements>;
 export interface RestaurantOnboardingPort extends Agreements {
+  claimProposal?(actor:IndividualActor,id:string):Promise<RestaurantRegistrationView>;
+  proposals?: ReturnType<typeof import("./proposals").createProposals>;
   transfer?(actor: IndividualActor, demoId: string, raw: unknown): Promise<import("@pizzaos/domain").DemoTransferResult>;
   registration(actor: IndividualActor, trialId?: string): Promise<RestaurantRegistrationView>;
   saveRegistration(actor: IndividualActor, input: RestaurantRegistrationInput): Promise<RestaurantRegistrationView>;
@@ -269,6 +271,15 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
       reply.header("Cache-Control", "private, no-store");
       return onboarding.agentReports(await actor(request));
     });
+    if(onboarding.claimProposal){
+      const claim=onboarding.claimProposal;
+      routes.post("/registration/proposal",async request=>claim(await actor(request),identifier(fields(request.body,["id"]).id)));
+    }
+    if (onboarding.proposals) {
+      const proposals = onboarding.proposals;
+      routes.post("/platform/proposals", async request => proposals.admin(await actor(request), request.body));
+      routes.post("/proposal", async request => proposals.recipient(request.body));
+    }
     routes.get("/platform/ai-usage", async request => onboarding.aiUsage(await actor(request)));
     routes.patch<{ Params: { id: string } }>("/stores/:id/site-visibility", async request => {
       const current = await actor(request);

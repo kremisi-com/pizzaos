@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "T016 · Proposte private, documenti, condizioni e scadenze",
+      "reason": "Operazioni personali del SuperAdmin e del destinatario con autorizzazioni distinte. Credenziali, attestazioni, coordinate e richieste di pagamento restano nel pannello e nel percorso personale.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/app/layout.tsx",
+          "digest": "96ce17009cb7f9f0850e7cefbff260df2eecdc64d21fc6b73f0bf17c0c0afb59"
+        },
+        {
+          "path": "apps/admin/app/piattaforma/proposte/page.tsx",
+          "digest": "b6657236c911443301e33af011a33347631fc078956dbeef191d2ff05393b3fb"
+        },
+        {
+          "path": "apps/admin/app/proposta/page.tsx",
+          "digest": "64f96b8c3a25f409ccdbe40e2ea3c267a7e81401d1635a01f724738515e49d17"
+        },
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "ff8011a436f7df00d2feee6da271875a4d93228010183947b3f2e8202afe4d22"
+        },
+        {
+          "path": "apps/admin/src/composition/proposal-page.tsx",
+          "digest": "2a5d82d78ea4b8f30afb4b8782eeedf83a7fd20fb60d931d7cc3b67d6af42908"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/commercial-controls.tsx",
+          "digest": "82713fe31ce1e62fb4b2d65ececa09617d9ee74a9b5a31cb7fffdaf34016887f"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/personal-proposal.tsx",
+          "digest": "c9ab816bc81abd8b872e6d08d613f3546be988d1615f7c36498740925da19a72"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "4b0deb67fe9a80e71d8ced35ea1c21923f810dde73a6d10099a3399cc355efa4"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/proposal-center.tsx",
+          "digest": "3e4c6d0badb81aa5abbee059099495bd016bd82bc613ca5e0443e577766bb0f3"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/proposal-editor.tsx",
+          "digest": "0346e2fcb58963b52d28df1a4ec6a5016bf7cabbab5ebf336ef66aee3ab5580a"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/proposal-preferences.tsx",
+          "digest": "676a220a89ebb6ed0d11f8c53ae9481e2909ac47a118290bb67d22f84e7d9959"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/proposal-shared.tsx",
+          "digest": "0729c58540ac0a88e3dbeb6c52ca784e08d4db5cc17844265d4f57c202cd463c"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/proposals.module.css",
+          "digest": "f53399f9d25850abba457abbf165f14589f78bff8ea77167593a0e7c32c2da8b"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/registration.tsx",
+          "digest": "45811c59739779aec2c5f5e3cd08b7df2081ae55814bbf14a8a83c808e488e14"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "d477ffaae07c082d63d9146bd34d577a5e93c3336fb4e5e2be5131b1ff602658"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "c613702cc91483dce1e4c1c94ca05320ae237d3c7c12f774a3f28b19d4265a8e"
+        },
+        {
+          "path": "packages/domain/src/restaurant-proposals.ts",
+          "digest": "4b47a97797ff6e2703c23a6f291affc1d37071a645ee09c945dfc85f0b134833"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "022722c294177ce9efeeb2bf86faedde748471c70c49943dcc3da2bcd47563de"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "68aa7274d04f4a16199e4112fb4c88467f6ab4d6e541bf66914e3fb55060b6ab"
+        },
+        {
+          "path": "services/checkout-api/src/operational-emails/contract.ts",
+          "digest": "2a80fc9b70ed908518bd5ab60fad251e4ec444e3594a34806a0a8743653a5ba9"
+        },
+        {
+          "path": "services/checkout-api/src/operational-emails/smtp.ts",
+          "digest": "a970aec7da1f33db1f521975309601a19edc1f8d708a678ee924f0205d942916"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/agreements.ts",
+          "digest": "7ea59ba4316f842575ce88e3613cac6213a0d80ff4909fb4b97f85d3ff6b6379"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/billing.ts",
+          "digest": "480f8d57104e34230a5abceb5e25a3b88af54b46f65322218f63d67a66ec3fc5"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/commercial.ts",
+          "digest": "0ae22a319c2b5567966f38b5e67dc94dddb28df3348dfe5046564dfcf6f5228a"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "a192d3797270de88ad2e09665b5f40e508e62ebf368e22b9ad817b48143c61d4"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/ordering.ts",
+          "digest": "1dbbadeb6600f2cc121b1ab9f7cda92d970d7b1770c62a1bc88d307e9cde5dc7"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/proposal-billing.ts",
+          "digest": "9fda1165b9f2cb821c17d450b0deff03fcb9270fa91778cebf6cfa2f021d28ae"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/proposal-cron.ts",
+          "digest": "29d22ee4fbb7267c8cadd3e0d2301b8cf19e4671343b16b870ac1d658fd54abe"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/proposal-input.ts",
+          "digest": "64bbc5fc58b7500f561c398ab279709c730cb3a8b19c0595dd7f7199cfbbf942"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/proposal-mail.ts",
+          "digest": "ff4b48c6897444334e507550f2b1764c534983b8e47fd260cd9ba261857a1286"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/proposal-options.ts",
+          "digest": "6a828aa81e82478754c6b1c00eccd8ab699021d4d3f783886167e48d57d09ec6"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/proposal-registration.ts",
+          "digest": "c4aeb60301b3ffd75b871dc4f6328056434b1cf30b48b160061ff83569b55a31"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/proposal-schedule.ts",
+          "digest": "d38433f7e0b63ef6bb01c44ede46e592ebff68b588d59b3458e5a560b42c8b31"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/proposals.ts",
+          "digest": "1ddd212a95f7317f60404b91cc0962ac7eeac205520e57bad5793371c75640c7"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/repository.ts",
+          "digest": "a06b133b1c3c34ebab05769bebce6a6544050bdef3fce9e407767596b402b7bc"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "26909d0e7f67732d96e8eeeefc330ac7a290456c88767204748aac8f4c86871c"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "ec8f14727c95116f2a445aeeb56da7eaba6255d886a9ef96feb7034d7980a84f"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "96c72b684033787ade1c7430a93a9980f9f02cb1e16721dc7b90edd435822ec2"
+        }
+      ]
+    }
+  ]
+}

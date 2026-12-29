@@ -12,6 +12,7 @@ import styles from "./restaurant-onboarding.module.css";
 
 export interface RegistrationActions {
   registration(signal?: AbortSignal, trialId?: string): Promise<RestaurantRegistrationView>;
+  claimProposal?(id:string):Promise<RestaurantRegistrationView>;
   register(input: RestaurantRegistrationInput): Promise<RestaurantRegistrationView>;
   trial?(input: RestaurantTrial): Promise<RestaurantRegistrationView>;
   checkout(): Promise<{ url: string }>;
@@ -93,7 +94,7 @@ export function RestaurantRegistrationScreen({ api }: { api: RegistrationActions
         let result: RestaurantRegistrationView;
         if (view?.offer && api.trial) {
           const attempt = request.current;
-          const current: RestaurantTrial = resume && view.registration && view.initialPlan && view.trialRequestId
+          const current: RestaurantTrial = resume && view.registration && view.initialPlan && view.initialPlan !== "complete" && view.trialRequestId
             ? { details: view.registration.details, plan: view.initialPlan, requestId: view.trialRequestId, revision: view.offer.revision }
             : attempt && attempt.details === details && attempt.revision === view.offer.revision && attempt.plan === plan
               ? attempt
@@ -130,6 +131,16 @@ export function RestaurantRegistrationScreen({ api }: { api: RegistrationActions
           <SignOutButton allowDemo={false} />
         </div>
         <h1>Registra la tua pizzeria</h1>
+        {view?.privateProposals?.map(p=><div key={p.id} className={styles.fields}>
+          <p>Hai già confermato la proposta {p.plan} per {p.name}. Puoi utilizzare i dati inseriti.</p>
+          <Button type="button" disabled={pending} onClick={async()=>{
+            if(writing.current||!api.claimProposal)return;
+            writing.current=true;generation.current++;setPending(true);setError("");
+            try{const result=await api.claimProposal(p.id);if(alive.current){setAdditional(false);setView(result);}}
+            catch(e){if(alive.current){setError(errorMessage(e));setRefresh(n=>n+1);}}
+            finally{writing.current=false;if(alive.current)setPending(false);}
+          }}>Registra {p.name} con la proposta</Button>
+        </div>)}
         {(readError || error) && <p className={styles.error} role="alert">{readError || error}</p>}
         {reconciling && readError && <Button type="button" onClick={() => {
           setReadError("");
@@ -171,7 +182,7 @@ export function RestaurantRegistrationScreen({ api }: { api: RegistrationActions
             {!pending && <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7" /></svg>}
           </Button>
         </form>}
-        {view?.trialRequestId && registration && !registration.storeId &&
+        {view?.trialRequestId && !view.privateProposals?.some(p=>p.id===view.trialRequestId) && registration && !registration.storeId &&
           <Button type="button" disabled={pending} onClick={() => void submit(false, true)}>Riprendi la registrazione</Button>}
         {view && !view.trialRequestId && registration && stage !== "preparation" && <>
           <p>{registration.details.restaurantName} · {registration.email}</p>
@@ -186,7 +197,7 @@ export function RestaurantRegistrationScreen({ api }: { api: RegistrationActions
           </Button>
         </>}
         {registration && stage === "preparation" && <div className={styles.fields}>
-          {view?.trialEndsAt ? <p role="status">{registration.details.restaurantName} · {view.plan.name} · Fine prova il {formatDate(view.trialEndsAt)}.</p>
+          {view?.trialRequestId && !view.trialEndsAt ? <p role="status">Sede registrata con il piano {view.plan.name}. Puoi procedere alla configurazione.</p> : view?.trialEndsAt ? <p role="status">{registration.details.restaurantName} · {view.plan.name} · Fine prova il {formatDate(view.trialEndsAt)}.</p>
             : <p role="status">Pagamento confermato. Puoi preparare {registration?.details.restaurantName} e collegare Stripe per gli ordini.</p>}
           {registration?.storeId && <a className={styles.primaryLink}
             href={`/operazioni/integrazioni?${new URLSearchParams({ sede: registration.storeId })}`}>Continua con Stripe</a>}

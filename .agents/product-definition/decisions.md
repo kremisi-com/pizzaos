@@ -684,6 +684,10 @@ Confermare con la sede prima dell'esercizio reale.
 Prima di stabilire gli obiettivi di recupero misurare i tempi disponibili.
 Nel pilota limitare le email operative ai destinatari di prova autorizzati.
 
+## Proposte private
+
+Andrea approva inviti personali senza login prima e dopo la registrazione, con anagrafica ibrida, fatturazione, tre documenti e offerta distinta. Verifica manuale della rappresentanza. Piano Complete privato senza limiti, monitoraggio e avvisi AI riservati. Listino pubblico invariato. Canone personalizzabile, gratuità dalla prima pubblicazione o da data scelta, sconto temporaneo, attivazione, condizioni particolari, Stripe ricorrente o bonifico con promemoria. Per una sede già pubblicata la data è scelta esplicitamente senza toccare canoni attivi. Niente modelli riutilizzabili. Andrea compilerà e invierà personalmente l’eventuale proposta reale. [Flusso](flows/restaurant-proposals.md).
+
 ## T016 · Pilota reale
 
 Decisioni di Andrea per La Pizza Speciale. Precisano D16 e D31 e prevalgono, per il pilota, sulle indicazioni precedenti relative a promozioni e compleanno. Lo stato di adozione, le prove necessarie e le verifiche di esercizio sono distinte nel [flusso F24](flows/pilot-obligations.md). I numeri seguenti sono locali a T016.

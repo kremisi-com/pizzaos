@@ -2,6 +2,8 @@
 
 F20 e F26. Il servizio Checkout API gestisce registrazioni, canoni, Stripe Connect e abilitazione agli ordini. L'admin gestisce il percorso del titolare, il lavoro sulla singola sede e la dashboard della piattaforma.
 
+Il percorso [proposte private](restaurant-proposals.md) copre gli inviti prima e dopo la registrazione. Le condizioni della prova pubblica descritte sotto valgono per la registrazione autonoma.
+
 ## Agenti AI
 
 Nel pilota il SuperAdmin abilitato gestisce Vision, Roadmap ed Esecuzione autonoma.

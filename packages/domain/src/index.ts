@@ -53,6 +53,7 @@ export * from "./sandwich-types";
 export * from "./service-calendar";
 export * from "./store-promotions";
 export * from "./restaurant-onboarding";
+export * from "./restaurant-proposals";
 export * from "./sentry";
 export * from "./pc-power";
 export * from "./execution";
