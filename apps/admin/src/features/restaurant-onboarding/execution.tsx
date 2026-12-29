@@ -134,13 +134,14 @@ export function ExecutionPanel({ control, onDenied, children }: {
         <p>Nessuna attività in coda.</p>}
       {error && <p role="alert">{error}</p>}
       <PlanningPanel state={state} busy={busy} drafts={drafts} update={update} stages={stages} send={send.current} />
-      {rows.map(({ task, scope, revision, current, waiting }) => {
+      {rows.map(({ task, scope, revision, current, waiting, delegation }) => {
         const authorized = current && ["authorized", "running", "verified", "correction"].includes(current.stage);
         if (!current) return null;
         return <div key={task.id} className={styles.item}>
           <b>{task.id} · {task.title}</b>
           <Evidence value={current} />
-          {current.partial && current.stage === "completed" && task.status !== "Completata" && <span>Manca la prova umana</span>}
+          {current.partial && current.stage === "completed" && task.status !== "Completata" && delegation?.kind === "mixed" &&
+            <span>{delegation.preparationOnly ? delegation.human : "Manca la prova umana"}</span>}
           {authorized && waiting.length > 0 && <span>In attesa · {waiting.join(", ")}</span>}
           {authorized && <button disabled={busy} onClick={() => send.current({ operation: crypto.randomUUID(),
             expected: revision, action: "revoke", id: task.id, scope })}>Revoca</button>}

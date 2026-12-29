@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Preparazione autonoma delle decisioni del pilota",
+      "reason": "Il publisher privato sincronizza i criteri approvati senza i recapiti. Solo il SuperAdmin concede la parte mista. Il publisher esecutivo riceve la sola preparazione locale e perde la proiezione della parte invalidata. Nessuna estensione ai tool cliente e operatore.",
+      "coverage": "exposed",
+      "tools": [
+        "agents_roadmap_sync",
+        "agents_execution"
+      ],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/delegation.tsx",
+          "digest": "f4df481b463457fa590c5ffb92dbce144a617bccf7724fdfb310801a7ec078e7"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/execution.tsx",
+          "digest": "23daed0bd0c0bcd15a222a695e938fa308bebe04b8e3c31b8e7d4c5607028376"
+        },
+        {
+          "path": "packages/domain/src/execution.ts",
+          "digest": "ce7e520b17eb794449fbdb3c04574d3ef53fcd3caa6a91c72ba8dc28f03bf377"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/agents.ts",
+          "digest": "74163893ccbffcbb4201f23291fa1b2d1347448185b07088acabc9b47d5b1d59"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/agent-runs.ts",
+          "digest": "f5fd5860e7a3a0ba70da0f926c73be4795cb66da060155a9d2f61efb3d37f42a"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/execution-delegation.ts",
+          "digest": "725410a73ab40c261108b997827a591bf46a2a59bdf8958fcd38c9f57c11bfd8"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/execution-policy.ts",
+          "digest": "a3eded6ad72fc55ad89abe44f81cc73828d6256b2574b0930af6bda34face9bd"
+        }
+      ]
+    }
+  ]
+}

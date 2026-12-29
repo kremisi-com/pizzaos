@@ -54,7 +54,8 @@ export function registerAgentMcp(app: FastifyInstance, pool: Pool, emails: strin
         inputSchema: z.strictObject({ change: workInput.optional() })
       }, async ({ change }) => {
         const state = await execution(pool, publisher, change);
-        const tasks = state.tasks.filter(row => row.current).map(row => {
+        const tasks = state.tasks.filter(row => row.current &&
+          !(row.current.partial && row.delegation?.kind !== "mixed")).map(row => {
           const { delegation, ...assignment } = row;
           if (!delegation || delegation.kind === "human") return assignment;
           const readOnly = delegation.kind === "mixed" || delegation.readOnly;
@@ -62,6 +63,7 @@ export function registerAgentMcp(app: FastifyInstance, pool: Pool, emails: strin
           if (delegation.kind === "mixed") {
             task.title = "Verifica locale in sola lettura";
             task.criterion = delegation.criterion;
+            if (delegation.preparationOnly) task.dependencies = "—";
           }
           return { ...assignment, task };
         });

@@ -19,6 +19,56 @@ const start = workInput.parse({ ...ref, action: "start", scopeChecked: true, rea
 if (start.action !== "start") throw Error("start");
 const running = { revision: 2, day, at: "", operation: start.operation, value: transition(read([grant]), start) };
 
+const decisions: Task[] = [
+  {"id":"T016","priority":"P0","title":"Chiudere obblighi privacy, operativi e fiscali","criterion":"Responsabilità, informative/condizioni, consensi, gestione richieste e obblighi della pizzeria definiti con competenze appropriate.\nPer il pilota valgono le 26 decisioni approvate, incluso il recesso online per card e abbonamenti. Restano da documentare le conferme effettive della sede e dei fornitori.","dependencies":"T001","status":"In corso","owner":"qa","collaborators":[]},
+  {"id":"T017","priority":"P0","title":"Definire conservazione e recuperabilità dei dati","criterion":"Tempi per dati/storico/log, perdita dati e tempi di recupero accettabili approvati.\nParte umana confermata da Andrea. Perdita massima di 15 minuti, ripristino entro 2 ore e riconciliazione obbligatoria degli ordini pagati.","dependencies":"T016","status":"In corso","owner":"qa","collaborators":[]},
+  {"id":"T052","priority":"P1","title":"Approvare offerta, piani e quote commerciali","criterion":"Prezzi, feature, quote AI/email, extra, rinnovi e recesso approvati; nessun prezzo proposto trattato come definitivo.\nParte umana confermata da Andrea. Essential / Grow / Complete al mese, rispettivamente 50 / 200 / 500 verifiche telefoniche riuscite, 500 / 2.500 / 10.000 email marketing e 5 / 20 / 50 foto AI. Extra solo su acquisto manuale, senza addebiti automatici.","dependencies":"T028,T051","status":"In corso","owner":"qa","collaborators":[]},
+  {"id":"T055","priority":"P1","title":"Definire emissione fiscale del canone PizzaOS","criterion":"Obblighi e processo definiti; provider o procedura approvati prima di vendere i canoni.\nParte umana confermata da Andrea. Fatturazione manuale iniziale dei canoni PizzaOS tramite il gestionale in uso presso Kremisi, separata dalla cassa della pizzeria.","dependencies":"T016,T052","status":"In corso","owner":"qa","collaborators":[]},
+];
+
+describe("Decisioni approvate del pilota", () => {
+  const graph = [{ ...prerequisite, id: "T001" }, ...decisions,
+    ...["T028", "T051"].map(id => ({ ...prerequisite, id, status: "Da avviare" as const })),
+    { ...task, id: "T018", dependencies: "T017" }];
+  const state = (events: ExecutionEvent[] = [], tasks = graph) => snapshot(tasks, events, day, 9, new Set());
+
+  it.each(decisions)("limita $id alla parte autorizzata anche con altre attività aperte", decision => {
+    const index = graph.indexOf(decision);
+    const row = state().tasks[index];
+    expect(row.delegation?.kind).toBe("mixed");
+    expect(row.waiting).toEqual([]);
+    expect(row.current).toBeUndefined();
+    const request = { ...ref, id: decision.id, scope: row.scope };
+    const permit = { ...grant, value: transition(state(), { ...request, action: "authorize" }) };
+    const begin = { ...start, id: decision.id, scope: row.scope };
+    expect(() => transition(state([permit]), begin)).toThrow();
+    const audit = { ...running, value: transition(state([permit]), { ...begin, readOnly: true }) };
+    const done = transition(state([audit, permit]), { ...request, action: "inspect", expected: 2,
+      policy: 0, tests: true, independent: true, readOnly: true, head: "a".repeat(40) });
+    expect(done).toMatchObject({ stage: "completed", partial: true });
+    const result = state([{ ...audit, revision: 3, value: done }, audit, permit]);
+    expect(result.tasks[index].task).toEqual(decision);
+    expect(result.tasks.at(-1)?.waiting).toEqual(["T017"]);
+    for (const edit of [{ criterion: decision.criterion.split("\n")[0] }, { criterion: decision.criterion + "!" },
+      { title: "Altro" }, { dependencies: "—" }, { priority: decision.priority === "P0" ? "P1" as const : "P0" as const },
+      { status: "Da decidere" as const }]) {
+      const changed = state([permit], graph.map(t => t === decision ? { ...t, ...edit } : t));
+      expect(changed.tasks[index].eligible).toBe(false);
+      expect(changed.tasks[index].current?.stage).toBe("blocked");
+      expect(() => transition(changed, { ...begin, readOnly: true })).toThrow();
+    }
+    const incomplete = state([], graph.filter(t => t.id !== decision.dependencies.split(",")[0]));
+    expect(incomplete.tasks.find(r => r.task.id === decision.id)?.waiting).toContain(decision.dependencies.split(",")[0]);
+  });
+
+  it("richiede T001 per T016 e mantiene la catena completa dopo la preparazione", () => {
+    const open = state([], graph.map(t => t.id === "T001" ? { ...t, status: "In corso" } : t));
+    expect(open.tasks[1].waiting).toEqual(["T001"]);
+    const partial = state([], graph.map(t => t.id === "T017" ? { ...t, status: "Completata" } : t));
+    expect(partial.tasks.at(-1)?.waiting).toEqual(["T017"]);
+  });
+});
+
 describe("Esecuzione degli incarichi", () => {
   it("nega il consenso per un incarico umano, sconosciuto o con prerequisiti aperti", () => {
     const human: Task = {"id":"T004","title":"Configurare Meta WhatsApp e Twilio SMS nel test","owner":"payments","collaborators":["operations","tech"],"priority":"P0","criterion":"Credenziali server, template, numeri autorizzati, budget e controlli di spesa configurati.","dependencies":"T003","status":"In corso"};

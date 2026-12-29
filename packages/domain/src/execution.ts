@@ -35,7 +35,7 @@ export interface ExecutionEvent {
 }
 export type TaskDelegation =
   | { kind: "human"; human: string }
-  | { kind: "mixed"; human: string; criterion: string }
+  | { kind: "mixed"; human: string; criterion: string; preparationOnly?: true }
   | { kind: "agent"; readOnly: boolean };
 
 export interface ExecutionState {
