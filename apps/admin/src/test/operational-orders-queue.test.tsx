@@ -172,3 +172,136 @@ describe("unified operational orders queue", () => {
     expect(domScreen.getByText("Non ci sono ordini per questa sede.")).toBeTruthy();
   });
 });
+
+describe("Dati per la cassa della sede", () => {
+  function show(order: IndividualOrder) {
+    renderDom(<OperationalOrders {...props} orders={[order]} />);
+    domFireEvent.click(table().getAllByRole("button")[0]);
+    domFireEvent.click(details().getByText("Dati per la cassa"));
+    return details();
+  }
+
+  it("distingue due righe dello stesso prodotto e usa i centesimi già ripartiti dal servizio", () => {
+    const order = individual();
+    const line = { ...order.quote.lines[0], quantity: 1 };
+    order.quote = { ...order.quote, lines: [{ ...line, promotion: { title: "Offerta", activationId: "p", originalUnitCents: 900, discountCents: 100 } }, line],
+      subtotalCents: 1397, deliveryCents: 300, totalCents: 1697, flexibleDiscountCents: 43,
+      promotions: { originalSubtotalCents: 1600, netSubtotalCents: 1397, discountCents: 203,
+        coupons: [{ code: "TEST", id: "c", discountCents: 160 }], rewardDiscountCents: 0, redeemedPoints: 0, pointsPerEuro: 0,
+        lines: [{ productId: "pizza", grossCents: 800, discountCents: 102, netCents: 698 },
+          { productId: "pizza", grossCents: 800, discountCents: 101, netCents: 699 }] } };
+    const panel = show(order);
+    expect(panel.getByText(/Offerta.*incluso.*1,00.*Netto riga 6,98/)).toBeTruthy();
+    expect(panel.getByText(/Netto riga 6,99/)).toBeTruthy();
+    expect(panel.getByText(/Orario flessibile.*0,43/)).toBeTruthy();
+    expect(panel.getByText(/Prodotti netti 13,97.*Consegna 3,00/)).toBeTruthy();
+    expect(panel.getByText(/Totale ordine 16,97/)).toBeTruthy();
+  });
+
+  it("isola il rimborso base da aggiunte applicate e tentativi tardivi", () => {
+    const order = individual();
+    const line = { ...order.quote.lines[0], quantity: 1 };
+    order.quote = { ...order.quote, subtotalCents: 1700, totalCents: 1700, lines: [line, { ...line, unitCents: 900 }] };
+    const panel = show({ ...order, status: "cancelled", payment: "refunded", refundId: "re_base",
+      additions: [true, false].map(applied => ({
+        id: applied ? "a" : "b", createdAt: order.createdAt, method: "card", payment: applied ? "refund_failed" : "refund_pending",
+        providerIntentId: applied ? "pi_delta" : "pi_late", refundId: null, refundAttempt: 1, applied, deltaCents: applied ? 900 : 400,
+        reservationExpiresAt: null, reservationReleased: true, quote: order.quote, lines: []
+      })) });
+    expect(panel.getByText(/Importo iniziale 8,00/)).toBeTruthy();
+    expect(panel.getByText(/Totale ordine 17,00/)).toBeTruthy();
+    expect(panel.getByText(/Rimborso Stripe re_base/)).toBeTruthy();
+    expect(panel.getByText(/9,00.*Applicata.*Rimborso fallito/)).toBeTruthy();
+    expect(panel.getByText(/4,00.*Non applicata.*Rimborso in attesa/)).toBeTruthy();
+  });
+
+  it("separa anticipi, saldo, incassato lordo e restituzioni di gruppo", () => {
+    const panel = show({ ...confirmed(), method: "cash", payment: "cash_paid", status: "completed", providerIntentId: null,
+      settlement: { groupId: "group-1", prepaidCents: 1600, remainingCents: 800, paidCents: 2400,
+        cashDueCents: 0, refundedCents: 1600, refundPendingCents: 0, refundFailedCents: 0 } });
+    expect(panel.getByText(/Quote anticipate 16,00.*Saldo iniziale 8,00/)).toBeTruthy();
+    expect(panel.getByText(/24,00.*prima dei rimborsi.*incassare: 0,00/)).toBeTruthy();
+    expect(panel.getByText(/Rimborsato: 16,00/)).toBeTruthy();
+  });
+
+  it("non segnala un pagamento carta quando lo sconto del piano copre l'ordine", () => {
+    const order = individual();
+    order.quote = { ...order.quote, subtotalCents: 0, totalCents: 0,
+      promotions: { originalSubtotalCents: 2400, discountCents: 2400, netSubtotalCents: 0,
+        membership: { name: "Card", id: "m", period: order.createdAt, discountCents: 2400 },
+        coupons: [], rewardDiscountCents: 0, redeemedPoints: 0, pointsPerEuro: 0,
+        lines: [{ productId: "pizza", grossCents: 2400, discountCents: 2400, netCents: 0 }] } };
+    const panel = show({ ...order, providerIntentId: null });
+    expect(panel.getByText(/Piano Card.*24,00/)).toBeTruthy();
+    expect(panel.getByText("Saldo iniziale zero")).toBeTruthy();
+    expect(domScreen.queryByText("Carta pagata")).toBeNull();
+  });
+
+  it("non chiede contanti su un ordine annullato", () => {
+    const panel = show({ ...individual(), providerIntentId: null, method: "cash", payment: "cash_due", status: "cancelled" });
+    expect(panel.getByText("Nessun incasso dovuto")).toBeTruthy();
+    expect(domScreen.queryByText("Contanti da incassare")).toBeNull();
+  });
+});
+
+describe("Cassa dopo modifiche e chiusura", () => {
+  it.each(["cancelled", "completed"] as const)("non sollecita quote contanti rimaste in verifica dopo %s", status => {
+    const order: IndividualOrder = { ...confirmed(), status, method: "cash", providerIntentId: null,
+      payment: status === "cancelled" ? "refund_pending" : "cash_paid" };
+    const ledger: GroupOperationalOrder = { ...group(), status: "submitted", orderId: order.id,
+      payments: [{ ...paid, method: "card", status: status === "cancelled" ? "refund_pending" : "paid" },
+        { id: "balance", participantId: "host", method: "cash", amountCents: 800, status: "processing" }] };
+    renderDom(<OperationalOrders {...props} orders={[order]} groups={[ledger]} />);
+    domFireEvent.click(table().getAllByRole("button")[0]);
+    const payments = domWithin(details().getByLabelText("Pagamenti e rimborsi del gruppo"));
+    expect(payments.queryByText("Contanti da incassare")).toBeNull();
+    expect(payments.getByText(status === "cancelled" ? "Nessun incasso dovuto" : "Quota in verifica")).toBeTruthy();
+  });
+
+  it("non sottrae dal totale corrente un'aggiunta in contanti rimossa dall'operatore", () => {
+    const order = individual();
+    const quote = { ...order.quote, subtotalCents: 800, totalCents: 800, lines: [{ ...order.quote.lines[0], quantity: 1 }] };
+    const edited: IndividualOrder = { ...order, method: "cash", payment: "cash_due", quote, providerIntentId: null,
+      additions: [{ id: "a", lines: [], applied: true, deltaCents: 900, quote: { ...quote, subtotalCents: 1700, totalCents: 1700 },
+        method: "cash", payment: "cash_due", createdAt: order.createdAt, providerIntentId: null, refundId: null,
+        refundAttempt: 0, reservationReleased: true, reservationExpiresAt: null }] };
+    renderDom(<OperationalOrders {...props} orders={[edited]} />);
+    domFireEvent.click(table().getAllByRole("button")[0]);
+    expect(details().queryByText(/Importo iniziale/)).toBeNull();
+    expect(details().getByText(/Totale ordine 8,00/)).toBeTruthy();
+    expect(details().getAllByText(/Contanti da incassare/)).toHaveLength(1);
+  });
+
+  it("segnala gli anticipi simulati prima e dopo l'invio con saldo nullo", () => {
+    const pending = group({ ...paid, simulatedCard: true });
+    const { rerender } = renderDom(<OperationalOrders {...props} orders={[]} groups={[pending]} />);
+    expect(table().getByText("Quote simulate")).toBeTruthy();
+    expect(table().queryByText("Pagato")).toBeNull();
+    const order: IndividualOrder = { ...confirmed(), simulatedCard: true, method: "cash", payment: "cash_paid",
+      status: "completed", providerIntentId: null, settlement: { groupId: "group-1", prepaidCents: 2400, remainingCents: 0,
+        paidCents: 2400, cashDueCents: 0, refundedCents: 0, refundPendingCents: 0, refundFailedCents: 0 } };
+    rerender(<OperationalOrders {...props} orders={[order]} groups={[]} />);
+    domFireEvent.click(table().getAllByRole("button")[0]);
+    expect(details().getByText(/Totale con simulazioni.*24,00/)).toBeTruthy();
+    expect(domScreen.queryByText("Contanti incassati")).toBeNull();
+    rerender(<OperationalOrders {...props} orders={[{ ...order, simulatedCard: undefined }]} groups={[]} />);
+    expect(table().getByText("Saldo iniziale zero")).toBeTruthy();
+    expect(domScreen.queryByText("Contanti incassati")).toBeNull();
+  });
+});
+
+it.each([false, true])("segnala il delta in contanti con saldo iniziale nullo (gruppo %s)", grouped => {
+  const order = individual();
+  const next: IndividualOrder = { ...order, method: "cash", payment: "paid", providerIntentId: null,
+    settlement: grouped ? { groupId: "group-1", prepaidCents: 1600, remainingCents: 0, paidCents: 1600,
+      cashDueCents: 800, refundedCents: 0, refundPendingCents: 0, refundFailedCents: 0 } : undefined,
+    quote: grouped ? order.quote : { ...order.quote, subtotalCents: 800, totalCents: 800 },
+    additions: [{ id: "delta", lines: [], applied: true, deltaCents: 800, quote: order.quote,
+      method: "cash", payment: "cash_due", createdAt: order.createdAt, providerIntentId: null, refundId: null,
+      refundAttempt: 0, reservationReleased: true, reservationExpiresAt: null }] };
+  renderDom(<OperationalOrders {...props} orders={[next]} />);
+  domFireEvent.click(table().getAllByRole("button")[0]);
+  expect(table().getByText("Contanti da incassare")).toBeTruthy();
+  expect(details().getByText("Contanti da incassare")).toBeTruthy();
+  expect(domScreen.queryByText("Carta pagata")).toBeNull();
+});

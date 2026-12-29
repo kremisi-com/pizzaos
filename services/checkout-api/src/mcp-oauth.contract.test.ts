@@ -191,8 +191,15 @@ describe.skipIf(!databaseUrl)("OAuth MCP con la sessione operatore Auth.js", () 
       expect(tokenResponse.status).toBe(200);
       const tokens = await tokenResponse.json();
       expect(tokens).toMatchObject({ scope: "pizzaos:cart:prepare", access_token: expect.any(String) });
-      expect(await verifyCustomer(tokens.access_token)).toMatchObject({ id: actorId });
+      const linked = await verifyCustomer(tokens.access_token);
+      expect(linked).toMatchObject({ id: actorId });
+      expect(linked).not.toHaveProperty("museScopes");
       expect(await verify(tokens.access_token)).toBeNull();
+      const revoked = await browser(undefined, customerIssuer)(path + "/revoke", {
+        method: "POST", body: new URLSearchParams({ client_id: chatGptClientId, token: tokens.access_token }),
+      });
+      expect(revoked.status).toBe(200);
+      expect(await verifyCustomer(tokens.access_token)).toBeNull();
     } finally {
       operator = true;
       stub.mockRestore();

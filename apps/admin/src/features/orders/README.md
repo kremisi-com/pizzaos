@@ -37,3 +37,5 @@ Comandi e dati autorevoli appartengono al servizio. Il dettaglio Ordini indirizz
 Ordini e Visualizzazione Operativa iniettano lo stesso compositore. La bacheca limita la scelta a oggi nel fuso sede. Il preventivo non impegna capacità. Il salvataggio richiede una nuova conferma in presenza di sovraccarico o lavorazioni avviate. Durante una modifica la revisione resta quella di apertura, anche se la coda viene aggiornata. I gruppi consentono solo note e orario. Alla modifica di un numero vengono scartati i dati recuperati tramite il precedente. Un esito incerto richiede una rilettura per sede e chiave prima di riprovare la stessa richiesta.
 
 Verifiche locali in `src/test/order-composer.test.tsx`, compresa la composizione reale della bacheca con trasporto HTTP simulato.
+
+Il [dettaglio per la cassa](../../../../../.agents/product-definition/flows/t016-operazioni.md) presenta i dati della vendita, anticipi e rimborsi. La pizzeria emette nel proprio sistema.

@@ -35,7 +35,7 @@ Il servizio `services/checkout-api` possiede prezzi, riserve, ordini, pagamenti 
 
 Il [menu operativo D79](menu-ordering.md) descrive consultazione, configuratore, scorte, allergeni e sconti sugli extra. Lo stesso preventivo si usa nel percorso individuale, di gruppo e nelle aggiunte.
 
-Gli abbonamenti non sono integrati. Lo stato delle prove e i limiti residui sono nella [roadmap](../roadmap.md).
+Card prepagate e abbonamenti sono acquistabili separatamente. Per gli sconti sugli ordini e i dati per la cassa vedere [operazioni della sede](t016-operazioni.md). Lo stato delle prove e i limiti residui sono nella [roadmap](../roadmap.md).
 
 ## Obiettivo
 
@@ -232,7 +232,7 @@ Il client associa le richieste della sessione a un UUID casuale in memoria. Al p
 
 ## Decisioni e fonti correnti
 
-Le regole del flusso sono approvate da D18/D49, D27/D42/D50, D24/D41/D51, D23/D52, D17/D30/D40/D54 e D28/D29/D55, integrate da gruppo/promozioni/email D61–D69 e dalle successive decisioni menu/calendario. L'esclusione iniziale di queste estensioni dal primo incremento non è più un limite del flusso corrente. Gli abbonamenti restano esclusi. D16/D31 continuano a riguardare l'avvio in esercizio.
+Le regole del flusso sono approvate da D18/D49, D27/D42/D50, D24/D41/D51, D23/D52, D17/D30/D40/D54 e D28/D29/D55, integrate da gruppo/promozioni/email D61–D69 e dalle successive decisioni menu/calendario. L'esclusione iniziale di queste estensioni dal primo incremento non è più un limite del flusso corrente. L’acquisto dei piani segue il [flusso profilo](customer-profile.md). D16/D31 continuano a riguardare l'avvio in esercizio.
 
 La [configurazione sede](store-configuration.md) descrive il salvataggio concorrente: una bozza precedente a consumo scorte, pubblicazione o altra modifica non può sovrascrivere lo stato canonico. I controlli di versione sono verificati localmente; il [registro online](../../../services/checkout-api/online-deployment.md) distingue i rilasci effettivi. [SDD storico individuale](../../design/2026-11-05-individual-ordering/design.md).
 

@@ -74,7 +74,7 @@ export function OperationalOrders({ composer, orders, groups = [], products = []
       statusLabel: group.status === "cancelled" ? statusLabels.cancelled : groupInProgress,
       tone: group.status === "cancelled" ? "gray" : "orange", window: "—",
       totalCents: group.payments.filter(payment => payment.status === "paid").reduce((sum, payment) => sum + payment.amountCents, 0),
-      paymentLabel: "Pagato", search: [group.id, ...group.participants.map(person => person.name)]
+      paymentLabel: group.payments.some(payment => payment.simulatedCard) ? "Quote simulate" : "Pagato", search: [group.id, ...group.participants.map(person => person.name)]
     }))
   ];
   rows.sort((a, b) => (b.createdAt ? Date.parse(b.createdAt) : -Infinity) - (a.createdAt ? Date.parse(a.createdAt) : -Infinity)
@@ -129,7 +129,7 @@ export function OperationalOrders({ composer, orders, groups = [], products = []
               <td>{row.kind === "group" ? "Ordine di gruppo" : row.order.cart.mode === "delivery" ? "Consegna" : "Ritiro"}</td>
               <td><span className={styles.statusBadge} data-tone={row.tone}>{row.statusLabel}</span></td>
               <td>{row.window}</td>
-              <td><strong>{money(row.totalCents)}</strong>{row.kind === "group" && <small>Pagato</small>}</td>
+              <td><strong>{money(row.totalCents)}</strong>{row.kind === "group" && <small>{row.group.payments.some(payment => payment.simulatedCard) ? "Simulato" : "Pagato"}</small>}</td>
               <td><span className={styles.payment}>{row.paymentLabel}</span></td>
             </tr>)}</tbody>
           </table>

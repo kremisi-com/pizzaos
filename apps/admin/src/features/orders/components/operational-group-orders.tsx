@@ -1,6 +1,6 @@
 "use client";
 
-import type { GroupOperationalOrder, GroupSharePayment, IndividualProduct } from "@pizzaos/domain";
+import type { GroupOperationalOrder, GroupSharePayment, IndividualOrder, IndividualProduct } from "@pizzaos/domain";
 import { useEffect, useId, useRef, useState } from "react";
 import styles from "./operational-group-orders.module.css";
 
@@ -19,7 +19,8 @@ function refundable(payment: GroupSharePayment) {
 }
 
 /** The same ledger remains visible before and after the final order is submitted. */
-export function OperationalGroupPayments({ group, busy, onRefund }: {
+export function OperationalGroupPayments({ group, busy, onRefund, orderStatus }: {
+  orderStatus?: IndividualOrder["status"];
   group: GroupOperationalOrder; busy: boolean; onRefund: RefundGroup;
 }) {
   const [returnedCash, setReturnedCash] = useState<Set<string>>(() => new Set());
@@ -48,10 +49,13 @@ export function OperationalGroupPayments({ group, busy, onRefund }: {
     <ul className={styles.payments}>{group.payments.map(payment => {
       const person = group.participants.find(item => item.id === payment.participantId);
       const name = person?.name ?? payment.participantName ?? "Ordine di gruppo";
+      const cashLabel = orderStatus === "cancelled" || group.status === "cancelled"
+        ? "Nessun incasso dovuto" : orderStatus === "completed" ? "Quota in verifica" : "Contanti da incassare";
       const cashConfirmed = payment.method !== "cash" || returnedCash.has(payment.id);
       return <li key={payment.id} className={styles.paymentRow}>
         <div><strong>{name} · {money(payment.amountCents)}</strong>
-          <p role={payment.status === "refund_failed" ? "alert" : undefined} className={payment.status === "refund_failed" ? styles.failed : styles.small}>{payment.method === "cash" && payment.status === "processing" ? "Contanti da incassare" : payment.method === "cash" && payment.status === "paid" ? "Contanti incassati" : payment.simulatedCard && payment.status === "paid" ? "Pagamento simulato" : payment.simulatedCard && payment.status === "refunded" ? "Rimborso simulato" : paymentLabels[payment.status]}</p>
+          <p className={styles.small}>{payment.simulatedCard ? "Simulazione" : payment.method === "cash" ? "Contanti" : payment.method === "card" ? "Stripe" : "Metodo da verificare"} · Quota {payment.id}</p>
+          <p role={payment.status === "refund_failed" ? "alert" : undefined} className={payment.status === "refund_failed" ? styles.failed : styles.small}>{payment.method === "cash" && payment.status === "processing" ? cashLabel : payment.method === "cash" && payment.status === "paid" ? "Contanti incassati" : payment.simulatedCard && payment.status === "paid" ? "Pagamento simulato" : payment.simulatedCard && payment.status === "refunded" ? "Rimborso simulato" : paymentLabels[payment.status]}</p>
           {payment.method === "cash" && refundable(payment) && <label className={styles.small}>
             <input type="checkbox" checked={returnedCash.has(payment.id)} disabled={busy} onChange={event => {
               const checked = event.target.checked;

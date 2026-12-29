@@ -15,15 +15,33 @@ export const statusLabels: Record<IndividualOrder["status"], string> = {
 export const paymentLabels: Record<IndividualOrder["payment"], string> = {
   requires_action: "Autenticazione carta da completare", processing: "Pagamento in verifica", failed: "Pagamento fallito", paid: "Carta pagata", cash_due: "Contanti da incassare", cash_paid: "Contanti incassati", refund_pending: "Rimborso in attesa", refunded: "Rimborsato", refund_failed: "Rimborso fallito: intervento necessario"
 };
+function baseAmount(order: IndividualOrder) {
+  if (order.settlement) return order.settlement.remainingCents;
+  // Cash edits replace the amount due. Only card additions have separate charges.
+  if (order.method !== "card") return order.quote.totalCents;
+  return order.quote.totalCents - (order.additions ?? [])
+    .reduce((sum, item) => sum + (item.applied ? item.deltaCents : 0), 0);
+}
+
 export function paymentLabel(order: IndividualOrder): string {
   if (order.operator && order.quote.totalCents === 0) return money(0);
   if (order.simulatedCard && order.payment === "refunded") return "Rimborso simulato";
+  if (order.method === "cash" && (order.payment === "paid" || order.payment === "cash_paid" || order.payment === "cash_due")) {
+    if (order.status === "cancelled") return "Nessun incasso dovuto";
+    const simulated = order.simulatedCard && order.settlement?.prepaidCents;
+    const cash = order.settlement
+      ? order.payment === "cash_paid" ? order.quote.totalCents - order.settlement.prepaidCents : order.settlement.cashDueCents
+      : order.quote.totalCents;
+    if (cash === 0) return simulated ? "Quote simulate" : "Saldo iniziale zero";
+    const label = order.payment === "cash_paid" ? paymentLabels.cash_paid : order.operator ? "Da incassare" : paymentLabels.cash_due;
+    return simulated ? "Quote simulate · " + label : label;
+  }
   if (order.simulatedCard && order.payment === "paid") return "Pagamento simulato";
+  if (order.payment === "paid" && baseAmount(order) === 0) return "Saldo iniziale zero";
   if (order.method === "external") {
     const status = order.payment === "paid" ? "Incassato" : paymentLabels[order.payment];
     return `Pagamento elettronico esterno · ${status}`;
   }
-  if (order.operator && order.payment === "cash_due") return "Da incassare";
   return paymentLabels[order.payment];
 }
 const actionLabels: Record<IndividualOrderAction, string> = { accept: "Accetta ordine", wait_for_customer: "Attendi risposta cliente", cancel: "Annulla ordine", prepare: "Inizia preparazione", ready: "Segna pronto", dispatch: "Avvia consegna", complete: "Completa ordine", retry_refund: "Riprova rimborso" };
@@ -65,6 +83,7 @@ export function OperationalOrderDetails({ onEdit, order, group, timeZone, busy, 
   const isNew = order.status === "awaiting_acceptance";
   const isWaiting = order.status === "awaiting_customer";
   const orderClass = isWaiting ? styles.waiting : isNew ? styles.newOrder : "";
+  const benefits = order.quote.promotions;
   const products = new Map(order.quote.lines.map(line => [line.productId, line.name]));
   const window = fulfillmentWindow(order);
   const canAccept = seconds !== 0 && !order.additions?.some(item => !item.applied && ["processing", "requires_action"].includes(item.payment));
@@ -76,17 +95,27 @@ export function OperationalOrderDetails({ onEdit, order, group, timeZone, busy, 
     <p>{order.contact.name && <><strong>{order.contact.name}</strong> · </>}{order.cart.mode === "delivery" ? "Consegna" : "Ritiro"} · {formatOrderWindow(window.slotStartsAt, window.slotEndsAt, window.slotTimeZone ?? timeZone)}</p>
     {order.cart.address && <p>{order.cart.address.text}</p>}<p className={order.payment === "refund_failed" ? styles.refundError : styles.small}>{paymentLabel(order)}</p>
     {order.settlement && <div className={styles.notice} aria-label="Riepilogo pagamenti del gruppo">
-      <p>Già pagato: {money(order.settlement.paidCents)} · Contanti da incassare: {money(order.settlement.cashDueCents)}</p>
+      <p>Gruppo {order.settlement.groupId}</p>
+      <p>Quote anticipate {money(order.settlement.prepaidCents)} · Saldo iniziale {money(order.settlement.remainingCents)}</p>
+      <p>{order.simulatedCard ? "Totale con simulazioni:" : "Già pagato:"} {money(order.settlement.paidCents)} (prima dei rimborsi) · {order.status === "cancelled" ? "Nessun incasso dovuto" : <>Contanti da incassare: {money(order.settlement.cashDueCents)}</>}</p>
       {order.settlement.refundedCents > 0 && <p>Rimborsato: {money(order.settlement.refundedCents)}</p>}
       {order.settlement.refundPendingCents > 0 && <p>Rimborso in attesa: {money(order.settlement.refundPendingCents)}</p>}
       {order.settlement.refundFailedCents > 0 && <p className={styles.refundError}>Rimborso fallito: {money(order.settlement.refundFailedCents)}</p>}
     </div>}
-    {group && onRefund && <OperationalGroupPayments group={group} busy={busy} onRefund={onRefund} />}
-    {order.additions?.map(addition => <p key={addition.id} className={addition.payment === "refund_failed" ? styles.refundError : styles.small}>Aggiunta {money(addition.deltaCents)} · {addition.applied ? "Applicata" : "Non applicata"} · {paymentLabels[addition.payment]}</p>)}
+    {group && onRefund && <OperationalGroupPayments orderStatus={order.status} group={group} busy={busy} onRefund={onRefund} />}
+    {!order.settlement && order.method === "card" && Boolean(order.additions?.length) && <p className={styles.small}>Importo iniziale {money(baseAmount(order))}</p>}
+    {order.additions?.map(addition => <p key={addition.id} className={addition.payment === "refund_failed" ? styles.refundError : styles.small}>Aggiunta {money(addition.deltaCents)} · {addition.applied ? "Applicata" : "Non applicata"} · {addition.method === "cash" && (addition.payment === "cash_due" || addition.payment === "cash_paid") ? "Contanti · verifica il totale corrente" : paymentLabels[addition.payment]}</p>)}
     {isNew && seconds !== null && <p className={styles.countdown} role="timer">{seconds > 0 ? `Accetta entro ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : "Tempo scaduto: annullamento in verifica"}</p>}
     {isWaiting && <p className={styles.notice}>Attesa senza scadenza. Scorte e fascia restano riservate fino alla risoluzione manuale.</p>}
     <ul>{order.quote.lines.map((line, index) => <li key={`${line.productId}-${index}`}>
       <strong>{line.quantity} × {line.name}</strong>
+      <p className={styles.small}>Prezzo unitario {money(line.unitCents)}
+        {line.promotion && <> · {line.promotion.title} (sconto già incluso di {money(line.promotion.discountCents)} per prodotto)</>}
+        {!benefits ? <> · Netto riga {money(line.unitCents * line.quantity)}</>
+          : benefits.lines[index]?.productId === line.productId
+            ? <> · Netto riga {money(benefits.lines[index].netCents)}</>
+            : <> · Netto riga da verificare</>}
+      </p>
       {line.composition && <>
         {line.composition.mealSteps?.map(step => <div key={`${step.stepId}:${step.productId}`} className={styles.small}>
           <strong>{step.name}: {(step.quantity ?? 1) > 1 ? `${step.quantity} × ` : ""}{step.productName}</strong>{step.priceCents !== 0 && ` (${step.priceCents > 0 ? "+" : ""}${money(step.priceCents * (step.quantity ?? 1))})`}
@@ -105,9 +134,24 @@ export function OperationalOrderDetails({ onEdit, order, group, timeZone, busy, 
       </>}
       {line.notes && <p>{line.notes}</p>}
     </li>)}</ul>
-    {order.quote.promotions && <div className={styles.notice} aria-label="Benefici applicati all'ordine"><p>Prodotti lordi: {money(order.quote.promotions.originalSubtotalCents)} · Prodotti netti: {money(order.quote.subtotalCents)}</p>
-      {order.quote.promotions.coupons.map(coupon => <p key={coupon.id}>Coupon {coupon.code}: −{money(coupon.discountCents)}</p>)}
-      <p>Premio fedeltà: −{money(order.quote.promotions.rewardDiscountCents)} ({order.quote.promotions.redeemedPoints} {order.quote.promotions.redeemedPoints === 1 ? "punto" : "punti"}) · Consegna: {money(order.quote.deliveryCents)}</p><strong>Totale netto ordine: {money(order.quote.totalCents)}</strong></div>}
+    <details>
+      <summary>Dati per la cassa</summary>
+      <p>Ordine creato il {new Date(order.createdAt).toLocaleString("it-IT", { timeZone: timeZone ?? "Europe/Rome" })}</p>
+      {order.providerIntentId && <p>Pagamento Stripe {order.providerIntentId}</p>}
+      {order.refundId && <p>Rimborso Stripe {order.refundId}</p>}
+      {order.additions?.map(item => item.providerIntentId && <p key={item.id}>Aggiunta {money(item.deltaCents)} · {item.providerIntentId}{item.refundId && <> · Rimborso {item.refundId}</>}</p>)}
+      <p>Prodotti netti {money(order.quote.subtotalCents)} · Consegna {money(order.quote.deliveryCents)}</p>
+      <strong>Totale ordine {money(order.quote.totalCents)}</strong>
+      <p className={styles.small}>Per le aggiunte fa fede il totale corrente. Verifica gli incassi e i rimborsi prima di emettere i documenti con il sistema della pizzeria.</p>
+    </details>
+    {benefits && <div className={styles.notice} aria-label="Benefici applicati all'ordine">
+      <p>Prodotti prima degli sconti sull’ordine {money(benefits.originalSubtotalCents)}</p>
+      {benefits.membership && <p>Piano {benefits.membership.name} · −{money(benefits.membership.discountCents)}</p>}
+      {benefits.coupons.map(coupon => <p key={coupon.id}>Coupon {coupon.code}: −{money(coupon.discountCents)}</p>)}
+      {benefits.rewardDiscountCents > 0 && <p>Premio fedeltà: −{money(benefits.rewardDiscountCents)} ({benefits.redeemedPoints} {benefits.redeemedPoints === 1 ? "punto" : "punti"})</p>}
+      {order.quote.flexibleDiscountCents !== undefined && <p>Orario flessibile · −{money(order.quote.flexibleDiscountCents)}</p>}
+      <strong>Totale netto ordine: {money(order.quote.totalCents)}</strong>
+    </div>}
     {order.notes && <p className={styles.notes}>Note del cliente: {order.notes}</p>}
     <div className={styles.contacts}>{order.contact.email && <a href={`mailto:${order.contact.email}?subject=${encodeURIComponent(`Ordine ${order.id}`)}`}>Scrivi email</a>}{order.contact.phone && <a href={`https://wa.me/${order.contact.phone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(`Ti contattiamo per il tuo ordine ${order.id}.`)}`} target="_blank" rel="noreferrer">Apri WhatsApp</a>}</div>
     {isNew && <details>
