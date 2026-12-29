@@ -2,6 +2,7 @@ import type { GroupContext, GroupOrderingApi, IndividualApi, IndividualSession, 
 
 export interface OrderingData {
   readonly individual: IndividualApi;
+  readonly readOrderSession: IndividualApi["session"];
   readonly groups: GroupOrderingApi;
   invalidate(signals?: readonly UpdateSignal[]): void;
   reset(): void;
@@ -158,7 +159,7 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
     reconcileShare: mutate(ports.groups.reconcileShare), refundShare: mutate(ports.groups.refundShare),
   };
   return {
-    individual, groups, reset,
+    individual, groups, reset, readOrderSession: ports.individual.session,
     getSessionEpoch: () => epoch,
     subscribeSession: changed => { subscribers.add(changed); return () => { subscribers.delete(changed); }; },
     peekSession: () => session.ready ? session.value : undefined,

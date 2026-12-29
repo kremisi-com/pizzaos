@@ -74,7 +74,9 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
+  const [commandError, setError] = useState("");
+  const [readError, setReadError] = useState("");
+  const error = commandError || readError;
   const [reordered, setReordered] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [selectedId, setSelectedId] = useState("");
@@ -89,10 +91,13 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
 
   const expireSession = useCallback(() => {
     account.current = null; requestVersion.current++;
+    pendingReads.current.clear();
+    setRefreshing(false); setLoaded(true); setError(""); setReadError("");
+    setClosedDetails(new Set()); setOpenHistory(new Set()); setSelectedId("");
     setSession({ actor: null, superadmin: false, storeIds: [] });
     setOrders([]); setStores([]); setNotes({}); setReordered(false);
   }, []);
-  const readOrders = useCallback(async () => {
+  const readOrders = useCallback(async (poll = false) => {
     const actorId = account.current;
     if (!actorId) return;
     const version = ++requestVersion.current;
@@ -101,16 +106,19 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
     setRefreshing(true);
     try {
       const next = await api.orders();
+      const foreign = next.some(order => order.customerId !== actorId);
+      const changed = foreign || (poll && (await api.session()).actor?.id !== actorId);
       if (mounted.current && version === requestVersion.current && actorId === account.current) {
+        if (changed) { expireSession(); return; }
         setOrders(previous => next.map(order => {
           const known = previous.find(item => item.id === order.id);
           return known && known.revision > order.revision ? known : order;
-        })); setError(""); setLoaded(true);
+        })); setReadError(""); setLoaded(true);
       }
     } catch (failure) {
       if (mounted.current && version === requestVersion.current && actorId === account.current) {
         if (accessError(failure)) expireSession();
-        setError(errorMessage(failure));
+        setReadError(errorMessage(failure));
       }
     } finally {
       pendingReads.current.delete(read);
@@ -118,7 +126,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
   }, [api, expireSession]);
   const load = useCallback(async () => {
     const version = ++requestVersion.current;
-    setError(""); setLoaded(false);
+    setError(""); setReadError(""); setLoaded(false);
     try {
       const next = await api.session();
       if (!mounted.current || version !== requestVersion.current) return;
@@ -128,7 +136,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
     } catch (failure) {
       if (mounted.current && version === requestVersion.current) {
         if (accessError(failure)) expireSession();
-        setError(errorMessage(failure));
+        setReadError(errorMessage(failure));
       }
     } finally { if (mounted.current && !account.current) setLoaded(true); }
   }, [api, readOrders, expireSession]);
@@ -154,7 +162,7 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
   }, [refreshVersion, readOrders]);
   useEffect(() => {
     if (!orderPoll || pendingReads.current.size || commandInFlight.current) return;
-    void readOrders();
+    void readOrders(true);
   }, [orderPoll, readOrders]);
   useEffect(() => {
     const sync = () => setSelectedId(referenceFromHash());

@@ -93,7 +93,11 @@
         },
         {
           "path": "apps/client/src/composition/individual-ordering-shell.tsx",
-          "digest": "6cc2cdd79b76f1a0a9071d1dfecb3db69903d8a3e06f60cdf80f9ae9755d0aa1"
+          "digest": "a5e2b06cbd8b748908a511c4aea3985a1fac2092c92b36943359476a8ba48eb7"
+        },
+        {
+          "path": "apps/client/src/composition/ordering-data/resources.ts",
+          "digest": "9809f08c992d0ff3e84c5f240d6c0d49df27778df1c47b3830515d133e93b7c7"
         },
         {
           "path": "apps/client/src/composition/session-mode.ts",
@@ -109,11 +113,11 @@
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
-          "digest": "2c58b24cd8bd3e53176972648ecd1bc9214bf80180e014fbf3868252963420b1"
+          "digest": "68d2d3ecf7e12221b8676fb852a6659955fc23dc969b72a289ac6a87e2990b38"
         },
         {
           "path": "apps/client/src/features/orders/components/operational-orders-screen.tsx",
-          "digest": "d21a9f872890bcceb8a2ee8bfa61bf2f6f7e4716a24e6b797cf94d465bafd67d"
+          "digest": "f700c86f4f88ff25e89d200db817f16d1c91e81f2749d181e961d1396b0c3497"
         },
         {
           "path": "apps/landing/app/layout.tsx",

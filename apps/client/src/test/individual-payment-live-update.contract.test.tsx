@@ -165,6 +165,32 @@ afterEach(() => {
 });
 
 describe("conferma carta individuale con rilettura concorrente", () => {
+  it("smonta il checkout A se arriva un ordine B, anche con una risposta A tardiva", async () => {
+    const { api } = fixture();
+    const { view, fields } = await prepareFirstCheckout(api);
+    const slow = deferred<IndividualOrder[]>();
+    vi.mocked(api.orders).mockReturnValueOnce(slow.promise).mockResolvedValueOnce([{ ...order(), customerId: "B" }]);
+    view.rerender(<IndividualOrderingScreen api={api} contactApi={savedCustomerContact} view="checkout" orderPoll={1} />);
+    view.rerender(<IndividualOrderingScreen api={api} contactApi={savedCustomerContact} view="checkout" orderPoll={1} refreshVersion={1} />);
+    await screen.findByRole("link", { name: "Accedi" });
+    await act(async () => { slow.resolve([order()]); });
+    expect(fields.isConnected).toBe(false);
+    expect(screen.queryByText(/3331234567/)).toBeNull();
+    expect(screen.queryByText(/same-individual-order/)).toBeNull();
+    expectNoCardStorage();
+  });
+
+  it("rimuove l’errore transitorio del polling dopo il recupero a ordini invariati", async () => {
+    const { api } = fixture();
+    const { view, fields } = await prepareFirstCheckout(api);
+    vi.mocked(api.orders).mockRejectedValueOnce(new Error("Errore lettura ordini"));
+    view.rerender(<IndividualOrderingScreen api={api} contactApi={savedCustomerContact} view="checkout" orderPoll={1} />);
+    await screen.findByText(/Riprova senza inviare un nuovo ordine/);
+    view.rerender(<IndividualOrderingScreen api={api} contactApi={savedCustomerContact} view="checkout" orderPoll={2} />);
+    await waitFor(() => expect(screen.queryByText(/Riprova senza inviare un nuovo ordine/)).toBeNull());
+    expectOriginalFields(fields);
+  });
+
   it("riprende sul conto del tentativo senza confermare con i campi del conto del preventivo", async () => {
     const { api, state } = fixture();
     const accountFromQuote = "acct_Preventivo";
