@@ -16,14 +16,17 @@ export function databasePlan(env, read) {
   const prepare = env.OPERATION === "prepare";
   check(env.GITHUB_REPOSITORY === repository && env.GITHUB_REF === "refs/heads/main" &&
     env.GITHUB_EVENT_NAME === "workflow_dispatch" && /^[a-f0-9]{40}$/.test(env.GITHUB_SHA) &&
-    ["production", "sandbox"].includes(target) && (prepare ? target === "sandbox" : env.OPERATION === "verify"));
+    ["production", "sandbox"].includes(target) &&
+    (env.OPERATION === "verify" || (target === "sandbox" && (prepare || env.OPERATION === "demo"))));
   check(isDeepStrictEqual(JSON.parse(env.PIZZAOS_RELEASE_BINDING), profile));
+  if (env.OPERATION === "demo") check(/^[0-9a-f]{64}$/.test(env.OPERATOR_ID));
   check(env.PIZZAOS_DATABASE_APPLICATION_ROLE === profile.database + "_app");
   check(read("git/ref/heads/main").object.sha === env.GITHUB_SHA);
   // Both checks examine the schema shipped on main and verified in Pilot.
   // This is NOT a source authorization for promotion to production.
-  checkPromotion({ target: "sandbox", binding: destinations.sandbox, ref: env.GITHUB_REF,
+  const proof = checkPromotion({ target: "sandbox", binding: destinations.sandbox, ref: env.GITHUB_REF,
     sha: env.GITHUB_SHA, runId: env.SOURCE_RUN }, read);
+  check(String(proof.sourceAttempt) === env.SOURCE_ATTEMPT);
   return { target, prepare, profile };
 }
 

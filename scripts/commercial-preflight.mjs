@@ -48,7 +48,7 @@ export function checkPromotion({ target, binding, sha, ref, runId }, read) {
   const jobs = read("actions/runs/" + runId + "/attempts/" + run.run_attempt + "/jobs?per_page=100");
   requireMatch(jobs.jobs.length === jobs.total_count &&
     jobs.jobs.filter(job => job.name === "release" && job.conclusion === "success" && job.head_sha === sha).length === 1);
-  return { target, sha, runId, source: sandbox ? "pilot" : "sandbox" };
+  return { target, sha, runId, sourceAttempt: run.run_attempt, source: sandbox ? "pilot" : "sandbox" };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

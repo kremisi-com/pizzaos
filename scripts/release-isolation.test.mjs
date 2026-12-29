@@ -147,7 +147,7 @@ test("verifica schema su main, scrittura esplicita solo in sandbox e provenienza
   for (const target of ["sandbox","production"]) {
     const profile = destinations[target];
     const env = { GITHUB_REPOSITORY: repository.full_name, GITHUB_REF: "refs/heads/main",
-      GITHUB_SHA: sha, GITHUB_EVENT_NAME: "workflow_dispatch", OPERATION: "verify", SOURCE_RUN: "10",
+      GITHUB_SHA: sha, GITHUB_EVENT_NAME: "workflow_dispatch", OPERATION: "verify", SOURCE_RUN: "10", SOURCE_ATTEMPT: "1",
       PIZZAOS_DATABASE_APPLICATION_ROLE: profile.database + "_app",
       PIZZAOS_RELEASE_BINDING: JSON.stringify(profile), PIZZAOS_RELEASE_TARGET: target };
     const plan = patch => databasePlan({ ...env, ...patch }, read);
@@ -172,15 +172,22 @@ test("la sola prova schema non attesta un rilascio o la modalità operativa", as
   const repository = { full_name: "kremisi-com/pizzaos" };
   const shared = { repository, head_repository: repository, status: "completed", conclusion: "success",
     head_sha: sha, head_branch: "main", run_attempt: 1, event: "workflow_dispatch" };
-  const run = { ...shared, id: 2, path: ".github/workflows/commercial-schema.yml", display_title: "schema-sandbox-verify-1" };
-  const proof = patch => demoSource({ sha, source: "1", schema: "2", binding: destinations.sandbox }, path => {
+  const session = "c".repeat(64);
+  const run = { ...shared, id: 2, status: "in_progress", conclusion: null, path: ".github/workflows/commercial-schema.yml",
+    display_title: "schema-sandbox-demo-1-1-" + createHash("sha256").update(session).digest("hex") };
+  const proof = (patch, operator = session, attempt = 1) => demoSource({ sha, source: "1", schema: "2", binding: destinations.sandbox, session: operator }, path => {
     if (path === "git/ref/heads/main") return { object: { sha } };
-    if (path === "actions/runs/1") return { ...shared, id: 1, path: ".github/workflows/pilot-release.yml" };
+    if (path === "actions/runs/1") return { ...shared, id: 1, run_attempt: attempt, path: ".github/workflows/pilot-release.yml" };
     if (path === "actions/runs/2") return { ...run, ...patch };
     return { total_count: 1, jobs: [{ name: path.startsWith("actions/runs/1/") ? "release" : "schema",
-      head_sha: sha, conclusion: "success" }] };
+      head_sha: sha, conclusion: "success", status: "in_progress",
+      steps: [{ name: "Verifica database", conclusion: "success" }, { name: "Attendi demo Sandbox", status: "in_progress" }] }] };
   });
   const result = proof({});
+  assert.throws(() => proof({}, "d".repeat(64)));
+  assert.throws(() => proof({}, session, 2));
+  assert.throws(() => proof({ status: "queued" }));
+  assert.throws(() => proof({ status: "completed", conclusion: "success" }));
   assert.equal(result.mode, "demo");
   for (const patch of [{ display_title: "schema-production-verify-1" }, { head_sha: "b".repeat(40) },
     { conclusion: "failure" }, { display_title: "schema-sandbox-prepare-1" }, { id: 4 }]) assert.throws(() => proof(patch));
@@ -205,7 +212,7 @@ test("la sola prova schema non attesta un rilascio o la modalità operativa", as
     if (url.endsWith("/health")) return Response.json({status:"ok",target:"sandbox",mode:"demo"});
     if (url.startsWith("https://api.")) return new Response(null,{status:403});
     if (url.endsWith("/api/demo-request")) return Response.json({success:false},{status:400});
-    if (url === "https://sandbox.pizzaos.app/") return new Response("Scopri PizzaOS per la tua pizzeria pizzeriaName");
+    if (url === "https://sandbox.pizzaos.app/") return new Response('Scopri PizzaOS per la tua pizzeria <input id="demo-pizzeria">');
     return Response.redirect("https://sandbox.pizzaos.app/",307);
   };
   await smokeDemo(mock);

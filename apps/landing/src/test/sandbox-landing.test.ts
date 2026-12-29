@@ -10,6 +10,8 @@ import { readSite } from "../features/showcase/server";
 import { sandboxRoutingValid } from "../features/showcase/sandbox";
 import LandingPage, { generateMetadata } from "../../app/page";
 import { headers } from "next/headers";
+import { NextRequest } from "next/server";
+import { middleware } from "../../middleware";
 
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 
@@ -123,4 +125,18 @@ test("un errore del servizio o un conflitto non concede alcun pass", async () =>
     save.mockResolvedValueOnce(Response.json({ ok: status === 202 }, { status }));
     expect(await (await POST(request())).json()).toEqual({ success: false });
   }
+});
+
+test("anche un alias Sandbox erroneamente sul Pilot è bloccato prima del CMS o del salvataggio", async () => {
+  vi.stubEnv("PIZZAOS_RELEASE_TARGET", "pilot");
+  vi.stubEnv("PIZZAOS_SANDBOX_MODE", "");
+  vi.stubEnv("PIZZAOS_SERVICE_URL", "https://api.pizzaos.app");
+  vi.stubEnv("LINK_ADMIN", "https://admin.pizzaos.app/poc");
+  vi.stubEnv("LINK_CLIENT", "https://client.pizzaos.app/poc");
+  for (const path of ["/", "/funzionalita", "/api/site/leads", "/api/demo-request"]) {
+    expect(middleware(new NextRequest(origin + path, { headers: { host } })).status).toBe(404);
+  }
+  expect((await POST(request())).status).toBe(403);
+  expect((await postGeneric(request(), { params: Promise.resolve({ action: "leads" }) })).status).toBe(404);
+  expect(save).not.toHaveBeenCalled();
 });

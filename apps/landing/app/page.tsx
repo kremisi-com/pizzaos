@@ -15,7 +15,7 @@ export default async function LandingPage(props: Parameters<typeof home>[0]) {
   if (!isSandbox()) return home(props);
   if (!sandboxCredentials((await headers()).get("host"))) notFound();
   return (
-    <main>
+    <main data-sandbox-release={process.env.PIZZAOS_SANDBOX_RELEASE_ID}>
       <DemoRequestModal standalone isOpen demoLinks={createDemoSuccessLinks({
         clientHref: sandbox.client, adminHref: sandbox.admin,
       })} />

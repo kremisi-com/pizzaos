@@ -72,7 +72,7 @@ export function buildSandbox(config: ReturnType<typeof sandboxConfiguration>, po
     const result = await pool.query("SELECT current_user AS role, current_database() AS db, to_regclass('pizzaos_site_leads') IS NOT NULL AS ready");
     const state = result.rows[0];
     if (!state?.ready || state.role !== "pizzaos_sandbox_app" || state.db !== "pizzaos_sandbox") throw invalid();
-    return { status: "ok", target: "sandbox", mode: "demo" };
+    return { status: "ok", target: "sandbox", mode: "demo", release: process.env.PIZZAOS_SANDBOX_RELEASE_ID };
   });
   app.post(lead, async req => {
     await saveSandboxLead(pool, req.body);

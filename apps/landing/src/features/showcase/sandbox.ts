@@ -11,6 +11,10 @@ export function isSandbox() {
   return process.env.PIZZAOS_RELEASE_TARGET === "sandbox" || Boolean(process.env.PIZZAOS_SANDBOX_MODE);
 }
 
+export function sandboxAuthority(host: string | null) {
+  return /(?:^|\.)sandbox\.pizzaos\.app\.?(?::\d+)?$/i.test(host ?? "");
+}
+
 export function sandboxRoutingValid() {
   return process.env.PIZZAOS_RELEASE_TARGET === "sandbox" &&
     process.env.PIZZAOS_ENVIRONMENT === "test" && process.env.PIZZAOS_SANDBOX_MODE === "demo" &&

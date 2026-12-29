@@ -214,7 +214,8 @@ export function DemoRequestModal({
       const result = await readSubmitResponse(response);
 
       if (!response.ok || !result.success || (standalone && !hasBothPasses(result.demoAccess, demoLinks))) {
-        setUncertain(response.status !== 400 && response.status !== 413);
+        if (standalone && response.status === 409) leadRequest.reset();
+        setUncertain(![400, 409, 413].includes(response.status));
         setSubmitError(getSubmitErrorMessage(result));
         return;
       }

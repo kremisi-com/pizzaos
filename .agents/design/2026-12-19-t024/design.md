@@ -179,3 +179,12 @@ ogni destinazione prima di collegarla, landing per ultima. Non cambiare
 domini estranei. In caso di esito incerto rileggere il singolo binding e
 interrompere alla prima incongruenza. Prove e log senza segreti o contatti.
 Le condizioni del rilascio commerciale completo restano invariate.
+
+Controprove di revisione. Lo schema usa il tentativo Pilot selezionato.
+Il job demo conserva la coda esclusiva fino al controllo della versione
+su tutti gli ingressi. Un'altra sessione operatore, un tentativo diverso,
+un job in coda o completato invalidano il piano. L'host Sandbox su una
+build del Pilot non può leggere il CMS o inoltrare un contatto. Un conflitto
+409 conserva la bozza, sblocca i campi e richiede un nuovo invio esplicito.
+Verificare il secondo accesso dal medesimo dispositivo senza storico della
+simulazione precedente.

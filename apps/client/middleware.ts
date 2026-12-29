@@ -13,7 +13,10 @@ export async function middleware(request: NextRequest) {
     if (request.method !== "GET" && request.method !== "HEAD") return new NextResponse(null, { status: 404 });
     if (!demoPage.test(route) ||
       await getExperienceMode(request.headers, request.headers.get("cookie") ?? "") !== "demo") {
-      return NextResponse.redirect(sandboxDemoOrigins.landing, { headers: { "cache-control": "no-store" } });
+      const redirect = NextResponse.redirect(sandboxDemoOrigins.landing, { headers: { "cache-control": "no-store" } });
+      const release = process.env.PIZZAOS_SANDBOX_RELEASE_ID;
+      if (release) redirect.headers.set("x-sandbox-release", release);
+      return redirect;
     }
     const response = NextResponse.next();
     response.headers.set("X-Robots-Tag", "noindex, nofollow");

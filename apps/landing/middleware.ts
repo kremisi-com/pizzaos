@@ -1,0 +1,14 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { isSandbox, sandbox, sandboxAuthority, sandboxRoutingValid } from "./src/features/showcase/sandbox";
+
+export function middleware(request: NextRequest) {
+  const host = request.headers.get("host");
+  if (!isSandbox() && !sandboxAuthority(host)) return NextResponse.next();
+  const path = request.nextUrl.pathname;
+  if (!sandboxRoutingValid() || host?.toLowerCase() !== new URL(sandbox.origin).host ||
+    !(path === "/" || path === "/api/demo-request" || path === "/robots.txt" ||
+      path.startsWith("/_next/static/") || path.startsWith("/images/") || path === "/favicon.ico")) {
+    return new NextResponse(null, { status: 404, headers: { "cache-control": "no-store" } });
+  }
+  return NextResponse.next();
+}

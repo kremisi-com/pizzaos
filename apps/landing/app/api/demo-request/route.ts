@@ -6,7 +6,7 @@ import {
 import { createDemoAccess, signDemoPasses } from "@/features/home/demo-handoff";
 import { POLICY_CONSENT_MESSAGE } from "@/features/home/policy-links";
 import { forwardSite, postSite } from "@/features/showcase/post-site";
-import { isSandbox, sandbox, sandboxCredentials } from "@/features/showcase/sandbox";
+import { isSandbox, sandbox, sandboxAuthority, sandboxCredentials } from "@/features/showcase/sandbox";
 
 export async function POST(request: Request): Promise<Response> {
   const host = request.headers.get("host");
@@ -23,7 +23,8 @@ export async function POST(request: Request): Promise<Response> {
       { status, headers: { "cache-control": "no-store" } },
     );
   if (request.headers.get("sec-fetch-site") === "cross-site") return reply(403);
-  if (isSandbox() && (!credentials || request.headers.get("origin") !== sandbox.origin)) return reply(403);
+  if ((isSandbox() || sandboxAuthority(host) || request.headers.get("origin") === sandbox.origin) &&
+      (!credentials || request.headers.get("origin") !== sandbox.origin)) return reply(403);
   if (Number(request.headers.get("content-length")) > 16384) return reply(413);
   const fields = await request.formData().catch(() => null);
   if (!fields) return reply(400);
