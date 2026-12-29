@@ -163,10 +163,9 @@ dal trasferimento. Un altro titolare riceve un conflitto. Le registrazioni
 di collaudo nel pilota rimangono nel pilota. La sandbox rifiuta iscrizioni e
 avvio del checkout di registrazione.
 
-La schermata commerciale e i controlli di isolamento sono verificabili con
-fixture locali. T024 non è verificato. Il runtime blocca le destinazioni
-commerciali e non dispone dell’adattatore di trasferimento reale. Il pilota
-non mostra le sedi come commerciali.
+T024 resta da verificare online. L’adattatore del servizio è predisposto
+ma scollegato dal runtime. Nessun endpoint di esportazione attivo. Il pilota
+non mostra le sedi come commerciali e non partecipa al trasferimento.
 
 Da una demo sandbox il SuperAdmin seleziona i gruppi di **Duplica sede** e
 verifica l'anteprima, inclusi account di produzione verificato e indirizzo.
@@ -184,13 +183,29 @@ prima di riprovare con la stessa richiesta. Il contratto transazionale
 richiede la stessa riserva di indirizzo di registrazione e un'installazione
 atomica con media, verifica e ricevuta. Solo pannello, nessuna azione MCP.
 
-Le prove `demo-transfer*.test.*` usano attestazioni e persistenza di prova.
-`restaurant-onboarding.lifecycle.test.ts` copre anche il conflitto su indirizzo.
+Per il trasferimento servono autorizzazioni indipendenti nei due ambienti.
+Sandbox controlla la demo commerciale autorizzata, il titolare verificato
+assegnato alla sede e il SuperAdmin. Produzione verifica il proprio SuperAdmin,
+l’identità locale del titolare e i dati di registrazione autorizzati. Il contatto
+pubblico non basta. I due servizi autenticano richiesta e risposta sulla stessa
+versione verificata. Una variazione di identità, contenuti selezionati, media,
+indirizzo o registrazione invalida l’anteprima. Una revoca durante la conferma
+annulla la scrittura se rilevata entro l’attestazione finale.
+
+La nuova registrazione riserva l’indirizzo senza consumare l’ingresso Grow
+diretto del titolare. Non avvia una prova, un pagamento o la pubblicazione.
+Solo il titolare locale riceve l’accesso e le autorizzazioni agli aggiornamenti
+in tempo reale. Le immagini selezionate sono lette per sede, verificate e
+riscritte con nuovi ID. La ricevuta è recuperabile in Produzione anche con
+Sandbox irraggiungibile, a parità di operatore, titolare, demo e richiesta.
+
+`demo-transfer-adapter.postgres.test.ts` usa due schemi PostgreSQL isolati,
+chiavi effimere e un canale locale. `demo-transfer*.test.ts` copre anche
+le precondizioni e la concorrenza con la registrazione. Le prove browser
 `restaurant-onboarding-ui.contract.test.tsx` e `individual-ordering.spec.ts`
-verificano elenco, dettaglio e copie con ID coincidenti usando risposte simulate.
-Prima di qualsiasi abilitazione servono T024 verificato, sorgente autenticata
-con media isolati, archivio di produzione per installazione e ricevute,
-verifica indipendente dei permessi in entrambi gli ambienti e collaudo online.
+usano risposte simulate. Prima dell’abilitazione restano la verifica T024,
+la configurazione dei permessi, delle chiavi e del trasporto privato,
+il collegamento al runtime e il collaudo online separato.
 
 ## Registrazione, canone e configurazione
 

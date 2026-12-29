@@ -51,11 +51,25 @@ type Source = ReturnType<typeof snapshot>;
 type Apply = Extract<z.infer<typeof inputSchema>, { mode: "apply" }>;
 
 export function projectCopy(id: string, input: Pick<Apply, "name" | "options">, source: Source, now: Date) {
+  return project(id, input, source, now, () => randomUUID());
+}
+
+// Apply the same exclusions before crossing the Sandbox boundary. Keep source
+// IDs stable for preview. Only projectCopy allocates destination identities.
+export function exportCopy(source: Source, options: Apply["options"]) {
+  const id = source.sourceId;
+  const { target, offers, media } = project(id, { name: source.name, options }, source, new Date(0), key => key);
+  const state: OfferOrderingState = { stores: { [id]: target }, storeOffers: offers && { [id]: offers },
+    orders: {}, memberships: [], events: [], idempotency: {}, cursor: 0 };
+  return { source: snapshot(state, id), imageIds: media.map(item => item.sourceId) };
+}
+
+function project(id: string, input: Pick<Apply, "name" | "options">, source: Source, now: Date, mapId: (key: string) => string) {
   let offers: import("./store-promotions/state").OfferCollection | undefined;
   const { options } = input;
   const images = new Map<string, string>();
   function image(key: string) {
-    const next = images.get(key) ?? randomUUID();
+    const next = images.get(key) ?? mapId(key);
     images.set(key, next);
     return next;
   }
@@ -78,7 +92,7 @@ export function projectCopy(id: string, input: Pick<Apply, "name" | "options">, 
   }
   if (options.menu) {
     if (source.outOfStockBehavior) target.outOfStockBehavior = source.outOfStockBehavior;
-    if (source.menu) target.menu = { ...source.menu, id: randomUUID() };
+    if (source.menu) target.menu = { ...source.menu, id: mapId(source.menu.id) };
     const catalog = target.menu?.pizzaCatalog;
     if (!options.photos) {
       if (catalog) {
@@ -104,7 +118,7 @@ export function projectCopy(id: string, input: Pick<Apply, "name" | "options">, 
   if (options.promotions && source.items.length) {
     const ids = new Map<string, string>();
     const items = source.items.map(({ id: previous, published, suspended }): StorePromotion => {
-      const offerId = randomUUID();
+      const offerId = mapId(previous);
       ids.set(previous, offerId);
       if (published.imageId) published.imageId = options.photos ? image(published.imageId) : null;
       return { id: offerId, storeId: id, revision: 1, createdAt: now.toISOString(), suspended,

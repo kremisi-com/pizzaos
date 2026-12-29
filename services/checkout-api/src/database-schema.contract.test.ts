@@ -152,6 +152,10 @@ describe("migrazione e verifica autorevole prima della pubblicazione", () => {
     await runtime.query("SELECT * FROM pizzaos_agent_reports");
     await runtime.query("INSERT INTO pizzaos_agent_roadmap_versions VALUES (now())");
     await expect(runtime.query("DELETE FROM pizzaos_agent_roadmap_versions")).rejects.toMatchObject({ code: "42501" });
+    await runtime.query(`INSERT INTO pizzaos_demo_transfer_receipts VALUES
+      ('demo','00000000-0000-4000-8000-000000000001','{"demoId":"demo","requestId":"00000000-0000-4000-8000-000000000001"}')`);
+    await expect(runtime.query("UPDATE pizzaos_demo_transfer_receipts SET document='{}'")).rejects.toMatchObject({ code: "42501" });
+    await expect(runtime.query("DELETE FROM pizzaos_demo_transfer_receipts")).rejects.toMatchObject({ code: "42501" });
     await expect(runtime.query("DELETE FROM pizzaos_agent_reader")).rejects.toMatchObject({ code: "42501" });
     await expect(runtime.query("DELETE FROM pizzaos_agent_reports")).rejects.toMatchObject({ code: "42501" });
     await expect(runtime.query("UPDATE warehouse_source_state SET bootstrapped_at=now()")).rejects.toMatchObject({ code: "42501" });
@@ -266,13 +270,15 @@ describe("migrazione e verifica autorevole prima della pubblicazione", () => {
     const { owner, runtime } = await installed();
     await owner.query("ALTER TABLE ordering_storage_control DROP COLUMN writes_paused,DROP COLUMN rollback_open");
     await owner.query("ALTER TABLE ordering_entity_push_index DROP COLUMN position CASCADE");
-    await owner.query("ALTER TABLE pizzaos_restaurant_onboarding DROP COLUMN adopting_existing_store");
+    await owner.query("ALTER TABLE pizzaos_restaurant_onboarding DROP COLUMN adopting_existing_store, DROP COLUMN transferred");
+    await owner.query("CREATE UNIQUE INDEX pizzaos_registration_legacy_owner ON pizzaos_restaurant_onboarding(owner_id) WHERE commercial IS NULL");
     await migrateDatabase(owner, { applicationRole });
     await expect(verifyDatabaseSchema(runtime, { applicationRole })).resolves.toBeUndefined();
     expect((await runtime.query("SELECT writes_paused,rollback_open FROM ordering_storage_control WHERE id=1")).rows)
       .toEqual([{ writes_paused: false, rollback_open: false }]);
     await expect(runtime.query("SELECT position FROM ordering_entity_push_index")).resolves.toHaveProperty("rowCount", 0);
-    await expect(runtime.query("SELECT adopting_existing_store FROM pizzaos_restaurant_onboarding")).resolves.toHaveProperty("rowCount", 0);
+    await expect(runtime.query("SELECT adopting_existing_store,transferred FROM pizzaos_restaurant_onboarding")).resolves.toHaveProperty("rowCount", 0);
+    expect((await runtime.query("SELECT to_regclass('pizzaos_registration_legacy_owner') AS legacy")).rows).toEqual([{ legacy: null }]);
   }, 20000);
   it("la verifica è di sola lettura e non cambia catalogo, grant o dati", async () => {
     const { owner } = await installed();

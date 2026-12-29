@@ -12,12 +12,51 @@ import { readCanonicalMaintenanceState } from "./entity-ordering-storage/mainten
 import { refreshOrderingQueueContext } from "./entity-ordering-storage/queue-state";
 import { timedOrderingSql } from "./entity-ordering-storage/sql";
 import { cloneOrderingValue } from "./entity-ordering-storage/diagnostics";
+import { projectRealtimeChanges } from "./realtime/repository";
 import { PRICE_HISTORY_MS } from "./cart-prices";
 export { entityOrderingSchemaSql } from "./entity-ordering-storage/schema";
 export { configureOrderingApplicationRole } from "./entity-ordering-storage/permissions";
 export { convertOrderingStorage, activateOrderingEntityStorage, isOrderingTestDatabase } from "./entity-ordering-storage/conversion";
 export type { OrderingStorageConversionOptions, OrderingStorageConversionReport } from "./entity-ordering-storage/conversion";
 export { pauseOrderingStorageWrites, resumeOrderingStorageWrites, rollbackOrderingEntityActivation } from "./entity-ordering-storage/control";
+
+/** Scoped read on the caller's repeatable-read Sandbox transaction. */
+export async function readStoreForTransfer(connection: PoolClient, storeId: string) {
+  const active = await connection.query("SELECT 1 FROM ordering_storage_control WHERE id=1 AND mode='entities'");
+  if (!active.rowCount) throw orderingSelectionError();
+  const { state } = await materializeOrdering(connection, { kind: "store", operation: "duplicate", storeId }, {}, "read");
+  return state;
+}
+
+/** Insert only, inside the transaction that owns registration, images and receipt. */
+export async function installTransferredStore(connection: PoolClient, copy: ReturnType<typeof import("./store-duplication").projectCopy>,
+  email: string) {
+  const control = await connection.query<{ rollback_open: boolean }>(
+    "SELECT rollback_open FROM ordering_storage_control WHERE id=1 AND mode='entities' AND NOT writes_paused FOR SHARE");
+  if (!control.rowCount) throw orderingSelectionError();
+  const storeId = copy.target.id;
+  const selection = { kind: "store", operation: "duplicate", storeId } as const;
+  const preliminary = await materializeOrdering(connection, selection, {}, "planning");
+  // A transfer, unlike local duplication, also provisions a fresh operator.
+  const resources = orderingResources(preliminary);
+  const access = resources.find(item => item.ref.namespace === "ordering-access" && item.ref.id === storeId);
+  if (!access) throw orderingSelectionError();
+  access.mode = "exclusive";
+  await acquireOrderingResources(connection, resources);
+  const current = await materializeOrdering(connection, selection);
+  if (!resourcesCover(resources, orderingResources(current)) || current.records.size ||
+    (await connection.query("SELECT 1 FROM ordering_entity_records WHERE store_id=$1 LIMIT 1", [storeId])).rowCount) {
+    throw orderingSelectionError();
+  }
+  const after: import("./store-promotions/state").OfferOrderingState = {
+    ...current.state, stores: { [storeId]: copy.target }, memberships: [{ storeId, email }],
+    ...(copy.offers ? { storeOffers: { [storeId]: copy.offers } } : {})
+  };
+  Object.defineProperty(after, "__context", { value: current.context, enumerable: false });
+  await applyOrderingWrite(connection, current, current.state, after, resources, {});
+  await projectRealtimeChanges(connection, { before: current.state, after });
+  if (control.rows[0].rollback_open) await connection.query("INSERT INTO ordering_entity_write_receipts DEFAULT VALUES");
+}
 
 /** The only full-state reader is explicitly administrative, never used by traffic. */
 export async function readOrderingMaintenanceState(connection: PoolClient): Promise<OrderingState> { return readCanonicalMaintenanceState(connection); }
