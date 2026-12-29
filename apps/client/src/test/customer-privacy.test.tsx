@@ -10,7 +10,7 @@ it("richiede di confermare nuovamente la perdita al cambio di ambito e riconcili
   const api: CustomerPrivacyApi = {
     read: vi.fn(async () => ({customerId:"1",data:{},requests})),
     submit: vi.fn(async input => {
-      requests.push({id:input.requestId,storeId:input.storeId,kind:input.kind,status:"queued",createdAt:new Date().toISOString()});
+      requests.push({id:"first-tab",aliases:[input.requestId],storeId:input.storeId,kind:input.kind,status:"queued",createdAt:new Date().toISOString()});
       throw new Error();
     })
   };

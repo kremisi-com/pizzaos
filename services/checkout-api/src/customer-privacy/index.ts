@@ -70,8 +70,13 @@ async function submit(db: PoolClient, customer: IndividualActor, input: PrivacyI
       [customer.id, input.storeId]);
     for (const row of preferences.rows) await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
       ["customer-engagement:preferences:" + row.id]);
-    await db.query(`UPDATE customer_engagement_documents SET document=jsonb_set(document,'{preferences}',
-      (document->'preferences') || '{"email":false,"push":false}'::jsonb),updated_at=now()
+    // Stop all optional processing at admission, even if a dispute delays physical erasure.
+    await db.query(`UPDATE customer_engagement_documents SET document=jsonb_set(
+      jsonb_set(document,'{preferences}', (document->'preferences') ||
+        '{"email":false,"push":false,"profiling":false,"birthday":null}'::jsonb),
+      '{history}',coalesce(document->'history','[]') || jsonb_build_array(jsonb_build_object(
+        'actorId',$1::text,'at',now(),'version',document->'version',
+        'changes','{"email":false,"push":false,"profiling":false,"birthday":false}'::jsonb))),updated_at=now()
       WHERE kind='preferences' AND document->>'customerId'=$1 AND ($2::text IS NULL OR document->>'storeId'=$2)`,
       [customer.id, input.storeId]);
     await db.query(`UPDATE realtime_revisions SET revision=revision+1 WHERE scope_kind='customer' AND scope_id=$1`, [customer.id]);

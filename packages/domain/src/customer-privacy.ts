@@ -11,6 +11,8 @@ export type PrivacyIntent = {
 
 export interface PrivacyReceipt {
   id: string;
+  /** Equivalent request keys for lost-response reconciliation on the owner's read. */
+  aliases?: string[];
   storeId: string | null;
   kind: PrivacyIntent["kind"];
   status: "queued" | "waiting" | "review" | "done";

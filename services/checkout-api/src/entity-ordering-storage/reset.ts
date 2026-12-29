@@ -24,6 +24,7 @@ const preservedTables = [...siteTables, ...agentTables, ...agreementTables, "che
 const warehouseTables = ["analytics_price_proposals", "analytics_store_brands", "warehouse_export_outbox", "warehouse_source_state"] as const;
 // Exhaustive inventory: new tables require an explicit retention decision.
 const tables = [
+  "customer_document_evidence",
   ...siteTables, ...agentTables, ...agreementTables,
   "accounts", "checkout_route_usage", "checkout_demand", "checkout_demand_daily", "checkout_idempotency", "checkout_orders", "customer_ordering_contacts", "delivery_tips", "delivery_tracking", "individual_ordering_state",
   "ordering_entity_coupon_totals", "ordering_entity_coupon_uses", "ordering_entity_email_index", "ordering_entity_email_store_sequence",
@@ -83,7 +84,9 @@ async function identity(connection: PoolClient, emails: string[]) {
   const ids = users.map(user => user.id);
   const accounts = (await connection.query<JsonDocument>('SELECT * FROM accounts WHERE "userId"=ANY($1::int[]) ORDER BY id', [ids])).rows;
   // PostgreSQL timestamps are Dates; the integrity contract hashes JSON data only.
-  return JSON.parse(JSON.stringify({ users, accounts })) as { users: JsonDocument[]; accounts: JsonDocument[] };
+  const evidence = (await connection.query<JsonDocument>(
+    'SELECT * FROM customer_document_evidence WHERE user_id=ANY($1::int[]) ORDER BY user_id,action,version', [ids])).rows;
+  return JSON.parse(JSON.stringify({ users, accounts, evidence })) as { users: JsonDocument[]; accounts: JsonDocument[]; evidence: JsonDocument[] };
 }
 async function mediaFingerprint(connection: PoolClient, storeId: string): Promise<{ count: number; hash: string }> {
   return (await connection.query<{ count: number; hash: string }>(`SELECT count(*)::int AS count,
@@ -129,6 +132,7 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
     const after: Record<string, number> = Object.fromEntries(includedTables.map(table => [table, 0]));
     Object.assign(after, {
       users: identities.users.length, accounts: identities.accounts.length, ordering_menu_images: media.count,
+      customer_document_evidence: identities.evidence.length,
       individual_ordering_state: 1, ordering_storage_control: 1, ordering_entity_records: records.length,
       realtime_entity_state: 1, realtime_entity_values: projection.revisions.length, realtime_entity_grant_sources: projection.grants.length,
       realtime_revisions: unique(projection.revisions.map(row => [row.scopeKind, row.scopeId, row.topic])),

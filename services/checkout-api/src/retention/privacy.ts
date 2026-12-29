@@ -45,6 +45,17 @@ async function clearPreferences(db: PoolClient, t: Target) {
     AND document->>'customerId'=$1 AND ($2::text IS NULL OR document->>'storeId'=$2)
     AND document->>'pending' IS NULL
     AND NOT EXISTS(SELECT FROM jsonb_array_elements(document->'history') h WHERE h->>'status'='uncertain')`, args);
+  await db.query(`DELETE FROM customer_engagement_documents WHERE kind='automation-delivery'
+    AND document->>'customerId'=$1 AND ($2::text IS NULL OR document->>'storeId'=$2)
+    AND (document->>'status' IN ('sent','failed','skipped')
+      OR (document->>'status'='pending' AND document->>'leaseUntil' IS NULL))`, args);
+  // The key is per store and month. Retain the result so the award cannot be issued again.
+  await db.query(`UPDATE customer_engagement_documents SET updated_at=now(),
+      document=document || '{"customerId":null,"points":null,"delivery":null}'::jsonb
+    WHERE kind='customer-of-month-award' AND document->>'customerId'=$1
+      AND ($2::text IS NULL OR document->>'storeId'=$2)
+      AND document->>'notification' IN ('sent','failed','skipped','pending')
+      AND document#>>'{delivery,claimUntil}' IS NULL`, args);
   await db.query(`DELETE FROM pizzaos_assisted_carts WHERE customer_id=$1 AND ${scope}`, args);
   if (t.store) {
     await db.query(`UPDATE customer_profiles SET birthday_stores=array_remove(birthday_stores,$2),

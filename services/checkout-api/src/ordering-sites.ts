@@ -86,6 +86,13 @@ export async function authorizeOrderingSiteRoute(
   const route = `${request.method} ${request.routeOptions.url}`;
   const unavailable = () => new OrderingError("not_found", "Percorso non disponibile per questa sede.");
   if (request.routeOptions.url === "/api/pilot/auth/*") return;
+  if (route === `GET ${pilot}/customer-privacy` || route === `POST ${pilot}/customer-privacy`) {
+    // Account rights remain available even while the storefront is hidden.
+    const query = request.query as { storeId?: unknown };
+    const body = request.body as { storeId?: unknown } | undefined;
+    if (query.storeId !== undefined || (request.method === "POST" && body?.storeId !== null && body?.storeId !== site.storeId)) throw unavailable();
+    return;
+  }
   if (site.hidden && !hiddenSiteRoutes.has(route)) throw unavailable();
   if (route === `GET ${pilot}/push` || route === `POST ${pilot}/push/subscriptions` || route === `POST ${pilot}/push/unsubscribe`) {
     const value = (request.method === "GET" ? request.query : request.body) as { storeId?: unknown };

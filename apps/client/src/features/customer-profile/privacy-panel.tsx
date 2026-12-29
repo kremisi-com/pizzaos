@@ -34,7 +34,8 @@ export function ProfilePrivacy({ api, customerId, storeId, storeName, edit, refr
       const result = await api.read(customerId);
       if (!active.current) return;
       if (result.customerId !== customerId) throw new Error();
-      const saved = pending && result.requests.find(item => item.id === pending.requestId);
+      const saved = pending && result.requests.find(item => item.kind === pending.kind && item.storeId === pending.storeId
+        && (item.id === pending.requestId || item.aliases?.includes(pending.requestId)));
       if (saved) acknowledge(saved);
       else {
         setData(result); setReceipt(undefined); setUncertain(undefined);

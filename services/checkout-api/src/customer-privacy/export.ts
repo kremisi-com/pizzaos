@@ -30,7 +30,7 @@ export async function exportCustomer(db: PoolClient, id: string): Promise<Privac
       FROM ordering_entity_records WHERE namespace='ordering-participant' AND document#>>'{value,actorId}'=$1`),
     anticipi: await rows(`SELECT store_id AS sede,group_id AS gruppo,document#>>'{value,status}' AS stato,
       document#>'{value,amountCents}' AS "importoCentesimi" FROM ordering_entity_records
-      WHERE namespace='ordering-group-payment' AND document#>>'{value,payer,id}'=$1`),
+      WHERE namespace='ordering-group-payment' AND document#>>'{value,kind}'='share' AND document#>>'{value,actor,id}'=$1`),
     punti: await rows(`SELECT store_id AS sede,balance_points AS saldo,held_points AS riservati
       FROM ordering_entity_wallet_totals WHERE customer_id=$1`),
     movimenti: await rows(`SELECT store_id AS sede,order_id AS ordine,document#>'{value,points}' AS punti,
@@ -43,7 +43,7 @@ export async function exportCustomer(db: PoolClient, id: string): Promise<Privac
       document#>'{value,cancelAtPeriodEnd}' AS "disdettaConfermata"
       FROM ordering_entity_records WHERE namespace='ordering-customerMemberships' AND customer_id=$1`)
   };
-  const requests = (await db.query<PrivacyReceipt>(`SELECT ${receiptFields} FROM customer_privacy_requests r
+  const requests = (await db.query<PrivacyReceipt>(`SELECT ${receiptFields}, r.aliases FROM customer_privacy_requests r
     WHERE user_id::text=$1 ORDER BY created_at DESC`, [id])).rows;
   return { customerId: id, data, requests };
 }

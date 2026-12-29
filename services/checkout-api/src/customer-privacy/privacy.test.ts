@@ -51,7 +51,48 @@ afterEach(async () => {
   finally { await db.end(); }
 });
 
+it("revoca tutte le finalità nella sola sede richiesta anche durante un blocco di conservazione", async () => {
+  const choices = { email: true, push: true, profiling: true, birthday: { consent: true, dayMonth: "29/02" }, answered: true };
+  await db.query("UPDATE customer_retention SET held=true WHERE user_id=1");
+  for (const storeId of ["a", "b"]) {
+    await db.query("INSERT INTO customer_engagement_documents(kind,id,document) VALUES('preferences',$1,$2)",
+      [JSON.stringify([storeId, "1"]), { storeId, customerId: "1", version: 1, history: [], preferences: choices }]);
+  }
+  const input = erase("a");
+  expect((await post(input)).statusCode).toBe(200);
+  await post(input);
+  await run();
+  const rows = await db.query("SELECT document FROM customer_engagement_documents WHERE kind='preferences' ORDER BY id");
+  expect(rows.rows[0].document).toMatchObject({
+    preferences: { email: false, push: false, profiling: false, birthday: null },
+    history: [{ actorId: "1", version: 1, changes: { email: false, push: false, profiling: false, birthday: false } }]
+  });
+  expect(rows.rows[1].document).toMatchObject({ preferences: choices, history: [] });
+});
+
+it("conserva il periodo del premio e gli invii incerti, senza bloccare la cancellazione per quelli conclusi", async () => {
+  await db.query(`INSERT INTO customer_engagement_documents(kind,id,document) VALUES
+    ('automation-delivery','past','{"storeId":"a","customerId":"1","status":"sent"}'),
+    ('automation-delivery','future','{"storeId":"a","customerId":"1","status":"pending"}'),
+    ('automation-delivery','other','{"storeId":"b","customerId":"1","status":"sent"}'),
+    ('automation-delivery','open','{"storeId":"a","customerId":"1","status":"uncertain"}'),
+    ('customer-of-month-award','month','{"id":"month","storeId":"a","month":"2026-10","customerId":"1","status":"awarded","notification":"sent","points":25,"delivery":{"body":"testo"}}')`);
+  const input = erase("a");
+  await post(input);
+  await run();
+  expect((await post(input)).json().status).toBe("review");
+  const remaining = await db.query("SELECT id,document FROM customer_engagement_documents ORDER BY id");
+  expect(remaining.rows.map(row => row.id)).toEqual(["month", "open", "other"]);
+  expect(remaining.rows[0].document).toMatchObject({ month: "2026-10", customerId: null, delivery: null, points: null });
+  await db.query("UPDATE customer_engagement_documents SET document=document || '{\"status\":\"skipped\"}'::jsonb WHERE id='open'");
+  await run();
+  expect((await post(input)).json().status).toBe("done");
+});
+
 it("binds access, confirmation and export to the authenticated customer", async () => {
+  for (const [id, kind, actor, amountCents] of [["p1", "share", "1", 500], ["p2", "share", "2", 900], ["p3", "balance", "1", 300]] as const) {
+    await record("group-payment", id, "a", null, { actor: { id: actor }, kind, amountCents, status: "paid" });
+  }
   await record("participant","p","a",null,{ actorId:"2",lines:["other-private"] });
   await record("orderPush-subscriptions","s","a","1",{ active:true,sessionId:"private-session",subscription:{endpoint:"private-host"} });
   expect((await app.inject({ url:path, headers:{ actor:"guest" } })).statusCode).toBe(401);
@@ -59,6 +100,7 @@ it("binds access, confirmation and export to the authenticated customer", async 
   const result = await read();
   expect(result.headers["cache-control"]).toContain("no-store");
   expect(result.json().data.profilo.telefono).toBe("111");
+  expect(result.json().data.anticipi).toMatchObject([{ importoCentesimi: 500 }]);
   expect(result.body).not.toMatch(/other-private|private-session|private-host|other@example/);
   expect((await post({ ...erase(null), expectedCustomerId:"2" })).statusCode).toBe(403);
   for (const change of [{ forfeitPointsAndCoupons:false },{ confirmScope:"store" },{ storeId:undefined },{ customerId:"2" }])
@@ -90,6 +132,7 @@ it("isolates seats and owners, revokes only personal coupons and points and pres
     .rejects.toMatchObject({code:"forbidden"});
   const second = erase("a");
   expect((await post(second)).json().id).toBe(input.requestId);
+  expect((await read()).json().requests).toMatchObject([{ id: input.requestId, aliases: [second.requestId] }]);
   await run(false);
   expect((await read()).json().data.punti).toHaveLength(2);
   await run();
