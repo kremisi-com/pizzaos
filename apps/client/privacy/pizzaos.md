@@ -12,7 +12,7 @@ Puoi consultare i menu senza registrarti, anche se sei minorenne. Per registrart
 
 Con un solo profilo puoi ordinare in più pizzerie. Puoi riutilizzare il numero verificato e salvare indirizzi e dati di fatturazione. Se cambi il numero nel profilo, i recapiti degli ordini già trasmessi rimangono invariati.
 
-Quando chiedi la fattura trasmettiamo alla pizzeria i dati che hai scelto di usare, come nome o ragione sociale, codice fiscale o partita IVA, indirizzo, codice destinatario e PEC. Puoi rimuovere i dati salvati senza modificare le fatture già emesse.
+La rubrica di fatturazione è privata. Salvare nome, dati fiscali, indirizzo, codice destinatario o PEC non li invia alla pizzeria. Chiedi la fattura alla sede prima del pagamento. Rimuovere i dati dal profilo non modifica le fatture emesse.
 
 ## Chi gestisce l’ordine
 

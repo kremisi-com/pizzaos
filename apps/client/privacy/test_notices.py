@@ -49,6 +49,9 @@ class Notices(unittest.TestCase):
                 self.assertIn("senza anno", text)
                 self.assertIn("senza effetti", text)
                 self.assertNotIn("portafoglio", text)
+                if stem == "pizzaos":
+                    self.assertIn("La rubrica di fatturazione è privata", text)
+                    self.assertIn("non li invia alla pizzeria", text)
 
 
 if __name__ == "__main__":

@@ -12,4 +12,6 @@ Il client espone [i termini](../../../apps/client/app/termini/page.tsx) e i due 
 
 ## Evidenze e limiti
 
+Il salvataggio dei dati di fatturazione nel profilo non concede accesso alla rubrica alla pizzeria. Il PDF indirizza la richiesta alla sede prima del pagamento. Verificare il canale effettivo anche per gli anticipi come previsto dalla [procedura di cassa](../../../services/checkout-api/t016-operazioni.md).
+
 Questo lotto aggiorna testi statici. [Test termini](../../../apps/client/src/test/customer-terms.test.tsx), [test PDF](../../../apps/client/privacy/test_notices.py) e [test link per sede](../../../apps/client/src/test/magic-link-verification.test.tsx) non provano gli effetti delle operazioni. Verificare sulla candidata integrata le dipendenze annotate nel [design](../../design/2026-12-29-t016-testi/design.md). Nessun rilascio, invio, pagamento o verifica online impliciti.
