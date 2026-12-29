@@ -1,7 +1,9 @@
 import { postSite } from "@/features/showcase/post-site";
+import { isSandbox } from "@/features/showcase/sandbox";
 const reply = (status: number) =>
   Response.json({ ok: status === 200 }, { status, headers: { "Cache-Control": "no-store" } });
 export async function POST(request: Request, { params }: { params: Promise<{ action: string }> }) {
+  if (isSandbox()) return reply(404);
   const { action } = await params;
   if (action !== "events" && action !== "leads") return reply(404);
   if (

@@ -27,13 +27,21 @@ import {
 import { POLICY_LINKS } from "../policy-links";
 import styles from "./demo-request-modal.module.css";
 
-interface DemoRequestModalProps {
+type DemoRequestModalProps = {
+  readonly standalone: true;
+  readonly attribution?: never;
+  readonly isOpen: true;
+  readonly onClose?: never;
+  readonly demoLinks: DemoSuccessLinks;
+  readonly requestIntent?: never;
+} | {
+  readonly standalone?: false;
   readonly attribution?: SiteAttribution;
   readonly isOpen: boolean;
   readonly onClose: () => void;
   readonly demoLinks?: DemoSuccessLinks;
   readonly requestIntent?: DemoRequestIntent;
-}
+};
 
 interface FormData {
   readonly name: string;
@@ -92,6 +100,7 @@ function validateForm(data: FormData): FormErrors {
 }
 
 export function DemoRequestModal({
+  standalone = false,
   attribution,
   demoLinks = DEFAULT_DEMO_SUCCESS_LINKS,
   isOpen,
@@ -114,7 +123,7 @@ export function DemoRequestModal({
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLDivElement>): void => {
       if (!submissionPending.current && e.key === "Escape") {
-        onClose();
+        onClose?.();
       }
     },
     [onClose],
@@ -147,7 +156,7 @@ export function DemoRequestModal({
 
   function handleBackdropClick(e: MouseEvent<HTMLDivElement>): void {
     if (!submissionPending.current && e.target === backdropRef.current) {
-      onClose();
+      onClose?.();
     }
   }
 
@@ -204,7 +213,7 @@ export function DemoRequestModal({
       });
       const result = await readSubmitResponse(response);
 
-      if (!response.ok || !result.success) {
+      if (!response.ok || !result.success || (standalone && !hasBothPasses(result.demoAccess, demoLinks))) {
         setUncertain(response.status !== 400 && response.status !== 413);
         setSubmitError(getSubmitErrorMessage(result));
         return;
@@ -212,7 +221,7 @@ export function DemoRequestModal({
 
       setDemoAccess(result.demoAccess);
       setSubmitted(true);
-      trackDemoAcquisition("generate_lead", requestIntent);
+      if (!standalone) trackDemoAcquisition("generate_lead", requestIntent);
     } catch {
       setUncertain(true);
       setSubmitError("Impossibile inviare il form. Riprova tra poco.");
@@ -225,17 +234,16 @@ export function DemoRequestModal({
   return (
     <div
       ref={backdropRef}
-      className={styles.backdrop}
-      role="dialog"
-      aria-modal="true"
+      className={standalone ? styles.standalone : styles.backdrop}
+      role={standalone ? "region" : "dialog"}
+      aria-modal={standalone ? undefined : true}
       aria-labelledby="demo-modal-title"
       onClick={handleBackdropClick}
       onKeyDown={handleKeyDown}
       tabIndex={-1}
     >
       <div className={styles.modal}>
-        {/* Close button */}
-        <button
+        {onClose ? <button
           type="button"
           disabled={submitting}
           onClick={onClose}
@@ -244,7 +252,7 @@ export function DemoRequestModal({
           id="demo-modal-close"
         >
           ×
-        </button>
+        </button> : null}
 
         {submitted ? (
           /* Success state */
@@ -283,7 +291,7 @@ export function DemoRequestModal({
               dashboard admin.
             </p>
 
-            <form className={styles.form} onSubmit={handleSubmit} noValidate>
+            <form className={styles.form} method="post" onSubmit={handleSubmit} noValidate>
               <input
                 type="hidden"
                 name="message"
@@ -467,6 +475,12 @@ export function DemoRequestModal({
       </div>
     </div>
   );
+}
+
+function hasBothPasses(access: DemoAccess | undefined, links: DemoSuccessLinks) {
+  const matches = (grant: DemoAccess["client"] | undefined, href: string) =>
+    grant?.pass && grant.action === new URL("/api/pilot/auth/demo/handoff", href).href;
+  return matches(access?.client, links[0].href) && matches(access?.admin, links[1].href);
 }
 
 export function DemoSuccessActions({

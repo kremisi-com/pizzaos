@@ -5,12 +5,17 @@ import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import "./globals.css";
 import { deployedDestinations } from "../src/features/showcase/destinations";
+import { isSandbox, sandboxRoutingValid } from "../src/features/showcase/sandbox";
 import { landingMetadata, landingViewport } from "./seo";
 
 // Next loads the layout while collecting page data, before aliases can move.
-if (process.env.VERCEL_ENV === "production") deployedDestinations();
+if (isSandbox()) {
+  if (!sandboxRoutingValid()) throw new Error("Destinazioni landing Sandbox non verificate.");
+} else if (process.env.VERCEL_ENV === "production") deployedDestinations();
 
-export const metadata: Metadata = landingMetadata;
+export const metadata: Metadata = isSandbox()
+  ? { title: "Accesso demo", robots: { index: false, follow: false }, referrer: "origin" }
+  : landingMetadata;
 export const viewport: Viewport = landingViewport;
 
 interface RootLayoutProps {
@@ -23,12 +28,11 @@ export default function RootLayout(props: RootLayoutProps): ReactElement {
   return (
     <html lang="it">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
+        {!isSandbox() && <>
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+          <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap" />
+        </>}
       </head>
       <body
         className={getThemeClass(surface)}

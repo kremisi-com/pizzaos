@@ -1,3 +1,20 @@
+.standalone {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 4vw, 48px);
+  background: var(--color-bg-soft) url("/brand/pattern.svg") center / 600px;
+}
+
+.standalone .modal::before {
+  content: "";
+  display: block;
+  width: 140px;
+  height: 32px;
+  margin-bottom: 24px;
+  background: url("/brand/logo-horizontal-color.svg") left center / contain no-repeat;
+}
+
 .backdrop {
   position: fixed;
   inset: 0;
