@@ -186,6 +186,13 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
       priority: i < 28 ? "P0" : i < 59 ? "P1" : "Futuro", status: i < 59 ? "In corso" : "Condizionale",
       owner: "qa", collaborators: ["tech"]
     }));
+    for (const index of [1, 2, 3, 39]) {
+      tasks[index] = { ...tasks[index], status: "Completata", dependencies: "—" };
+    }
+    tasks[4] = { ...tasks[4], title: "Collaudare telefono fino all'ordine", dependencies: "T002,T003,T004",
+      criterion: "Codici ricevuti, scadenze/cooldown verificati; nuovo telefono salvato solo con prova valida; checkout accessibile." };
+    tasks[40] = { ...tasks[40], title: "Sviluppare smistamento e lavorazione per reparto", dependencies: "T040",
+      criterion: "Instradamento cucina/bar/forno e avanzamento indipendente persistenti, coerenti con l'ordine." };
     const before = await readAgentReports(pool, reader);
     const input = { expected: (await read()).version, modifiedAt: "2026-01-01T10:00:00.000Z", tasks };
     expect((await call("agents_roadmap_sync", input, "b".repeat(64))).statusCode).toBe(403);
@@ -203,7 +210,9 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     await expect(execution(pool, { ...reader, id: "other" })).rejects.toMatchObject({ code: "forbidden" });
     const empty = await execution(pool, reader);
     expect(empty.history).toEqual([]);
-    const grant = { action: "authorize" as const, id: "T001", scope: empty.tasks[0].scope, expected: 0, operation: randomUUID() };
+    const grant = { action: "authorize" as const, id: "T041", scope: empty.tasks[40].scope, expected: 0, operation: randomUUID() };
+    await expect(execution(pool, reader, { ...grant, id: "T001", scope: empty.tasks[0].scope }))
+      .rejects.toMatchObject({ code: "revision_conflict" });
     expect((await call("agents_execution", { change: grant })).json().result.isError).toBe(true);
     expect((await invoke("agents_execution", {})).tasks).toEqual([]);
     const granted = await Promise.allSettled([execution(pool, reader, grant), execution(pool, reader, grant)]);
@@ -233,8 +242,8 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     expect((await permits()).statusCode).toBe(403);
     await execution(pool, reader, { action: "resume", expected: 6, operation: randomUUID() });
     expect((await permits()).statusCode).toBe(204);
-    const edited = { ...tasks[0], owner: "product", collaborators: [], title: "Altro", priority: "P1", status: "Completata" };
-    const change = { expected: imported.version, modifiedAt: "2026-01-02T10:00:00.000Z", tasks: [...tasks.slice(1), edited] };
+    const edited = { ...tasks[40], owner: "product", collaborators: [], title: "Altro", priority: "P1", status: "Completata" };
+    const change = { expected: imported.version, modifiedAt: "2026-01-02T10:00:00.000Z", tasks: [...tasks.filter(task => task.id !== edited.id), edited] };
     const attempt2 = randomUUID();
     await agentRun(pool, reader, (await agentRun(pool, reader))?.id);
     expect((await invoke("agents_claim", { attempt: attempt2 })).report.tasks).toEqual(tasks);
@@ -270,6 +279,16 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
     expect((await sync({ ...late, expected: latestVersion })).state).toBe("invalid");
     expect((await read()).version).toBe(latestVersion);
     // Independent edits coexist, competing owners cannot both save the same revision.
+    const mixed = (await execution(pool, reader)).tasks.find(row => row.task.id === "T005");
+    if (mixed?.delegation?.kind !== "mixed") throw Error("T005");
+    await execution(pool, reader, { action: "authorize", id: mixed.task.id, scope: mixed.scope,
+      expected: mixed.revision, operation: randomUUID() });
+    const publisher = await invoke("agents_execution", {});
+    expect(publisher.tasks).toContainEqual(expect.objectContaining({
+      task: expect.objectContaining({ id: "T005", criterion: mixed.delegation.criterion, readOnly: true })
+    }));
+    expect(JSON.stringify(publisher.tasks)).not.toContain(mixed.task.criterion);
+    expect(JSON.stringify(publisher.tasks)).not.toContain(mixed.delegation.human);
     const plan = (await execution(pool,reader)).planning;
     const save = { action:"vision" as const, expected:0, vision:{ ...plan.vision,priorities:"Prima priorità" } };
     expect((await call("agents_execution",{ change:{ ...save,operation:randomUUID() } })).json().result.isError).toBe(true);

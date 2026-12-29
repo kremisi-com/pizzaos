@@ -17,3 +17,11 @@
 .item { padding: 8px 14px; background: var(--pizzaos-color-background-accent); margin: 6px 0; font-size: .93rem; border-radius: 10px; }
 .item .row { margin: 6px 0; }
 .item button { margin: 6px 0; display: block; }
+.delegation { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 6px 0 0 18px; font-size: .88rem; font-weight: 400; }
+.delegation strong { font-weight: 600; color: var(--pizzaos-brand-navy); background: #e4eef3; padding: 3px 9px; border-radius: 6px; }
+.delegation strong[data-kind="human"] { background: #f7e8d7; color: #794212; }
+.delegation strong[data-kind="agent"] { background: #dcefe5; color: #14583e; }
+.panel .filter { display: inline-flex; gap: 8px; align-items: center; margin: 0 16px; }
+.panel .filter input { margin: 0; width: 18px; height: 18px; }
+button.authorize { border: 0; border-radius: 10px; padding: 10px 16px; font: inherit; background: var(--pizzaos-brand-navy); color: white; font-weight: 600; }
+button.authorize:disabled { opacity: .6; cursor: wait; }

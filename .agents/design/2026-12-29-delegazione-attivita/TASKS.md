@@ -1,0 +1,3 @@
+- [x] **checkout-api**: classificazione, consenso e proiezione del criterio per il publisher.
+- [x] **admin**: indicazioni e autorizzazione condivise fra Autorizza e Attività.
+- [x] **verifiche**: prove di contratto e browser, documentazione e copertura MCP.

@@ -6,7 +6,24 @@ F20 e F26. Il servizio Checkout API gestisce registrazioni, canoni, Stripe Conne
 
 Nel pilota il SuperAdmin abilitato gestisce Vision, Roadmap ed Esecuzione autonoma.
 Il foglio conserva i propri incarichi da autorizzare singolarmente. Le nuove
-proposte degli agenti vivono nel pannello. Solo il lettore SuperAdmin designato
+proposte degli agenti vivono nel pannello.
+
+In Autorizza e nella scheda Attività dell’ultimo rapporto, la riga indica
+Richiede intervento umano, Mista o Delegabile. Il filtro Delegabili ora mostra
+solo gli incarichi autorizzabili con prerequisiti risolti e coda disponibile.
+Per la cronologia o una versione diversa da quella corrente la scheda resta
+in sola lettura. Le due viste usano lo stesso comando, la stessa ricevuta e
+la stessa coda. La risposta di Checkout API prevale sullo stato del rapporto.
+
+Per le attività miste il lettore vede entrambi i criteri. Il publisher riceve
+unicamente la verifica locale in sola lettura. L’esito conclude quella parte
+nel registro di esecuzione. La prova umana resta necessaria e le dipendenze
+seguono il completamento nel foglio. T004 richiede configurazione umana.
+T005 attende T004 e permette solo la verifica locale di scadenze e attese.
+T032 attende T013 e T014. Le modifiche ai requisiti rendono inefficace il
+consenso precedente. [Contratto](../../design/2026-12-29-delegazione-attivita/design.md).
+
+Solo il lettore SuperAdmin designato
 può salvare obiettivi, priorità, vincoli e quote. Vision e limiti usano bozze
 separate. Una risposta persa viene riconciliata con la ricevuta, un conflitto
 mantiene la bozza da annullare o riesaminare. Una nuova Vision ferma gli avvii

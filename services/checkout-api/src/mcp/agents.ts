@@ -54,7 +54,18 @@ export function registerAgentMcp(app: FastifyInstance, pool: Pool, emails: strin
         inputSchema: z.strictObject({ change: workInput.optional() })
       }, async ({ change }) => {
         const state = await execution(pool, publisher, change);
-        return answer({ ...state, tasks: state.tasks.filter(t => t.current) });
+        const tasks = state.tasks.filter(row => row.current).map(row => {
+          const { delegation, ...assignment } = row;
+          if (!delegation || delegation.kind === "human") return assignment;
+          const readOnly = delegation.kind === "mixed" || delegation.readOnly;
+          const task = { ...row.task, readOnly };
+          if (delegation.kind === "mixed") {
+            task.title = "Verifica locale in sola lettura";
+            task.criterion = delegation.criterion;
+          }
+          return { ...assignment, task };
+        });
+        return answer({ ...state, tasks });
       });
       if (releaseTarget === "pilot") server.registerTool(AGENT_TOOLS[6], { inputSchema: contactInput },
         async input => answer(await pcPower(pool, publisher, input)));

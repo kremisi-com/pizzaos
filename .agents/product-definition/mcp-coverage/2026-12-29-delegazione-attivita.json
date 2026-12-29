@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Delega degli incarichi del pilota",
+      "reason": "Solo il publisher privato riceve il perimetro consentito e la modalità di esecuzione. Per gli incarichi misti riceve solo la verifica locale in lettura. Il SuperAdmin autorizza dal pannello. Nessun comando operatore o cliente.",
+      "coverage": "exposed",
+      "tools": [
+        "agents_execution"
+      ],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/agents.module.css",
+          "digest": "5d09e70c8ed51a30a1f175038f0390354d90ae54d5394e1e8fcea51203b6afdb"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/agents.tsx",
+          "digest": "7b5a882adeef37208aa52926d7f7fe473a960d4cd992d64a04c9601432f0a793"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/delegation.tsx",
+          "digest": "b59a16f608e6374b7123c3522c5b3f041c0408be9b1c2e04c315561dba868df9"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/execution.module.css",
+          "digest": "557469451f2efc0e8c12f05a51bb687e0cb6f2089268ced31a6c6d2cf6bfeb3f"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/execution.tsx",
+          "digest": "116e1a66b937241679907f2bf3bf3d1c5c4aa2b635dd7420354ba99dcedf9c37"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "a60a453f5f24715130d724d4b517797d305e42a1a3a077163624271413a558fe"
+        },
+        {
+          "path": "packages/domain/src/execution.ts",
+          "digest": "399f9ea787a9d14f45603c2ec6ac2c94aacdbfa71b9a2a10a820eee691b9e67d"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/agents.ts",
+          "digest": "72a9ade99b6b69b47812d062264f9176a8008cb476da465a005abe0f9dcd5ba8"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/execution-delegation.ts",
+          "digest": "b0d59359b0d84aa94444231cc570f4a16933c6da44765d5635607aa825c872d0"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/execution-policy.ts",
+          "digest": "300a3eb77c8c1bc38e75fdfdd1a4533177341294ca941eb74c4b6e34ba68aaf1"
+        }
+      ]
+    }
+  ]
+}

@@ -571,6 +571,11 @@ function RefreshButton() {
 export function RestaurantPlatformScreen({ section, selected = "", demo, integrations, marketing }: { section: PlatformSection; selected?: string; demo?: string; integrations?: ReactNode; marketing?: ReactNode }) {
   const independent = section === "agents" || section === "integrations" || section === "marketing";
   const { view, reading, readError, api, actorId, revokeAgentAccess } = usePlatform();
+  const agentBoard = <>
+    {view?.sentryPilot && api.power && <PcPowerPanel control={api.power} onDenied={revokeAgentAccess} />}
+    <AgentsOverview read={api.agentReports} control={api.agentRun} onDenied={revokeAgentAccess}
+      sentry={view?.sentryPilot && api.sentry ? <SentryPanel control={api.sentry} onDenied={revokeAgentAccess} /> : undefined} />
+  </>;
   return <div className={consoleStyles.shell}>
     <aside className={consoleStyles.sidebar}>
       <BrandLogo src={BRAND_ASSETS.logo} width={156} />
@@ -594,10 +599,8 @@ export function RestaurantPlatformScreen({ section, selected = "", demo, integra
       {section === "agents" && (readError ? <p role="alert">{readError}</p> :
         reading ? <p role="status">Verifica accesso…</p> :
         view?.canReadAgents ? <div key={actorId}>
-          {view.sentryPilot && api.execution && <ExecutionPanel control={api.execution} onDenied={revokeAgentAccess} />}
-          {view.sentryPilot && api.power && <PcPowerPanel control={api.power} onDenied={revokeAgentAccess} />}
-          <AgentsOverview read={api.agentReports} control={api.agentRun} onDenied={revokeAgentAccess}
-            sentry={view.sentryPilot && api.sentry ? <SentryPanel control={api.sentry} onDenied={revokeAgentAccess} /> : undefined} /></div> :
+          {view.sentryPilot && api.execution ?
+            <ExecutionPanel control={api.execution} onDenied={revokeAgentAccess}>{agentBoard}</ExecutionPanel> : agentBoard}</div> :
         <p role="alert">Accesso riservato.</p>)}
       {!independent && readError && <p className={styles.error} role="alert">{readError}</p>}
       {!independent && reading && <p role="status" className={view && !readError ? consoleStyles.visuallyHidden : undefined}>Aggiornamento dati…</p>}
