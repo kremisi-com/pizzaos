@@ -1,5 +1,25 @@
 # @pizzaos/admin
 
+## Sandbox operativa
+
+Su admin.sandbox.pizzaos.app e rider.sandbox.pizzaos.app il profilo
+operativo richiede target sandbox, ambiente test, PIZZAOS_SANDBOX_MODE=operational,
+PIZZAOS_APP_ORIGIN e PIZZAOS_RIDER_ORIGIN HTTPS esatti, servizio
+https://api.sandbox.pizzaos.app, segreto proxy dedicato e nessun dominio ordini.
+Da Pilot il SuperAdmin usa il selettore Sandbox quando copyDestinations
+include sandbox. Il POST sandbox-access restituisce un invito personale.
+Nella dashboard Sandbox il SuperAdmin genera gli inviti nominativi per
+gestionale, rider e cliente, da condividere privatamente. Un nuovo tentativo
+con la stessa bozza nella pagina riusa requestId. I ruoli della sede
+restano separati. Il riscatto avviene solo premendo Entra su /invito.
+La verifica delle copie verso produzione resta nella sede di origine.
+
+In Sandbox la coda ordini e le consegne si aggiornano ogni dieci secondi
+con pagina visibile e al ritorno in primo piano. Il controllo non ricarica
+il catalogo in modifica.
+
+## Build demo separata
+
 Su `admin.sandbox.pizzaos.app` la modalità `PIZZAOS_SANDBOX_MODE=demo`
 richiede target `sandbox`, ambiente `test`, origine Admin esatta, API
 `https://api.sandbox.pizzaos.app` e segreto proxy dedicato. Nessuna origine

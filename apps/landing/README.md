@@ -1,5 +1,14 @@
 # @pizzaos/landing
 
+## Sandbox operativa
+
+Con target sandbox, ambiente test, PIZZAOS_SANDBOX_MODE=operational e
+PIZZAOS_SERVICE_URL=https://api.sandbox.pizzaos.app la home su
+sandbox.pizzaos.app indica come usare gli inviti e offre i tre ingressi
+alle sessioni esistenti. Il modulo e l’invio demo sono disabilitati.
+
+## Pilot
+
 Su pilot.pizzaos.app il server seleziona gli ingressi Pilot per demo,
 registrazione e anteprima. Le richieste al CMS usano l'autorità canonica
 del pilota. [Ingressi](../../.agents/product-definition/architecture/pilot-deployment.md#ingressi-permanenti-del-pilota-tecnico).

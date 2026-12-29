@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { createOrderingService } from "../ordering-service";
 import { buildOrderingApp } from "../http-app";
+import { OrderingError } from "../ordering-error";
+import { buildPrivateReceiver } from "../copy-runtime";
 import { environmentCopy, type CopyNetwork } from "./environment-copy";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { Pool } from "pg";
@@ -336,6 +338,12 @@ it.each([["pilot", "sandbox"], ["pilot", "production"], ["sandbox", "production"
     }
     const local = server(source, from);
     const remote = server(target, to);
+    if (destination === "production") {
+      await remote.app.close();
+      remote.app = buildPrivateReceiver(to);
+      expect((await remote.app.inject("/v1/pilot/session")).statusCode).toBe(404);
+      expect((await remote.app.inject({ method: "POST", url: "/v1/internal/store-copy/pilot", payload: {} })).statusCode).toBe(403);
+    }
     function wire(server: typeof local, caller: string) {
       return async (payload: { body: string; signature: string }) => {
         const response = await server.app.inject({ method: "POST", url: "/v1/internal/store-copy/" + caller, payload });
@@ -345,6 +353,22 @@ it.each([["pilot", "sandbox"], ["pilot", "production"], ["sandbox", "production"
     }
     first.peers[destination] = { key: b.publicKey, send: wire(remote, origin) };
     last.peers[origin] = { key: a.publicKey, send: wire(local, destination) };
+    const invitation = { requestId: randomUUID() };
+    if (destination === "sandbox") {
+      const url = "https://admin.sandbox.pizzaos.app/invito#token=test";
+      last.issue = async (actor, id) => {
+        expect(actor.email).toBe(admin);
+        expect(id).toBe(invitation.requestId);
+        return { url };
+      };
+      await expect(from.invite("11", invitation)).rejects.toThrow();
+      await expect(from.invite("10", invitation)).resolves.toEqual({ url });
+      last.release = "b".repeat(40);
+      await expect(from.invite("10", invitation)).rejects.toThrow();
+      last.release = release;
+      last.issue = async () => { throw new OrderingError("revision_conflict", "Invito scaduto"); };
+      await expect(from.invite("10", invitation)).rejects.toMatchObject({ code: "revision_conflict" });
+    } else await expect(from.invite("10", invitation)).rejects.toThrow();
     const draft = { destination, options, name: "Copia", mode: "preview" };
     const send = (body: unknown) => from.start("10", "demo", body);
     await expect(from.start("11", "demo", draft)).rejects.toThrow();

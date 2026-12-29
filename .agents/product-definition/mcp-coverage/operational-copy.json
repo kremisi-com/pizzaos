@@ -1,0 +1,189 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Copia operativa e accessi riservati in Sandbox",
+      "coverage": "panel",
+      "tools": [],
+      "reason": "L'identità verificata del SuperAdmin e la selezione esplicita nel pannello autorizzano i trasferimenti. Inviti, sessioni e contanti simulati restano nelle rispettive superfici Sandbox senza accesso MCP. La Produzione riceve solo richieste private firmate.",
+      "changes": [
+        {
+          "path": "apps/admin/app/api/pilot/[...path]/route.ts",
+          "digest": "6df3fb338a9b90603005e87c3abf06b7e569d44d3aeb6940a7db0f0afbf2e293"
+        },
+        {
+          "path": "apps/admin/app/invito/page.tsx",
+          "digest": "1e8439aa37736a61799fc3d42cabd7bed8423931739ed8b31a91629bb5afcb30"
+        },
+        {
+          "path": "apps/admin/app/layout.tsx",
+          "digest": "7d283f28f00150cbcd2d2226f24b33e19bd721cce124dd4b5b2e0c321eb8527b"
+        },
+        {
+          "path": "apps/admin/app/page.tsx",
+          "digest": "aaef464e99e84a7adf868411a60451ce369795db0e1991585e9bf16223a87374"
+        },
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "bd71a1e8db3ba739915b3914d5fb6577fa1d5eebcaffdfa85ff59ee1dd3e7187"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-access.ts",
+          "digest": "ef92a678621e616aa3e5b91b0c446230cc955a44fdffa67e89dbfe38f5374b82"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-board-shell.tsx",
+          "digest": "7550feef5684545d988216748fb484010f66fee61a316bd4537e8d1819bbc174"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-page.tsx",
+          "digest": "f1c1a9d0bd215d6afce37a72693b6c5349a17e5b2f40e9afad1ce86fa6d009c1"
+        },
+        {
+          "path": "apps/admin/src/composition/rider-shell.tsx",
+          "digest": "285290d79368bff73e1db714d26dd3b7c5f98742a57bb9a73de46908ec2095e3"
+        },
+        {
+          "path": "apps/admin/src/composition/session-mode.ts",
+          "digest": "e4a4032ee5da145fe4a34f0237f67e333a108b1647b85d001f5819652d2b978e"
+        },
+        {
+          "path": "apps/admin/src/composition/use-pilot-updates.ts",
+          "digest": "7bc85215b224bc642b1d4494a047ef77b513721faf06866afb82024e309b28fe"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/duplicate-store.tsx",
+          "digest": "3945416668d5859cb866b6cbe4e03a39a7f5a56027e74f63c3c567b7acf6b27e"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform-environment.tsx",
+          "digest": "c1540e6a7f6c17b2aebbcff0a6b48735e3f9737ed97883bf2bc61df18c1e7e69"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "9eb8a7430ae4622c25425e2f4bde6955d642314defdb913c1d61adba4a688e30"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/sandbox-invite.module.css",
+          "digest": "c3bfcc9a7a7142283b7e60a9a66d08ac636be40ac525e8b19cb0fa454a16b28b"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/sandbox-invite.tsx",
+          "digest": "b42debe33d021ebb3ca7e374af5555a42bc4ffb79b0bdb34811b4bc9cfb4c5b7"
+        },
+        {
+          "path": "apps/admin/src/features/rider-deliveries/rider-deliveries-screen.tsx",
+          "digest": "8f1ca0539611b11d86a4d7efbcfc52cc8159ee5dbbf812ec57f7adb1fe6abb8d"
+        },
+        {
+          "path": "apps/client/app/api/pilot/[...path]/route.ts",
+          "digest": "e044713483642fe766cabf8f1d46a646d4da0c07b7359a86bf0fd46c6e168cee"
+        },
+        {
+          "path": "apps/client/app/invito/page.tsx",
+          "digest": "be9a1f97a120a036959b2f3fc281e662a45e1655354e089753bf63394105f1c5"
+        },
+        {
+          "path": "apps/client/app/layout.tsx",
+          "digest": "06fd634a8fd30c90eae8375b4ffa43fb48e8a0a18bf5b11d35bde53bd14295ef"
+        },
+        {
+          "path": "apps/client/app/page.tsx",
+          "digest": "9e07e9678f5cdf5a96eed647161178e591a024b1a2917170057386cdb9b642ce"
+        },
+        {
+          "path": "apps/client/src/composition/individual-ordering-shell.tsx",
+          "digest": "6cc2cdd79b76f1a0a9071d1dfecb3db69903d8a3e06f60cdf80f9ae9755d0aa1"
+        },
+        {
+          "path": "apps/client/src/composition/session-mode.ts",
+          "digest": "34bb2838a06bb620dcc57b227099d86d2f58f7fe324b369efbe590314a3ababe"
+        },
+        {
+          "path": "apps/client/src/composition/use-customer-order-updates.ts",
+          "digest": "764da73cccf2c220321bfa7d5b2b7c024e6c73ca5289828c288a4a46981e1b9c"
+        },
+        {
+          "path": "apps/client/src/composition/use-pilot-updates.ts",
+          "digest": "37cd9887933d031d86ae309e9492ae2ded786c048abff4294795dfba50ecc862"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "2b67dfc5d73d951e903707303746b8cb14b810895c27d8d1d333aeabad425654"
+        },
+        {
+          "path": "apps/landing/app/layout.tsx",
+          "digest": "632dc44ca6822b19092f15ff2760aecd9fb3530685e5eabea901e3135554508d"
+        },
+        {
+          "path": "apps/landing/app/page.tsx",
+          "digest": "1e244e5143340c004635cd8dcbcf1572cc9b7410fa77cea88452be9e5b191bf1"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/sandbox.ts",
+          "digest": "03d6a6c0a47d09376cdb5442a0840d78991d51a3871b16db91725b07e707ecd5"
+        },
+        {
+          "path": "packages/domain/src/sandbox-demo.ts",
+          "digest": "431128350bbed3f183a50e73af94061eae8ed53763b20860a39aea41759f9356"
+        },
+        {
+          "path": "packages/realtime/src/react.ts",
+          "digest": "82b00935f76ec804670e5aa8d26459d41da873cdd191afb0515fd36ab85b6e22"
+        },
+        {
+          "path": "packages/ui/src/card-and-button.tsx",
+          "digest": "94b3c8123f1835d12d5480b739caa57e7557ac98bd8759cafcfd3802e7b4c980"
+        },
+        {
+          "path": "packages/ui/src/index.tsx",
+          "digest": "0f7f7c94d7f3882055b484c6b203a7d6664637697e0cd54be7d55152b269e876"
+        },
+        {
+          "path": "packages/ui/src/private-invitation.tsx",
+          "digest": "5e675b2cc9b4c1e2a5291cd04f2857eec50778629708b5285baf613ddd7a0e2b"
+        },
+        {
+          "path": "services/checkout-api/src/copy-runtime.ts",
+          "digest": "3e1d2dce0a96c20f71158d5122219baaaece388f17379e696f384eacdeeb868e"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/initialization-command.ts",
+          "digest": "3cff064e7192f562943ed8b71a2867edda33812566efc640c7edfe8b1c84f085"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/initialization.ts",
+          "digest": "e68fdfdeb138d0efeefe31a0031145bab3453d5c80441da984bd9dbe65bbe979"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "89dca98f90379b1c3ca9261bc034ea356bbdd1afa98045616e0f2459a76d1596"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "206f7f74702af367dcceaaa9f76c679a097691135639773b6031a7f3f8f46ef3"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "b2868cbadcdf837a76e19a3fb91955c1fb6c853014fefcd256f37cc31c42abde"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/copy-network.ts",
+          "digest": "fb68a67f371155ac554d3529c23e3ba08bc62326cf5b18a77a26e2505732bd65"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/environment-copy.ts",
+          "digest": "9f722da7a7c59d9c12b4d5f2472deb923fbc4885aa04aa9525e9c09cb77f2186"
+        },
+        {
+          "path": "services/checkout-api/src/sandbox-invites.ts",
+          "digest": "12f222e5ef9eca5a0ac04a60577fd6151c2f52b2cfc5a6a487c71f43442f696f"
+        },
+        {
+          "path": "services/checkout-api/src/sandbox-operational.ts",
+          "digest": "edc653d580bab76dcf7b2f213648242a4d0a64a6cd659083297d209cff7a949b"
+        }
+      ]
+    }
+  ]
+}

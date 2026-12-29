@@ -150,12 +150,13 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
   const scopes: UpdateScope[] = sharedContext && contextEpoch === epoch ? [{ kind: "customer", id: "self" }] : [];
   if (selectedStoreId && contextEpoch === epoch) scopes.push({ kind: "public-store", id: selectedStoreId });
   if (activeGroup?.role !== "visitor" && activeGroup?.id) scopes.push({ kind: "group", id: activeGroup.id });
+  const [orderPoll, setOrderPoll] = useState(0);
   const updateState = usePilotUpdates(scopes, signals => {
     data.invalidate(signals);
     setRefreshVersion(value => value + 1);
     const modeChanged = signals.some(signal => ["context", "groups", "access"].includes(signal.topic));
     if (!signals.length || modeChanged) requestContext(false);
-  });
+  }, () => setOrderPoll(value => value + 1));
   const connection = updatesMessage(updateState);
   const history = view === "menu" && (hash === "#i-tuoi-ordini" || hash.startsWith("#ordine-"));
   const contextFeedback = contextError ? <div role="alert"><p>{contextError}</p><button type="button" onClick={() => requestContext(true)}>Riprova</button></div>
@@ -164,7 +165,7 @@ export function IndividualOrderingShell({ storefront, view = "menu" }: { storefr
   if (contextEpoch !== epoch) return contextError ? contextFeedback : <PizzaLoading label="Caricamento del carrello…" />;
   if (contextError && !sharedContext) return contextFeedback;
   if (!sharedContext || !modificationLoaded) return <PizzaLoading label="Caricamento del carrello…" />;
-  const individual = <>{contextFeedback}<IndividualOrderingScreen key={`${epoch}-${view}-${cartGeneration}-${view === "checkout" ? hash : ""}`} preferredStoreId={selectedStoreId} initialData={contextEpoch === epoch ? resumedData?.initialData : undefined} contextReady={contextReady} view={view} api={api} contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} refreshVersion={refreshVersion} connection={connection} storefront={storefront} onStoreChanged={storeChanged} menuTelemetryApi={menuTelemetryApi} /></>;
+  const individual = <>{contextFeedback}<IndividualOrderingScreen orderPoll={orderPoll} key={`${epoch}-${view}-${cartGeneration}-${view === "checkout" ? hash : ""}`} preferredStoreId={selectedStoreId} initialData={contextEpoch === epoch ? resumedData?.initialData : undefined} contextReady={contextReady} view={view} api={api} contactApi={contactApi} promotionsApi={promotionsApi} storePromotionsApi={storePromotionsApi} preferencesApi={preferencesApi} pushApi={pushApi} refreshVersion={refreshVersion} connection={connection} storefront={storefront} onStoreChanged={storeChanged} menuTelemetryApi={menuTelemetryApi} /></>;
   if (view === "checkout" && (hash.startsWith("#ordine-") || hash.startsWith("#ritorno-ordine="))) return individual;
   if (modificationError) return <div role="alert"><p>{modificationError}</p><button type="button" onClick={() => setModificationRetry(value => value + 1)}>Riprova</button></div>;
   if (modification && !history) return <>{contextFeedback}<OrderModificationScreen key={`${epoch}-${modification.id}-${view}`} api={api} draft={modification} view={view}

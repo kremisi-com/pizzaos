@@ -38,9 +38,11 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
     : !host && process.env.PIZZAOS_ORDERING_DOMAIN ? "unassigned" : "ready";
   const jar = await cookies();
   const demo = site === "ready" && !host?.storefront && await getExperienceMode(requestHeaders, jar.toString()) === "demo";
-  const sandbox = sandboxMode(requestHeaders) !== "off";
-  if (sandbox && !demo) redirect(sandboxDemoOrigins.landing);
-  const session = sandbox && jar.get("__Host-pizzaos.demo-session")?.value;
+  const mode = sandboxMode(requestHeaders);
+  const sandbox = mode !== "off";
+  const invitation = mode === "operational" && requestHeaders.get("x-pizzaos-invitation") === "1";
+  if (mode === "blocked" || (mode === "demo" && !demo)) redirect(sandboxDemoOrigins.landing);
+  const session = mode === "demo" && jar.get("__Host-pizzaos.demo-session")?.value;
   const scope = session ? createHash("sha256").update("sandbox-view:" + session).digest("hex") : undefined;
 
   const themeStore = !demo && site === "ready" && host?.storefront ? await getOrderingSiteIdentity(host.origin, requestHeaders) : undefined;
@@ -50,6 +52,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
     <html lang="it">
       <body
         className={getThemeClass(surface)}
+        data-sandbox-operational={mode === "operational" ? "1" : undefined}
         data-sandbox-demo={scope}
         style={{
           ...(getClientThemeStyleVariables(themeStore?.clientPalette) as CSSProperties),
@@ -58,8 +61,8 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
           flexDirection: "column"
         }}
       >
-        <OrderingDataProvider enabled={!demo && site === "ready"}>
-        <ClientThemeProvider enabled={!demo && site === "ready"} initialStore={themeStore}>
+        <OrderingDataProvider enabled={!invitation && !demo && site === "ready"}>
+        <ClientThemeProvider enabled={!invitation && !demo && site === "ready"} initialStore={themeStore}>
         {demo && <aside className={demoStyles.banner} aria-label="Modalità demo"><p><strong>Modalità demo</strong> · Dati fittizi e pagamenti simulati</p><SignOutButton /></aside>}
         <main style={{ flex: 1 }}>
           <div data-client-route style={{ display: "contents" }}>
@@ -72,7 +75,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
           <PageLoadingPresentation />
         </main>
         <PoweredBy source={site === "ready" && host?.storefront ? new URL(host.origin).hostname : undefined} demo={demo} sandbox={sandbox} />
-        {site === "ready" && <BottomNav live={!demo} />}
+        {!invitation && site === "ready" && <BottomNav live={!demo} />}
         </ClientThemeProvider>
         </OrderingDataProvider>
         {!sandbox && <><GoogleTag /><MicrosoftClarity /></>}

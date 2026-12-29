@@ -1,0 +1,29 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { middleware } from "../../middleware";
+
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+const origin = "https://client.sandbox.pizzaos.app";
+
+it("richiede una sessione valida anche sul dominio generale, senza wildcards", async () => {
+  vi.stubEnv("PIZZAOS_RELEASE_TARGET", "sandbox");
+  vi.stubEnv("PIZZAOS_ENVIRONMENT", "test");
+  vi.stubEnv("PIZZAOS_SANDBOX_MODE", "operational");
+  vi.stubEnv("PIZZAOS_APP_ORIGIN", origin);
+  vi.stubEnv("PIZZAOS_SERVICE_URL", "https://api.sandbox.pizzaos.app");
+  vi.stubEnv("PIZZAOS_PROXY_SECRET", "s".repeat(32));
+  const read = vi.fn().mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(Response.json(null)).mockResolvedValueOnce(Response.json({ user: { id: "test" } }));
+  vi.stubGlobal("fetch", read);
+  const visit = (path: string, host = new URL(origin).host) =>
+    middleware(new NextRequest(origin + path, { headers: { host, cookie: "session=1" } }));
+  expect((await visit("/poc")).status).toBe(404);
+  expect((await visit("/invito", "roma.sandbox.pizzaos.app")).status).toBe(404);
+  expect((await visit("/invito")).status).toBe(200);
+  const failure = await visit("/ordina");
+  expect(failure.status).toBe(503);
+  expect(failure.headers.has("location")).toBe(false);
+  expect(await failure.text()).toContain("Controlla la sessione");
+  expect((await visit("/ordina")).headers.get("location")).toBe(origin + "/invito");
+  expect((await visit("/ordina")).status).toBe(200);
+  expect(read).toHaveBeenCalledTimes(3);
+});

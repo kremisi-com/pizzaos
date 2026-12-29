@@ -15,7 +15,7 @@ export default async function AdminPage(): Promise<ReactElement>
   const requestHeaders = await headers();
   if (host?.surface === "rider") return <OperationalPage surface="rider"><RiderShell /></OperationalPage>;
   if (host && await getExperienceMode(requestHeaders, (await cookies()).toString(), host.origin) === "demo") return <AdminShell />;
-  if (sandboxMode(requestHeaders) !== "off") redirect(sandboxDemoOrigins.landing);
+  if (["demo", "blocked"].includes(sandboxMode(requestHeaders))) redirect(sandboxDemoOrigins.landing);
   return <OperationalPage surface="admin" section="operations"><IndividualOperationsShell requireSuperadminStore riderHref={riderHref(host?.origin)}
     orderingDomain={process.env.PIZZAOS_ORDERING_DOMAIN?.trim().toLowerCase()} /></OperationalPage>;
 }

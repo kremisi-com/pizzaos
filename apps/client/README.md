@@ -1,5 +1,22 @@
 # @pizzaos/client
 
+## Sandbox operativa
+
+Il profilo operativo usa client.sandbox.pizzaos.app, target sandbox,
+ambiente test, PIZZAOS_SANDBOX_MODE=operational, origine Client esatta,
+segreto proxy dedicato e API https://api.sandbox.pizzaos.app.
+Il cliente apre /invito dal link privato, conferma la maggiore età ed entra.
+Una risposta incerta richiede di verificare la sessione prima di riaprire
+il link. La sede si sceglie sul dominio generale senza wildcard o dominio
+rider. Gli ordini individuali si pagano in contanti di prova.
+
+Gli ordini si aggiornano ogni dieci secondi con pagina visibile e al
+ritorno in primo piano, senza invalidare il carrello. Se la verifica
+della sessione è temporaneamente indisponibile si può riprovare
+sulla stessa pagina senza riscattare di nuovo l’invito.
+
+## Build demo separata
+
 La demo su `client.sandbox.pizzaos.app` richiede target `sandbox`, ambiente
 `test`, `PIZZAOS_SANDBOX_MODE=demo`, origine Client esatta, segreto proxy
 dedicato e API `https://api.sandbox.pizzaos.app`. Nessun dominio ordini

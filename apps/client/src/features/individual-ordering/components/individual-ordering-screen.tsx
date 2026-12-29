@@ -86,7 +86,7 @@ export interface IndividualOrderingBootstrap {
   cart: IndividualCart;
 }
 
-export function IndividualOrderingScreen({ view = "all", api, contactApi, promotionsApi, storePromotionsApi, preferencesApi, pushApi, menuTelemetryApi, refreshVersion = 0, connection = "", storefront = false, onStoreChanged, contextReady = true, initialData, preferredStoreId }: { view?: IndividualOrderingView; api: IndividualApi; contactApi?: CustomerContactApi; promotionsApi?: PromotionsApi; storePromotionsApi?: StorePromotionsClientApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; menuTelemetryApi?: MenuTelemetryApi; refreshVersion?: number; connection?: string; storefront?: boolean; onStoreChanged?: (storeId: string) => void; contextReady?: boolean; initialData?: IndividualOrderingBootstrap; preferredStoreId?: string }) {
+export function IndividualOrderingScreen({ orderPoll = 0, view = "all", api, contactApi, promotionsApi, storePromotionsApi, preferencesApi, pushApi, menuTelemetryApi, refreshVersion = 0, connection = "", storefront = false, onStoreChanged, contextReady = true, initialData, preferredStoreId }: { orderPoll?: number; view?: IndividualOrderingView; api: IndividualApi; contactApi?: CustomerContactApi; promotionsApi?: PromotionsApi; storePromotionsApi?: StorePromotionsClientApi; preferencesApi?: FoodPreferencesApi; pushApi?: OrderPushApi; menuTelemetryApi?: MenuTelemetryApi; refreshVersion?: number; connection?: string; storefront?: boolean; onStoreChanged?: (storeId: string) => void; contextReady?: boolean; initialData?: IndividualOrderingBootstrap; preferredStoreId?: string }) {
   const contextReadyRef = useRef(contextReady);
   contextReadyRef.current = contextReady;
   const [session, setSession] = useState<IndividualSession | null>(initialData?.session ?? null);
@@ -227,9 +227,10 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     if (sending.current) quoteQueued.current = true;
   }, []);
 
-  const reloadOrders = useCallback(async () => {
+  const reloadOrders = useCallback(async (poll = false) => {
     const request = ++ordersRequest.current;
     const next = await api.orders();
+    if (poll && orderingValueSnapshot(ordersRef.current) === orderingValueSnapshot(next)) return next;
     if (request === ordersRequest.current) {
       ordersRef.current = next; setOrders(next); ordersReadyRef.current = true; setOrdersReady(true); setBenefitsRefresh(value => value + 1);
     }
@@ -285,6 +286,12 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
     void reloadOrders().catch(failure => { if (active) setError(errorText(failure)); });
     return () => { active = false; };
   }, [reloadOrders, refreshVersion, session?.actor]);
+  useEffect(() => {
+    if (!session?.actor || !orderPoll || !ordersReadyRef.current || sending.current) return;
+    let active = true;
+    void reloadOrders(true).catch(failure => { if (active) setError(errorText(failure)); });
+    return () => { active = false; };
+  }, [reloadOrders, orderPoll, session?.actor]);
 
   useEffect(() => {
     if (!api.cartPrices || !loaded || !cart.lines.length) return;

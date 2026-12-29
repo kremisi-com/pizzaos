@@ -91,9 +91,9 @@ export function DuplicateStore({ api, actorId, storeId, disabled, refresh, sourc
         ? pending : { ...route, mode: "status", requestId: pending.requestId })}>
         {result?.status === "absent" ? "Riprova" : "Verifica esito"}
       </Button>
-      {destination && source && <a target="_blank" rel="noopener noreferrer"
-        href={`https://admin.${destination === "sandbox" ? "sandbox." : ""}pizzaos.app/piattaforma/pizzerie#${new URLSearchParams({ copia: pending.requestId, origine: source, sede: storeId })}`}>
-        Verifica esito · {destination === "sandbox" ? "Sandbox" : "Produzione"}
+      {destination === "sandbox" && source && <a target="_blank" rel="noopener noreferrer"
+        href={`https://admin.sandbox.pizzaos.app/piattaforma/pizzerie#${new URLSearchParams({ copia: pending.requestId, origine: source, sede: storeId })}`}>
+        Verifica esito · Sandbox
       </a>}
     </> : editing || result?.status === "preview" ? <form onSubmit={event => {
       event.preventDefault();

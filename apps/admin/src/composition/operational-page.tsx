@@ -3,7 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { getOperationalAccess, getOperationalIdentity, type OperationalIdentity } from "./operational-access";
-import { resolveOperationalHost, type OperationalSurface } from "./operational-host";
+import { resolveOperationalHost, sandboxMode, type OperationalSurface } from "./operational-host";
 import { SignInScreen, SignOutButton } from "../features/identity/components/sign-in-screen";
 import styles from "./pilot-extensions.module.css";
 import { OperationalServiceError } from "./operational-service-error";
@@ -43,10 +43,12 @@ export async function OperationalPage({ surface, children, storeId, section, ret
     if (requireStoreAccess && (!storeId || !identity.superadmin && !identity.storeIds.includes(storeId))) redirect("/operazioni/ordini");
     return typeof children === "function" ? children(identity) : children;
   }
+  const operational = sandboxMode(await headers()) === "operational";
+  if (operational && access === "anonymous") redirect("/invito");
   // Keep the original single-host local/preview entry useful for rider-only accounts.
   if (access === "denied" && surface === "admin" && !host.separateHosts
     && await getOperationalAccess("rider", cookieHeader, host.origin) === "allowed") redirect("/rider");
-  if (access === "denied" && section === "operations" && await hasRestaurantRegistration(cookieHeader, host.origin)) redirect("/registrazione");
+  if (!operational && access === "denied" && section === "operations" && await hasRestaurantRegistration(cookieHeader, host.origin)) redirect("/registrazione");
   const label = surface === "rider" ? "rider" : "ristorante";
   if (access === "anonymous" && surface === "admin" && returnTo) return <SignInScreen returnTo={returnTo} />;
   if (access === "anonymous") return <main className={styles.panels}><h1>Accesso {label}</h1><p>Accedi con l&apos;email abilitata per questa area.</p><a href={surface === "rider" ? "/accesso?area=rider" : "/accesso"}>Accedi con Google o email</a></main>;

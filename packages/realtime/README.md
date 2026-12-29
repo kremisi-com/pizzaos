@@ -6,4 +6,6 @@ Use `createUpdatesController` for a transport-independent subscription, `connect
 
 Only scope identifiers and revision signals cross this boundary. Credentials remain in memory and are never stored in browser storage. Renewal and reconnection do not poll operational data.
 
+With explicit polling enabled, the hook skips provider subscriptions and invokes only the optional onPoll callback every ten seconds while visible, on focus, on visibility recovery and when back online. Applications own the specific authoritative reads.
+
 Verify with `pnpm --filter @pizzaos/realtime test`, `typecheck`, `lint` and `build`.

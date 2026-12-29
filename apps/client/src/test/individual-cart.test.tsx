@@ -38,6 +38,23 @@ beforeEach(() => { cleanupDom(); window.localStorage.clear(); });
 afterEach(cleanupDom);
 
 describe("contratto della vista carrello individuale", () => {
+  it("il polling degli ordini conserva quantità e note del carrello senza ricaricare il menu", async () => {
+    const { api } = fixture();
+    api.session = async () => ({ actor: { id: "cliente", name: "Cliente", email: "cliente@example.test" }, superadmin: false, storeIds: [] });
+    const orders = vi.spyOn(api, "orders");
+    const catalog = vi.spyOn(api, "catalog");
+    seed([{ productId: "pizza", quantity: 2, optionIds: [], notes: "Ben cotta" }]);
+    const rendered = renderDom(<IndividualOrderingScreen api={api} view="cart" />);
+    await domScreen.findByText("Margherita");
+    const before = persistedCart();
+    const reads = catalog.mock.calls.length;
+    rendered.rerender(<IndividualOrderingScreen api={api} view="cart" orderPoll={1} />);
+    await domWaitFor(() => expect(orders).toHaveBeenCalledTimes(2));
+    expect(catalog.mock.calls.length).toBe(reads);
+    expect(persistedCart()).toEqual(before);
+    expect(domScreen.getByText("Margherita")).toBeTruthy();
+  });
+
   it("ripristina il prezzo del carrello e chiede conferma del prezzo corrente dopo la scadenza", async () => {
     const { api, store } = fixture([{ ...pizza, priceCents: 1000 }]);
     const token = "1b67718a-26cb-4fa9-afea-e1d9cff38967";

@@ -6,9 +6,30 @@ import { resolveOperationalHost, sandboxMode } from "./src/composition/operation
 const demoPage = /^\/(?:poc(?:\/[^/]+)?)?$/;
 
 export async function middleware(request: NextRequest) {
+  const response = await routeRequest(request);
+  if (sandboxMode(request.headers) === "operational") {
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("X-Frame-Options", "DENY");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    response.headers.set("Content-Security-Policy", "connect-src 'self'; img-src 'self' data: blob:; frame-src 'none'; form-action 'self'; worker-src 'none'; script-src 'self' 'unsafe-inline'");
+  }
+  return response;
+}
+
+async function routeRequest(request: NextRequest) {
   const sandbox = sandboxMode(request.headers);
   const route = request.nextUrl.pathname;
   if (sandbox === "blocked") return new NextResponse(null, { status: 404 });
+  if (sandbox === "operational") {
+    if (route === "/invito") return NextResponse.next();
+    const origin = resolveOperationalHost(request)?.origin;
+    if (!origin) return new NextResponse(null, { status: 404 });
+    if (route.startsWith("/accesso")) return NextResponse.redirect(new URL("/invito", origin));
+    if (route !== "/" && !/^\/(?:operazioni|piattaforma|rider)(?:\/|$)/.test(route)) {
+      return new NextResponse(null, { status: 404 });
+    }
+  } else if (route === "/invito") return new NextResponse(null, { status: 404 });
   if (sandbox === "demo") {
     if (request.method !== "GET" && request.method !== "HEAD") return new NextResponse(null, { status: 404 });
     if (!demoPage.test(route) ||
@@ -53,5 +74,5 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/proposta", "/", "/accesso", "/registrazione", "/piattaforma/:path*", "/operazioni/:path*", "/rider/:path*", "/tester/rider-path",
+export const config = { matcher: ["/invito", "/proposta", "/", "/accesso", "/registrazione", "/piattaforma/:path*", "/operazioni/:path*", "/rider/:path*", "/tester/rider-path",
   "/poc/:path*", "/rider-push.js", "/oauth/:path*", "/.well-known/:path*"] };

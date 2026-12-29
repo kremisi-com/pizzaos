@@ -12,6 +12,9 @@ export function useCustomerOrderUpdates() {
     if (!signals.length || signals.some(signal => signal.topic === "delivery-tracking" || signal.topic === "access")) {
       setTrackingRefreshVersion(value => value + 1);
     }
+  }, () => {
+    setRefreshVersion(value => value + 1);
+    setTrackingRefreshVersion(value => value + 1);
   });
   return { refreshVersion, trackingRefreshVersion, connection: updatesMessage(state) };
 }

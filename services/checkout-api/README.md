@@ -421,3 +421,37 @@ senza workflow Nitro o cron. Il servizio non avvia il runtime operativo.
 Sono ammessi solo health, acquisizione del lead e sessione demo sui due
 host configurati. Il database deve essere pizzaos_sandbox sul ramo e col
 ruolo fissati. [Pubblicazione](../../.agents/product-definition/architecture/pilot-deployment.md#pubblicazione-manuale-delle-sole-demo-simulate).
+
+## Sandbox operativa e ricezione privata
+
+Per questi due profili isolati usare lo stesso SHA del Pilot verificato.
+La composizione Nitro non installa workflow o cron. Il controllo di avvio
+verifica progetto Vercel, host Neon, ruolo applicativo, database e modalità.
+La build di produzione seleziona sempre il ricevitore isolato. Senza
+PIZZAOS_COPY_RECEIVER=private il runtime di produzione resta chiuso.
+
+1. Verificare schema e privilegi col workflow commerciale verify. Per un archivio
+   nuovo verificare separatamente progetto, ramo, database e identità SuperAdmin
+   nel Pilot. Solo il proprietario sul database selezionato esegue il singolo
+   blocco SQL generato con tsx src/entity-ordering-storage/initialization-command.ts
+   e PIZZAOS_RELEASE_TARGET, PIZZAOS_VERIFIED_SUPERADMIN_EMAIL. L'output è privato.
+   Il blocco blocca le tabelle, conserva i lead, inizializza solo l'archivio vuoto
+   e verifica l'esito. In caso di timeout rileggere il controllo, il numero di
+   record, l'identità e i lead. Il retry identico vale solo prima di ogni attività.
+2. Configurare PIZZAOS_SUPERADMIN_EMAILS e PIZZAOS_COPY_PRIVATE_KEY distintamente
+   sulle API. Ogni chiave privata Ed25519 PKCS8 resta nel suo progetto.
+   Per ciascun altro ambiente configurare PIZZAOS_COPY_<AMBIENTE>_PUBLIC_KEY
+   SPKI e PIZZAOS_COPY_<AMBIENTE>_PRIVATE_ORIGIN. Le origini consentite sono
+   https://api.pilot.pizzaos.app, https://api.sandbox.pizzaos.app e
+   https://pizzaos-production-api.vercel.app. Solo Pilot e Sandbox richiedono
+   PIZZAOS_COPY_PRODUCTION_AUTOMATION per il dominio protetto di Produzione.
+3. Per Sandbox usare PIZZAOS_SANDBOX_MODE=operational sui quattro progetti,
+   PIZZAOS_ENVIRONMENT=test e PIZZAOS_RIDER_ORIGIN=https://rider.sandbox.pizzaos.app
+   solo sul gestionale. Lasciare assenti dominio ordini e integrazioni esterne.
+   Produzione usa il solo progetto API dedicato con ambiente production.
+4. Ad ogni cambio di SHA API del Pilot pubblicare dallo stesso sorgente verificato
+   con PIZZAOS_RELEASE_SHA corrispondente. Controllare i deployment senza alias
+   prima della promozione. Rifiutare SHA discordanti anche durante un ripristino.
+   Verificare rifiuto anonimo, invito dal Pilot, anteprima in ogni direzione,
+   stato ricevuta dopo conferma esplicita e ciclo in contanti in Sandbox.
+   Un ripristino dei deployment non deve azzerare l'archivio o rieseguire la demo.

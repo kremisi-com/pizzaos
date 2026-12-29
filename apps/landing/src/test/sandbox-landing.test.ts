@@ -149,3 +149,14 @@ test("anche un alias Sandbox erroneamente sul Pilot è bloccato prima del CMS o 
   expect((await postGeneric(request(), { params: Promise.resolve({ action: "leads" }) })).status).toBe(404);
   expect(save).not.toHaveBeenCalled();
 });
+
+test("la Sandbox operativa mostra gli ingressi privati e non invia richieste demo", async () => {
+  vi.stubEnv("PIZZAOS_SANDBOX_MODE", "operational");
+  vi.mocked(headers).mockResolvedValue(new Headers({ host }));
+  const page = renderToStaticMarkup(await LandingPage({ searchParams: Promise.resolve({}) }));
+  expect(page).not.toContain("<form");
+  for (const area of ["admin", "client", "rider"]) expect(page).toContain("https://" + area + ".sandbox.pizzaos.app");
+  expect(middleware(new NextRequest(origin + "/api/demo-request", { headers: { host } })).status).toBe(404);
+  expect((await POST(request())).status).toBe(403);
+  expect(save).not.toHaveBeenCalled();
+});

@@ -32,18 +32,20 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
   const surface = "admin";
   const host = await getRequestOperationalHost();
   const requestHeaders = await headers();
-  const sandbox = sandboxMode(requestHeaders) !== "off";
+  const mode = sandboxMode(requestHeaders);
+  const sandbox = mode !== "off";
   const privatePage = !sandbox && requestHeaders.get("x-pizzaos-private-page") === "1";
   const jar = await cookies();
   const demo = !privatePage && host?.surface === "admin" && await getExperienceMode(requestHeaders, jar.toString(), host.origin) === "demo";
-  if (sandbox && !demo) redirect(sandboxDemoOrigins.landing);
-  const session = sandbox && jar.get("__Host-pizzaos.demo-session")?.value;
+  if (mode === "blocked" || (mode === "demo" && !demo)) redirect(sandboxDemoOrigins.landing);
+  const session = mode === "demo" && jar.get("__Host-pizzaos.demo-session")?.value;
   const scope = session ? createHash("sha256").update("sandbox-view:" + session).digest("hex") : undefined;
 
   return (
     <html lang="it">
       <body
         className={`${getThemeClass(surface)}${demo ? ` ${demoStyles.demoBody}` : ""}`}
+        data-sandbox-operational={mode === "operational" ? "1" : undefined}
         data-sandbox-demo={scope}
         style={getThemeStyleVariables(surface) as CSSProperties}
       >
