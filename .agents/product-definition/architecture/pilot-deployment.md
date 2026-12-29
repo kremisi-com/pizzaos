@@ -100,6 +100,64 @@ Se una nuova associazione è errata, sospendere le promozioni e riconciliare
 solo quell'indirizzo con il progetto già verificato. Non spostare gli host
 storici né promuovere i progetti commerciali.
 
+### Pubblicazione manuale delle sole demo simulate
+
+Questo percorso è distinto dal runtime commerciale completo. Su
+sandbox.pizzaos.app il modulo attuale registra esclusivamente il contatto
+su pizzaos_sandbox e solo dopo la conferma apre le due demo. Inviti,
+sessioni e proxy sono dedicati. Admin e Client non hanno alcun accesso
+alle API operative. Nessun Rider, registrazione, CMS, invio, servizio di
+pagamento o processo pianificato. Non importare dati o chiavi del pilota.
+Il database contiene dati di contatto, da trattare come tali anche se gli
+ordini sono simulati. Il pannello lead del pilota non legge questi dati.
+
+1. Verificare su main il rilascio pilota e il registro per SHA e tentativo.
+   Eseguire commercial-schema.yml con source_run e source_attempt del pilota, target sandbox
+   e operation verify. In presenza di migrazioni revisionate e autorizzate,
+   prepare applica lo schema esclusivamente ai database commerciali
+   predisposti e ancora vuoti, un ambiente per esecuzione. Il controllo
+   delle tabelle, incluso lo snapshot storico, è nella stessa transazione del DDL. Nessun dato viene
+   copiato dal pilota. Dopo esito incerto usare prima verify, senza segreto
+   di migrazione. Non è una prova di pubblicazione.
+2. Per la sola pubblicazione simulata generare 32 byte casuali in memoria,
+   codificarli in esadecimale minuscolo e conservare il valore solo nel
+   processo locale dell'operatore. Avviare commercial-schema.yml con
+   operation demo, target sandbox, source_run e source_attempt del Pilot e
+   operator_id pari all'impronta SHA-256 esadecimale della stringa.
+   La concorrenza per ambiente resta acquisita dal controllo database
+   fino alla verifica online. Attendere il passo Attendi demo Sandbox.
+   Iniettare il valore locale in PIZZAOS_DEMO_OPERATOR_SESSION solo per
+   `node scripts/sandbox-demo.mjs plan <run-pilot> <run-demo>` sulla
+   revisione selezionata. Non passarlo ai deploy. Ripetere il piano prima
+   di ciascuna scrittura. Interrompere su cambio di revisione o tentativo,
+   timeout, perdita di esclusività o job terminato.
+   L'operatore autenticato controlla il profilo dei quattro progetti con
+   checkProject, inclusi ID, origini, assenza di credenziali operative e
+   separazione dei segreti. Profili sandbox/test/demo, con PIZZAOS_SANDBOX_MODE=demo.
+   I valori sensibili della firma inviti e del proxy sito devono essere
+   indipendenti e condivisi solo tra landing e API. Il proxy delle due app
+   è separato. Non includere segreti in output, bundle o registro.
+3. Eseguire da un archivio pulito del commit verificato lo staging remoto
+   Vercel con --prod --skip-domain sui soli progetti del piano. In Vercel
+   questo target indica il deployment principale del progetto Sandbox.
+   Metadati githubCommitSha e pizzaosDemo (ID e tentativo del job demo uniti
+   da trattino). Fornire lo stesso ID-tentativo in PIZZAOS_SANDBOX_RELEASE_ID
+   in build e a runtime. Controllare i quattro ID READY tramite checkDeployment.
+   Una promozione già in corso, versione cambiata o binding incerto blocca
+   il passaggio. Rileggere i target e gli alias prima e dopo ogni promozione,
+   API, Admin, Client, landing per ultima. Al primo rilascio assegnare solo i
+   quattro nomi esatti liberi, senza spostare alias o wildcard. In caso di
+   errore fermarsi e riconciliare il singolo progetto col registro precedente.
+4. Verificare TLS, `node scripts/sandbox-demo.mjs smoke` (senza nuovi
+   contatti), i dieci ingressi Pilot e le due sessioni. Il job verifica
+   anche l'identità di pubblicazione su tutti e quattro gli host. Solo dopo l'esito
+   positivo attivare PIZZAOS_SANDBOX_DEMO_AVAILABLE=enabled sull'Admin
+   pilota e ripubblicare con il normale workflow Pilot. Il flag serve solo
+   alla navigazione. Nessun passaggio di sessioni o dati.
+
+Il piano, lo smoke e le prove schema non sono sandbox-release.yml.
+Non costituiscono alcuna autorizzazione al rilascio di produzione.
+
 ### Destinazioni approvate e risorse predisposte
 
 | Destinazione | Dominio a regime | GitHub | Database | Rilascio |

@@ -1,7 +1,7 @@
 "use client";
 
 import { OrderNoteWarning, OrderNoteInput } from "@pizzaos/ui";
-import type { ClientSeed } from "@pizzaos/mock-data";
+import { browserDemoStorage, type ClientSeed, type DemoStorage } from "@pizzaos/mock-data";
 import type { OrderContact, OrderFulfillment } from "@pizzaos/domain";
 import { Badge, Button } from "@pizzaos/ui";
 import { createLocalClientApi, LOCAL_CART_ID } from "../../../composition/api/local-client-api";
@@ -58,14 +58,14 @@ interface CheckoutScreenProps
   readonly isGroupOrder?: boolean;
 }
 
-function resolveStorage(): Storage | undefined
+function resolveStorage(): DemoStorage | undefined
 {
   if (typeof window === "undefined")
   {
     return undefined;
   }
 
-  return window.localStorage;
+  return browserDemoStorage(window);
 }
 
 export function CheckoutScreen(props: CheckoutScreenProps): ReactElement

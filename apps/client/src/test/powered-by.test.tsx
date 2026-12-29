@@ -3,6 +3,12 @@ import { describe, expect, it } from "vitest";
 import { PoweredBy } from "../composition/powered-by";
 
 describe("attribuzione del footer PizzaOS", () => {
+  it("nella Sandbox torna alla landing isolata senza parametri di attribuzione", () => {
+    const container = document.createElement("div");
+    container.innerHTML = renderToStaticMarkup(<PoweredBy demo sandbox />);
+    expect(container.querySelector("a")?.href).toBe("https://sandbox.pizzaos.app/");
+  });
+
   it("apre la landing canonica con la provenienza della sede e conserva il referrer", () => {
     const container = document.createElement("div");
     container.innerHTML = renderToStaticMarkup(<PoweredBy source="roma.pizzaos.app" />);

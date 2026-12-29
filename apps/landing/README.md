@@ -4,6 +4,28 @@ Su pilot.pizzaos.app il server seleziona gli ingressi Pilot per demo,
 registrazione e anteprima. Le richieste al CMS usano l'autorità canonica
 del pilota. [Ingressi](../../.agents/product-definition/architecture/pilot-deployment.md#ingressi-permanenti-del-pilota-tecnico).
 
+## Sandbox per le demo simulate
+
+Il profilo `PIZZAOS_RELEASE_TARGET=sandbox`, `PIZZAOS_ENVIRONMENT=test`,
+`PIZZAOS_SANDBOX_MODE=demo` espone su `sandbox.pizzaos.app` il modulo
+di accesso demo con le policy esistenti. Servono in build e a runtime
+`PIZZAOS_SERVICE_URL=https://api.sandbox.pizzaos.app`,
+`LINK_CLIENT=https://client.sandbox.pizzaos.app/poc` e
+`LINK_ADMIN=https://admin.sandbox.pizzaos.app/poc`. Solo a runtime
+impostare due segreti distinti di almeno 32 caratteri,
+`PIZZAOS_SITE_PROXY_SECRET` per il salvataggio e
+`PIZZAOS_DEMO_HANDOFF_SECRET` per la firma dei pass. Nessun fallback
+alle origini o credenziali Pilot. Un host diverso o una configurazione
+non verificata impedisce l'accesso.
+
+Il modulo invia i dati e il consenso a `/api/demo-request`. La landing
+valida la richiesta della propria origine e trasmette solo il lead demo
+all'API Sandbox. Solo una conferma positiva rende disponibili le due demo
+tramite POST con pass temporanei distinti per origine. Un esito incerto
+mantiene la bozza e ripete lo stesso identificativo e i medesimi dati
+alla riprova. Nessun pass manuale, registrazione, CMS, evento marketing
+o invio email dalla landing. Test in `src/test/sandbox-landing.test.ts`.
+
 ## Purpose
 
 Landing app for PizzaOS product storytelling and primary demo entry.

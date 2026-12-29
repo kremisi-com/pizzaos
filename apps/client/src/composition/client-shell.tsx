@@ -4,7 +4,7 @@ import { getThemeClass } from "@pizzaos/brand";
 import type { Product } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { useEffect, useState, type ReactElement } from "react";
-import type { ClientSeed } from "@pizzaos/mock-data";
+import { browserDemoStorage, type ClientSeed, type DemoStorage } from "@pizzaos/mock-data";
 import { clearCartState, saveCartState } from "../features/cart/cart-model";
 import { clearGroupOrderState } from "../features/group-order/group-order-model";
 import { clearClientFeedbackState } from "../features/feedback/feedback-model";
@@ -28,12 +28,12 @@ const SLOT_FORMATTER = new Intl.DateTimeFormat("it-IT", {
   minute: "2-digit",
 });
 
-function resolveStorage(): Storage | undefined {
+function resolveStorage(): DemoStorage | undefined {
   if (typeof window === "undefined") {
     return undefined;
   }
 
-  return window.localStorage;
+  return browserDemoStorage(window);
 }
 
 export function ClientShell(): ReactElement {

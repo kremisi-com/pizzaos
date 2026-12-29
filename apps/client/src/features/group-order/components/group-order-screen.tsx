@@ -1,7 +1,8 @@
 "use client";
 
 import { getThemeClass } from "@pizzaos/brand";
-import type { ClientSeed } from "@pizzaos/mock-data";
+import { sandboxDemoOrigins } from "@pizzaos/domain";
+import { browserDemoStorage, type ClientSeed, type DemoStorage } from "@pizzaos/mock-data";
 import { useEffect, useState, type ReactElement } from "react";
 import { loadClientDemoState } from "../../../composition/client-demo-state";
 import { deriveGroupOrderSubtotalCents, getGroupOrderParticipantItems, GROUP_ORDER_CURRENT_PARTICIPANT_ID, loadGroupOrderState, removeGroupOrderItem, setGroupOrderItemQuantity, type GroupOrderState } from "../group-order-model";
@@ -10,13 +11,17 @@ import styles from "./group-order-screen.module.css";
 const GROUP_ORDER_SHARE_URL = "https://demo.pizzaos.app/gruppo/stasera-da-dividere";
 const MONEY_FORMATTER = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
-function resolveStorage(): Storage | undefined { return typeof window === "undefined" ? undefined : window.localStorage; }
+function resolveStorage(): DemoStorage | undefined { return typeof window === "undefined" ? undefined : browserDemoStorage(window); }
 
 async function copyGroupOrderLink(): Promise<boolean>
 {
   try
   {
-    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(GROUP_ORDER_SHARE_URL); return true; }
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(window.location.origin === sandboxDemoOrigins.client
+        ? sandboxDemoOrigins.client + "/group-order" : GROUP_ORDER_SHARE_URL);
+      return true;
+    }
   }
   catch { return false; }
   return false;

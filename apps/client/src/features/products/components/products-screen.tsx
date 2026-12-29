@@ -1,7 +1,7 @@
 "use client";
 
 import { getThemeClass } from "@pizzaos/brand";
-import type { ClientSeed } from "@pizzaos/mock-data";
+import { browserDemoStorage, type ClientSeed, type DemoStorage } from "@pizzaos/mock-data";
 import { PRODUCTS_MENU } from "@pizzaos/mock-data";
 import { useEffect, useState, type ReactElement } from "react";
 import { addCartItem } from "../../cart/cart-model";
@@ -59,14 +59,14 @@ interface ProductsScreenProps
   readonly initialSectionId?: string;
 }
 
-function resolveStorage(): Storage | undefined
+function resolveStorage(): DemoStorage | undefined
 {
   if (typeof window === "undefined")
   {
     return undefined;
   }
 
-  return window.localStorage;
+  return browserDemoStorage(window);
 }
 
 interface ToastState

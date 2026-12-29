@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
     env: {
       PIZZAOS_RELEASE_TARGET: process.env.PIZZAOS_RELEASE_TARGET ?? "",
       PIZZAOS_ENVIRONMENT: process.env.PIZZAOS_ENVIRONMENT ?? "",
+      PIZZAOS_SANDBOX_MODE: process.env.PIZZAOS_SANDBOX_MODE ?? "",
       PIZZAOS_SERVICE_URL: process.env.PIZZAOS_SERVICE_URL ?? "",
       LINK_ADMIN: process.env.LINK_ADMIN ?? "",
       LINK_CLIENT: process.env.LINK_CLIENT ?? "",

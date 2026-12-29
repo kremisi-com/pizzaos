@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  browserDemoStorage,
+  type DemoStorage,
   loadDemoState,
   resetDemoState,
   reseedDemoState,
@@ -83,22 +85,12 @@ function deriveNextSimulationDate(simulationCursorIso: string): Date {
   return new Date(cursorTimestamp + ORDER_SIMULATION_STEP_MS);
 }
 
-function resolveStorage(): Storage | undefined {
+function resolveStorage(): DemoStorage | undefined {
   if (typeof window === "undefined") {
     return undefined;
   }
 
-  const { localStorage } = window;
-
-  if (
-    typeof localStorage.getItem !== "function" ||
-    typeof localStorage.setItem !== "function" ||
-    typeof localStorage.removeItem !== "function"
-  ) {
-    return undefined;
-  }
-
-  return localStorage;
+  return browserDemoStorage(window);
 }
 
 const REVENUE_TODAY_LINE_PATH =

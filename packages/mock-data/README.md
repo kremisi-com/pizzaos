@@ -1,5 +1,11 @@
 # @pizzaos/mock-data
 
+Nella demo Sandbox `browserDemoStorage` separa la simulazione per scheda
+e sessione verificata. Mantiene lo stato tra pagine nella stessa sessione,
+elimina i dati della simulazione precedente all'ingresso successivo e
+ignora eventuali salvataggi tardivi. Il browser riceve solo un identificatore
+opaco, inutilizzabile per l'accesso. Nessun ripiego sullo storage permanente.
+
 ## Purpose
 
 Owns deterministic seed factories and mock simulation utilities.

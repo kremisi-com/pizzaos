@@ -6,6 +6,7 @@ export {
 } from "./seeds";
 
 export {
+  browserDemoStorage,
   getDemoStateStorageKey,
   loadDemoState,
   recoverPersistedDemoState,

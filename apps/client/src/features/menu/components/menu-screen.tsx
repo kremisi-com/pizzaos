@@ -1,7 +1,7 @@
 "use client";
 
 import { getThemeClass } from "@pizzaos/brand";
-import type { ClientSeed } from "@pizzaos/mock-data";
+import { browserDemoStorage, type ClientSeed, type DemoStorage } from "@pizzaos/mock-data";
 import { useEffect, useState, type ReactElement } from "react";
 import { loadClientDemoState } from "../../../composition/client-demo-state";
 import {
@@ -27,14 +27,14 @@ interface MenuScreenProps
   readonly isGroupOrder?: boolean;
 }
 
-function resolveStorage(): Storage | undefined
+function resolveStorage(): DemoStorage | undefined
 {
   if (typeof window === "undefined")
   {
     return undefined;
   }
 
-  return window.localStorage;
+  return browserDemoStorage(window);
 }
 
 export function MenuScreen(props: MenuScreenProps): ReactElement
@@ -51,8 +51,8 @@ export function MenuScreen(props: MenuScreenProps): ReactElement
       return;
     }
 
-    const savedDough = window.localStorage.getItem("pizzaos-selected-dough");
-    const savedBase = window.localStorage.getItem("pizzaos-selected-base");
+    const savedDough = resolveStorage()?.getItem("pizzaos-selected-dough");
+    const savedBase = resolveStorage()?.getItem("pizzaos-selected-base");
 
     if (savedDough)
     {
@@ -134,7 +134,7 @@ export function MenuScreen(props: MenuScreenProps): ReactElement
               onClick={() => {
                 setSelectedDoughId(option.id);
                 if (typeof window !== "undefined") {
-                  window.localStorage.setItem("pizzaos-selected-dough", option.id);
+                  resolveStorage()?.setItem("pizzaos-selected-dough", option.id);
                 }
               }}
               aria-checked={selectedDoughId === option.id}
@@ -166,7 +166,7 @@ export function MenuScreen(props: MenuScreenProps): ReactElement
               onClick={() => {
                 setSelectedBaseId(option.id);
                 if (typeof window !== "undefined") {
-                  window.localStorage.setItem("pizzaos-selected-base", option.id);
+                  resolveStorage()?.setItem("pizzaos-selected-base", option.id);
                 }
               }}
               aria-checked={selectedBaseId === option.id}

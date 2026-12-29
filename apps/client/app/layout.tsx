@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getThemeClass, getClientThemeStyleVariables } from "@pizzaos/brand";
 import { BottomNav } from "@/features/navigation/BottomNav";
 import { ClientApiProvider } from "@/composition/api/client-api-provider";
@@ -8,7 +9,9 @@ import { GoogleTag } from "./google-tag";
 import { MicrosoftClarity } from "./microsoft-clarity";
 import { cookies, headers } from "next/headers";
 import { getExperienceMode } from "@/composition/session-mode";
-import { checkOrderingSite, resolveClientHost, getOrderingSiteIdentity } from "@/composition/ordering-host";
+import { checkOrderingSite, resolveClientHost, getOrderingSiteIdentity, sandboxMode } from "@/composition/ordering-host";
+import { redirect } from "next/navigation";
+import { sandboxDemoOrigins } from "@pizzaos/domain";
 import { SignOutButton } from "@/features/identity/components/sign-in-screen";
 import demoStyles from "@/composition/demo-banner.module.css";
 import { ClientThemeProvider } from "@/composition/client-theme-provider";
@@ -33,7 +36,12 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
   const host = await resolveClientHost(requestHeaders);
   const site = host?.storefront ? host.site ?? await checkOrderingSite(host.origin, requestHeaders)
     : !host && process.env.PIZZAOS_ORDERING_DOMAIN ? "unassigned" : "ready";
-  const demo = site === "ready" && !host?.storefront && await getExperienceMode(requestHeaders, (await cookies()).toString()) === "demo";
+  const jar = await cookies();
+  const demo = site === "ready" && !host?.storefront && await getExperienceMode(requestHeaders, jar.toString()) === "demo";
+  const sandbox = sandboxMode(requestHeaders) !== "off";
+  if (sandbox && !demo) redirect(sandboxDemoOrigins.landing);
+  const session = sandbox && jar.get("__Host-pizzaos.demo-session")?.value;
+  const scope = session ? createHash("sha256").update("sandbox-view:" + session).digest("hex") : undefined;
 
   const themeStore = !demo && site === "ready" && host?.storefront ? await getOrderingSiteIdentity(host.origin, requestHeaders) : undefined;
   const privateOrderPage = site === "hidden" && requestHeaders.get("x-pizzaos-private-order-page") === "1";
@@ -42,6 +50,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
     <html lang="it">
       <body
         className={getThemeClass(surface)}
+        data-sandbox-demo={scope}
         style={{
           ...(getClientThemeStyleVariables(themeStore?.clientPalette) as CSSProperties),
           minHeight: "var(--client-page-min-height, 100vh)",
@@ -62,12 +71,11 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
           </div>
           <PageLoadingPresentation />
         </main>
-        <PoweredBy source={site === "ready" && host?.storefront ? new URL(host.origin).hostname : undefined} demo={demo} />
+        <PoweredBy source={site === "ready" && host?.storefront ? new URL(host.origin).hostname : undefined} demo={demo} sandbox={sandbox} />
         {site === "ready" && <BottomNav live={!demo} />}
         </ClientThemeProvider>
         </OrderingDataProvider>
-        <GoogleTag />
-        <MicrosoftClarity />
+        {!sandbox && <><GoogleTag /><MicrosoftClarity /></>}
       </body>
     </html>
   );

@@ -1,8 +1,30 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { sandboxDemoOrigins } from "@pizzaos/domain";
 import { getExperienceMode } from "./src/composition/session-mode";
-import { resolveOperationalHost } from "./src/composition/operational-host";
+import { resolveOperationalHost, sandboxMode } from "./src/composition/operational-host";
+
+const demoPage = /^\/(?:poc(?:\/[^/]+)?)?$/;
 
 export async function middleware(request: NextRequest) {
+  const sandbox = sandboxMode(request.headers);
+  const route = request.nextUrl.pathname;
+  if (sandbox === "blocked") return new NextResponse(null, { status: 404 });
+  if (sandbox === "demo") {
+    if (request.method !== "GET" && request.method !== "HEAD") return new NextResponse(null, { status: 404 });
+    if (!demoPage.test(route) ||
+      await getExperienceMode(request.headers, request.headers.get("cookie") ?? "", sandboxDemoOrigins.admin) !== "demo") {
+      const redirect = NextResponse.redirect(sandboxDemoOrigins.landing, { headers: { "cache-control": "no-store" } });
+      const release = process.env.PIZZAOS_SANDBOX_RELEASE_ID;
+      if (release) redirect.headers.set("x-sandbox-release", release);
+      return redirect;
+    }
+    const response = NextResponse.next();
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    response.headers.set("Content-Security-Policy", `connect-src 'self'; img-src 'self' data: blob:; frame-src 'none'; form-action 'self' ${sandboxDemoOrigins.landing}`);
+    return response;
+  }
+  if (route.startsWith("/poc") || route.startsWith("/oauth/") ||
+    route.startsWith("/.well-known/") || route === "/rider-push.js") return NextResponse.next();
   const host = resolveOperationalHost(request);
   if (!host) return new NextResponse("Indirizzo non disponibile.", { status: 404 });
   const path = request.nextUrl.pathname;
@@ -31,4 +53,5 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/proposta", "/", "/accesso", "/registrazione", "/piattaforma/:path*", "/operazioni/:path*", "/rider/:path*", "/tester/rider-path"] };
+export const config = { matcher: ["/proposta", "/", "/accesso", "/registrazione", "/piattaforma/:path*", "/operazioni/:path*", "/rider/:path*", "/tester/rider-path",
+  "/poc/:path*", "/rider-push.js", "/oauth/:path*", "/.well-known/:path*"] };

@@ -413,3 +413,11 @@ La configurazione server PIZZAOS_COMMERCIAL_DEMO_STORE_IDS è una lista di ID se
 Il catalogo espone simulatedCard=true per il checkout individuale e di gruppo abilitato. acceptingCards indica la disponibilità Stripe. POST /v1/pilot/checkouts richiede simulation pari a paid o declined per la carta simulata con saldo positivo. Ometterlo in tutti gli altri casi. Nessun valore nullo, dato carta, wallet. Per i gruppi lo stesso esito è richiesto sul saldo carta positivo e sulle quote simulate. Ogni quota richiede anche expectedCents uguale all’importo ricalcolato. Una quota simulata è incompatibile con autorizzazioni Stripe in corso o anticipate. Aggiunte e mance restano disabilitate sugli ordini simulati. Il servizio verifica la sede nella transazione di prenotazione, con blocco condiviso sulla registrazione Connect, e salva esito, riserve e idempotenza insieme. Il campo simulatedCard dell’ordine sopravvive ai cambi di modalità. Non esiste un identificatore di pagamento o rimborso Stripe per questi ordini. La simulazione non è una prova di pagamento MCP.
 
 Prove locali in mcp-commercial-demo.contract.test.ts, operational-checkout-payment.test.tsx, restaurant-onboarding-ui.contract.test.tsx, order-push.contract.test.ts ed operational-emails/emails.test.ts. Non attestano un collegamento Stripe reale o un rilascio sandbox.
+
+## Sandbox simulata
+
+La build sandbox/test con PIZZAOS_SANDBOX_MODE=demo usa sandbox-api.ts
+senza workflow Nitro o cron. Il servizio non avvia il runtime operativo.
+Sono ammessi solo health, acquisizione del lead e sessione demo sui due
+host configurati. Il database deve essere pizzaos_sandbox sul ramo e col
+ruolo fissati. [Pubblicazione](../../.agents/product-definition/architecture/pilot-deployment.md#pubblicazione-manuale-delle-sole-demo-simulate).
