@@ -49,6 +49,25 @@ afterAll(async () => {
   await admin.end();
 }, 10000);
 describe("piani nel writer canonico PostgreSQL, due pool indipendenti", () => {
+  it("verifica registrazione e identità prima di creare il pagamento", async () => {
+    const { pools, plan } = await setup();
+    const db = pools[0];
+    const service = createCustomerMembershipService({ repository: createEntityOrderingRepository(db),
+      requireRegisteredCustomer: true, provider, superadminEmails: [root.email], now });
+    const user = { ...customer, id: "123" };
+    const buy = () => service.purchase(user, "store-a", plan.id, "purchase");
+    await db.query("INSERT INTO users (id,email) VALUES (123,$1)", [user.email]);
+    await expect(buy()).rejects.toMatchObject({ code: "documents_required" });
+    await db.query("UPDATE users SET adult_declared_at=now(),customer_registration_started=true WHERE id=123");
+    await expect(buy()).rejects.toMatchObject({ code: "documents_required" });
+    await db.query("DELETE FROM users WHERE id=123");
+    await expect(buy()).rejects.toMatchObject({ code: "unauthorized" });
+    await db.query("INSERT INTO users (id,email,customer_registration_started,adult_declared_at) VALUES (123,$1,true,now())", [user.email]);
+    await db.query("INSERT INTO customer_document_evidence(user_id,action,version) VALUES(123,'terms_accepted','1')");
+    await expect(buy()).rejects.toMatchObject({ code: "documents_required" });
+    await db.query("INSERT INTO customer_document_evidence(user_id,action,version) VALUES(123,'privacy_read','1')");
+    expect((await buy()).membership.status).toBe("active");
+  });
   it("serializza la conferma del recesso tra pool e conserva la ricevuta nel riacquisto", async () => {
     const f = await setup();
     const { membership } = await f.a.memberships.purchase(customer, "store-a", f.plan.id, "purchase");

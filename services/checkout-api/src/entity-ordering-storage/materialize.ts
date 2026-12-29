@@ -1,3 +1,4 @@
+import { OrderingError } from "../ordering-error";
 import { marketingNoticeVersion } from "@pizzaos/domain";
 import { createHash } from "node:crypto";
 import type { OrderingSql } from "./sql";
@@ -549,7 +550,18 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     ) AS linked`, [selection.storeId, selection.targetCustomerId]);
     classificationCustomerLinked = rows[0]?.linked === true;
   }
-  const context: OrderingContext = { selection, classificationCustomerLinked, loadedOrderIds, loadedGroupIds, createdOrderIds: new Set((selection.creates ?? []).filter(item => item.collection === "orders").map(item => item.id)), createdGroupIds: new Set((selection.creates ?? []).filter(item => item.collection === "groups").map(item => item.id)),
+  let registrationPending = false;
+  if (selection.kind === "customer-membership" && selection.operation === "purchase" && selection.requireRegisteredCustomer) {
+    // Registration is completed once. Later updates govern new food orders independently.
+    const { rows } = await connection.query<{ pending: boolean }>(
+      `SELECT u.adult_declared_at IS NULL OR (u.customer_registration_started AND
+        (SELECT count(DISTINCT action) FROM customer_document_evidence WHERE user_id=u.id) < 2) AS pending
+       FROM users u WHERE u.id=$1 AND lower(u.email)=lower($2) ${phase === "locked" ? "FOR SHARE OF u" : ""}`,
+      [selection.customerId, selection.actorEmail]);
+    if (!rows[0]) throw new OrderingError("unauthorized", "Accedi di nuovo per continuare.");
+    registrationPending = rows[0].pending;
+  }
+  const context: OrderingContext = { selection, registrationPending, classificationCustomerLinked, loadedOrderIds, loadedGroupIds, createdOrderIds: new Set((selection.creates ?? []).filter(item => item.collection === "orders").map(item => item.id)), createdGroupIds: new Set((selection.creates ?? []).filter(item => item.collection === "groups").map(item => item.id)),
     ...(storeIds.size === 1 ? { availability: availabilityByStore[[...storeIds][0]], benefits: benefitsByStore[[...storeIds][0]] } : {}), availabilityByStore, benefitsByStore,
     activeGroupIds, pendingCheckoutOrderIds, pendingIndividualCheckoutOrderIds, queues };
   Object.defineProperty(state, "__context", { value: context, enumerable: false });

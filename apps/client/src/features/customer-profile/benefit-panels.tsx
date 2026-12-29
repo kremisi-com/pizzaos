@@ -120,9 +120,9 @@ export function ProfileOrderPush({ api, storeId, marketing = false }: { api: Ord
 }
 
 interface Recovery { requestId: string; planId: string; membershipId?: string; }
-export function ProfileMemberships({ api, storeId, actorId, refreshVersion, stripeAccount, acceptingCards = true, onMembership }: {
+export function ProfileMemberships({ api, storeId, actorId, refreshVersion, stripeAccount, acceptingCards = true, registrationPending = false, onMembership }: {
   api: CustomerMembershipApi; storeId: string; actorId: string; refreshVersion: number; onMembership: (value: CustomerMembership | null) => void;
-  stripeAccount?: string; acceptingCards?: boolean;
+  stripeAccount?: string; acceptingCards?: boolean; registrationPending?: boolean;
 }) {
   const [plans, setPlans] = useState<CustomerPlan[] | null>(null); const [membership, setMembership] = useState<CustomerMembership | null>(null);
   const [loading, setLoading] = useState(true); const [busy, setBusy] = useState(false); const [error, setError] = useState("");
@@ -159,7 +159,7 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, stri
       const saved = recovery.current;
       if (saved && saved.planId !== planId) throw new Error("Verifica prima il pagamento del piano precedente.");
       const original = saved ?? { requestId: crypto.randomUUID(), planId, ...(membership?.status === "pending" || membership?.status === "past_due" ? { membershipId: membership.id } : {}) }; remember(original);
-      let result = original.membershipId ? await api.reconcile(storeId, original.membershipId) : await api.purchase(storeId, planId, original.requestId);
+      let result = original.membershipId ? await api.reconcile(storeId, original.membershipId) : await api.purchase(storeId, planId, original.requestId, actorId);
       if (!live.current) return;
       remember({ ...original, membershipId: result.membership.id }); setMembership(result.membership);
       if (result.clientSecret) { await confirm.current(result.clientSecret, ...(result.stripeAccount ? [{ stripeAccount: result.stripeAccount }] as const : [])); result = await api.reconcile(storeId, result.membership.id); }
@@ -178,7 +178,7 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, stri
       const original = recovery.current ?? { requestId: crypto.randomUUID(), planId };
       if (original.planId !== planId) throw new Error("Verifica prima l’acquisto precedente.");
       remember(original);
-      const result = await api.purchase(storeId, planId, original.requestId);
+      const result = await api.purchase(storeId, planId, original.requestId, actorId);
       if (!live.current) return;
       setMembership(result.membership); onMembership(result.membership);
       if (["active", "expired", "refunded"].includes(result.membership.status)) { remember(null); setPaymentPlan(null); }
@@ -227,7 +227,7 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, stri
       <h3>{plan.name}</h3><strong>{money(plan.priceCents)} / {plan.months} {plan.months === 1 ? "mese" : "mesi"}</strong>
       <p>{plan.recurring ? "Rinnovo automatico, disdettabile a fine periodo." : "Card prepagata senza rinnovo automatico."}</p>
       <p>{plan.kind === "percent" ? `${plan.value / 100}%` : money(plan.value)} di sconto {plan.productIds.length ? "sui prodotti selezionati" : "sui prodotti"}.{plan.orderLimit !== null ? ` Fino a ${plan.orderLimit} ordini per periodo.` : ""}</p>
-      <button type="button" disabled={busy || !acceptingCards || Boolean(recovery.current && recovery.current.planId !== plan.id)} onClick={() => void prepare(plan.id)}>Acquista</button>
+      <button type="button" disabled={busy || !acceptingCards || (registrationPending && !recovery.current) || Boolean(recovery.current && recovery.current.planId !== plan.id)} onClick={() => void prepare(plan.id)}>Acquista</button>
     </li>)}</ul>}
     {!loading && plans?.length === 0 && !membership && <p>Nessun abbonamento disponibile per questa pizzeria.</p>}
     {!acceptingCards && !active && Boolean(plans?.length) && <p>Gli acquisti con carta sono temporaneamente indisponibili.</p>}

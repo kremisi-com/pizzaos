@@ -44,6 +44,8 @@ L'assegnazione autorizzata crea un coupon riservato al destinatario con condizio
 
 ## Card e abbonamenti della sede
 
+Per il pilota valgono le [decisioni T016](../decisions.md#t016--pilota-reale). Il nuovo acquisto è vincolato all’identità visualizzata. Se cambia la sessione ricaricare il profilo. Il writer verifica nella stessa transazione account, dichiarazione di maggiore età e completamento della prima registrazione. Non tratta un accesso esclusivamente amministrativo come un accesso cliente. Restano distinti recupero di un pagamento esistente, disdetta, [recesso con ricevuta](customer-withdrawals.md) e [cancellazione dei dati](customer-privacy-rights.md).
+
 Admin configura bozze con nome, prezzo, mesi, rinnovo sì/no, sconto percentuale (basis point) o fisso (centesimi), prodotti ammessi e limite ordini opzionale per periodo. Nessun minimo/tetto supplementare. Pubblicazione esplicita; le modifiche a una bozza non cambiano l'offerta pubblicata né le condizioni acquistate, conservate anche ai rinnovi. Un piano attivo/pending per cliente/sede; cambio dopo scadenza, nessun upgrade/conguaglio.
 
 Acquisto separato carta Stripe; non usa coupon/punti e non matura punti. Benefici solo dopo pagamento confermato. ClientSecret effimero e carta soltanto Elements. Periodo in mesi dalla decorrenza confermata, fine mese limitata al giorno disponibile. Disdetta interrompe il rinnovo alla fine del periodo pagato. Mancato rinnovo sospende alla scadenza; recupero pagamento conserva la membership. Il primo acquisto pendente si recupera con la stessa richiesta: non esiste un comando di abbandono/sostituzione di un tentativo incerto.

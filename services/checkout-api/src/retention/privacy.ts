@@ -48,7 +48,9 @@ async function clearPreferences(db: PoolClient, t: Target) {
   await db.query(`DELETE FROM customer_engagement_documents WHERE kind='automation-delivery'
     AND document->>'customerId'=$1 AND ($2::text IS NULL OR document->>'storeId'=$2)
     AND (document->>'status' IN ('sent','failed','skipped')
-      OR (document->>'status'='pending' AND document->>'leaseUntil' IS NULL))`, args);
+      OR (document->>'status'='pending' AND (document->>'leaseUntil' IS NULL
+        OR (document->>'phase'='assigning' AND document->>'key' IS NULL
+          AND document->>'leaseUntil' < to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))))`, args);
   // The key is per store and month. Retain the result so the award cannot be issued again.
   await db.query(`UPDATE customer_engagement_documents SET updated_at=now(),
       document=document || '{"customerId":null,"points":null,"delivery":null}'::jsonb
@@ -132,6 +134,7 @@ async function settle(db: PoolClient, t: Target): Promise<"waiting" | Reason | n
   for (const row of members.rows) {
     const m = object(row.document.value);
     if (m.customerId !== t.customer || m.storeId !== row.store_id) return "dependency";
+    if (m.withdrawal || (Array.isArray(m.previousContracts) && m.previousContracts.some(contract => object(contract).receipt))) return "dependency";
     if (m.status !== "refunded" && (m.refundRequestId || m.refundFailed)) return "dependency";
     if (m.status !== "expired" && m.status !== "refunded") {
       if (object(m.plan).recurring && !m.cancelAtPeriodEnd) return "renewal";

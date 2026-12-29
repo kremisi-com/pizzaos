@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "T016, integrazione di registrazione, acquisti, diritti, consensi, accordi e recesso",
+      "reason": "Le azioni personali e le verifiche di rappresentanza richiedono il cliente o un operatore autorizzato nel pannello. OAuth consente di preparare il carrello e non delega dichiarazioni, eliminazioni, conferma o pagamento. Nessuna nuova azione MCP.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "2bcf8d5c18ed85a52c2aba5a4cd6982047b178433f4bec86d86a7353877b73e6"
+        },
+        {
+          "path": "apps/admin/src/features/customer-marketing/memberships-panel.tsx",
+          "digest": "6e913ff7ceb28028bc4eda571c9671e17f9445f6eba089448619fedcde7e716a"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "b5fc5638bba3c5b162f12349cbbfa8070258abbf04fa68b78f50d34ebc86e53e"
+        },
+        {
+          "path": "apps/client/app/termini/page.tsx",
+          "digest": "9cf7ecf48372d20104ede63ef8ba10b7addaae7ff3d601f74d925000fd8c340c"
+        },
+        {
+          "path": "apps/client/src/composition/api/customer-profile-api.ts",
+          "digest": "0eb7f1c873deaac511d2d48f1cd34c4d766bd5bdd2db0d296778b60f786bb5fc"
+        },
+        {
+          "path": "apps/client/src/composition/food-profile-shell.tsx",
+          "digest": "41cd0538b0e5f7ace611a2226e42547a6d115fc08df1405a00aef268a4bab2e9"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/benefit-panels.tsx",
+          "digest": "51d38f02b4c3bfabf77d7e8cd23fd2689c361f6de90a022a820154c044aaf00e"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/index.ts",
+          "digest": "ca47ed34c98a3c5fd132539e7ba473c4a967be5c7fa15b10431124321a7d7d3a"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/privacy-panel.tsx",
+          "digest": "4fa81a95cdb04df448ca221efb02271418a040cb98436391c08e3c95fd2a2d10"
+        },
+        {
+          "path": "packages/domain/src/customer-memberships.ts",
+          "digest": "8dbdb649c113bb468b23bcf07b7b350d5b3adb988922906242a6dec46703541b"
+        },
+        {
+          "path": "packages/domain/src/customer-privacy.ts",
+          "digest": "7dd5c39f5cbcb1cad732bd8619008b8298f300ed298857311ad3bad412ecc7ff"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "706200c54cee7fe451a8c8af3981d87f8ac9d98c60aa1f74b4748b531ed148da"
+        },
+        {
+          "path": "services/checkout-api/src/customer-documents.ts",
+          "digest": "006387e049319722fcc691b50759a54140ccd571fde101c7773dbe736edbee69"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/customer-coupons.ts",
+          "digest": "5131861849605e9a9df7437b291e187964a573e75afd8523ab9baba90d5732ca"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/inactivity.ts",
+          "digest": "38c736947cc49014808ec914caba7cfddcf80f0c1c4f242f83655a55db538be4"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/repository.ts",
+          "digest": "26c80266d503bc78896e63f523a6f0bf83dd551b0d624d36173e2615ffdd60d0"
+        },
+        {
+          "path": "services/checkout-api/src/customer-memberships/contract.ts",
+          "digest": "ba79d7a091e37494c5fb465a0ca128c4a70aabcd22464a6e7193e514b1128b4d"
+        },
+        {
+          "path": "services/checkout-api/src/customer-memberships/http.ts",
+          "digest": "e30f0a46f23ad338fa223773866a9e177527f5348de6d6f494a5e357cedeb982"
+        },
+        {
+          "path": "services/checkout-api/src/customer-memberships/service.ts",
+          "digest": "0a78b0b45bb00c1e6ade20fb976db63c91e4a484f07498499665feb5553e64aa"
+        },
+        {
+          "path": "services/checkout-api/src/customer-privacy/export.ts",
+          "digest": "645814b04e23a59d061042d446cabc094f81ad8f8eb0efd782034ff9752e63f6"
+        },
+        {
+          "path": "services/checkout-api/src/customer-privacy/index.ts",
+          "digest": "ee2c047f1dd25c4df92c571500147c90b15da1b3a37d1c539f8cd56faddb20ef"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "de67ff9a24c04a001dd3b64a4beba320aded45884e719c62218216b234ac43d5"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "1df64079595f6bd350aed29bc665f7cc640ba41376b57ef877f513566e391143"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "a8d4897a3f59efa965ae435985e0ff8529ce57f1e77c26b70b738c6239b653d1"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "6fe98a6f3b39d5ab99a2674b751a84c3e3e6380fe462e9e5159fcce210a00d3a"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "adb1815d6804b2827973b1c25c07e9a475c74c206733928d45343c0fa3d5eaf0"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "1c5eea59a29a3bcd675d211f164fa7761e0deb2eea1dc7193cfd88589f6b6d9f"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "de0a6d00a997d758e647bee28fe96bf797de4acd375af597cefd96066a3a1b7f"
+        },
+        {
+          "path": "services/checkout-api/src/retention/privacy.ts",
+          "digest": "8ecba0b6f0bef6b5f8d190214bd5a1c68b18c4130bc6e7cfbc7c494a6059cd22"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "90c14f6d5bb3f3724ca154b6d5605936442ddeac424d84f27b137cb41be246cc"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "0b3e8ef570535b6b1f031cf67288812b2a2004ca6c266c594a8125705d05da72"
+        }
+      ]
+    }
+  ]
+}

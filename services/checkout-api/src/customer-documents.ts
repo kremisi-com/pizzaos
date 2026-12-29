@@ -26,7 +26,7 @@ export function createCustomerDocuments(pool: Pool): CustomerDocumentStore {
     if (!rows.length) throw new OrderingError("unauthorized", "Accedi di nuovo per continuare.");
     return {
       ...revisions,
-      registration: rows[0]!.started && !rows[0]!.action,
+      registration: rows[0]!.started && (!rows.some(row => row.action === "terms_accepted") || !rows.some(row => row.action === "privacy_read")),
       termsAccepted: rows.some(row => row.action === "terms_accepted" && row.version === revisions.termsVersion),
       privacyRead: rows.some(row => row.action === "privacy_read" && row.version === revisions.privacyVersion),
     };

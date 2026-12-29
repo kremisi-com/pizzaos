@@ -32,7 +32,7 @@ function viewPlan(plan: StoredCustomerPlan): CustomerPlan {
 const planInputHash = (input: CustomerPlanInput) => createHash("sha256").update(JSON.stringify([input.name.trim(), input.priceCents, input.months, input.recurring, input.kind, input.value, input.productIds, input.orderLimit])).digest("hex");
 export function createCustomerMembershipService(options: MembershipServiceOptions): CustomerMembershipService {
   const now = options.now ?? (() => new Date()); const id = options.id ?? randomUUID;
-  const selection = (storeId: string, operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund", user?: IndividualActor | null, customerId?: string): OrderingSelection => ({ kind: "customer-membership", operation, storeId, actorId: user?.id, actorEmail: user?.email, customerId: customerId ?? user?.id, at: now().toISOString() });
+  const selection = (storeId: string, operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund", user?: IndividualActor | null, customerId?: string): OrderingSelection => ({ kind: "customer-membership", requireRegisteredCustomer: options.requireRegisteredCustomer, operation, storeId, actorId: user?.id, actorEmail: user?.email, customerId: customerId ?? user?.id, at: now().toISOString() });
   function store(state: MembershipOrderingState, storeId: string) { identity(storeId); const found = Object.hasOwn(state.stores, storeId) ? state.stores[storeId] : undefined; if (!found) return fail("not_found", "Sede non trovata."); return found; }
   function operator(state: MembershipOrderingState, user: IndividualActor | null, storeId: string) {
     const principal = actor(user); store(state, storeId);
@@ -138,6 +138,7 @@ export function createCustomerMembershipService(options: MembershipServiceOption
         store(state, storeId); const typed = state as MembershipOrderingState; const key = customerMembershipKey(user.id, storeId); const records = typed.customerMemberships ??= {};
         const existing = records[key];
         if (existing?.purchaseRequestId === requestId) { if (existing.plan.id !== planId) fail("idempotency_conflict", "La richiesta appartiene a un altro piano."); return structuredClone(existing); }
+        if (state.__context?.registrationPending) fail("documents_required", "Completa la registrazione nel tuo profilo.");
         if (state.__context?.benefitsByStore?.[storeId]?.erasurePending) fail("revision_conflict", "Cancellazione in corso per questa sede.");
         if (existing && (["active", "pending", "past_due"].includes(membershipView(existing, now()).status) || existing.refundRequestId && !existing.refundFailed && existing.status !== "refunded")) fail("revision_conflict", "Hai già un piano attivo o un acquisto/rimborso da completare.");
         const plan = typed.customerPlans?.[planId]; if (!plan || plan.storeId !== storeId || !plan.published && !plan.publishedPlan) return fail("not_found", "Piano non disponibile.");

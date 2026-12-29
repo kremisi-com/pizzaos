@@ -40,7 +40,7 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "identity"; operation: "withdrawal-stores"; customerId: string; assignedStore?: string }
   | { kind: "identity"; operation: "session"; superadmin?: boolean }
   | { kind: "preferences"; operation: "read" | "save"; customerId: string }
-  | { kind: "customer-membership"; operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund"; storeId: string; customerId?: string }
+  | { kind: "customer-membership"; requireRegisteredCustomer?: boolean; operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund"; storeId: string; customerId?: string }
   | { kind: "site"; operation: "lookup"; subdomain: string }
   | { kind: "stores"; operation: "catalogs" | "boundaries"; storeIds?: readonly string[] }
   | { kind: "store"; operation: "catalog" | "menu-read" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-published" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "image" | "image-upload" | "invite" | "site-visibility" | "duplicate"; sourceStoreId?: string; storeId: string; ingredientId?: string; sandboxActivation?: true; restaurantOnboarding?: "provision" | "publish"; agreementApproval?: import("@pizzaos/domain").AgreementApproval }
@@ -118,6 +118,7 @@ export interface RestaurantOrderAccess {
 }
 /** Materialized local facts. Callers must never infer absence outside the loaded sets. */
 export interface OrderingContext {
+  registrationPending?: boolean;
   storeCopyImages?: { sourceId: string; targetId: string }[];
   staffingOwner?: boolean;
   monthlyAward?: MonthlyOrderingContext;

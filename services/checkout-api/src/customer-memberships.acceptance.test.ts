@@ -45,6 +45,22 @@ function fixture() {
   return { repository, service, provider, published, activate, dump: () => structuredClone(state), setRemote: (value: MembershipProviderState) => { remote = value; }, loseCreateResponse: () => { createUncertain = true; } };
 }
 
+it("respinge un acquisto da una scheda con identità precedente prima di creare il piano", async () => {
+  const f = fixture();
+  const plan = await f.published();
+  const app = Fastify();
+  registerCustomerMembershipRoutes(app, { memberships: f.service, authenticate: async () => bob });
+  const origin = "https://store-a.example.test";
+  const headers = { origin, "x-pizzaos-origin": origin };
+  const url = "/v1/pilot/stores/store-a/customer-membership/purchase";
+  try {
+    const payload = { planId: plan.id, requestId: "buy", expectedActorId: alice.id };
+    expect((await app.inject({ url, method: "POST", headers, payload })).statusCode).toBe(409);
+    expect(await f.service.current(bob, "store-a")).toBeNull();
+    expect((await app.inject({ url, method: "POST", headers, payload: { ...payload, expectedActorId: bob.id } })).statusCode).toBe(200);
+  } finally { await app.close(); }
+});
+
 describe("recesso online", () => {
   const command = { expectedActorId: alice.id, name: alice.name, channel: "profile", confirm: true } as const;
   it("limita l’elenco al sottodominio anche a catalogo nascosto e respinge origine diversa", async () => {

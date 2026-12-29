@@ -14,6 +14,8 @@ L’ammissione della disdetta è atomica con la richiesta. L’esito esterno è 
 
 ## Eccezioni
 
+In presenza di una [ricevuta di recesso](customer-withdrawals.md) attuale o storica, il ciclo non elimina la prova nemmeno dopo scadenza o rimborso. La pratica passa in verifica. La sede deve indicare quali dati sono ancora necessari, motivazione e termine. La sola lettura della ricevuta non prova l’esito economico. Non è prevista la chiusura automatica di questo vincolo. Nei casi di inattività commerciale una prenotazione scaduta senza beneficio o invio non impedisce la cancellazione. Gli invii di esito incerto restano da verificare.
+
 In Dashboard PizzaOS il SuperAdmin consulta Richieste privacy. Una richiesta di assistenza conclusa può essere chiusa. Le cancellazioni in verifica riportano il motivo e sono rivalutate automaticamente. La coda non consente di forzare l’eliminazione. Verificare fuori dalla coda le dipendenze incerte e risolverle nel sistema proprietario.
 
 [Prove di servizio](../../../services/checkout-api/src/customer-privacy/privacy.test.ts), [profilo](../../../apps/client/src/test/customer-privacy.test.tsx) e [coda](../../../apps/admin/src/test/privacy-queue.test.tsx). Prove sintetiche separate dalla verifica dei provider, della casella email e della pubblicazione.

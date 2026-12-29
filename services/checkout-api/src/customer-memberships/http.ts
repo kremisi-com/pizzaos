@@ -34,8 +34,11 @@ export function registerCustomerMembershipRoutes(app: FastifyInstance, options: 
     routes.post<{ Params: Plan }>(`${base}/customer-plans/:planId/publish`, async request => service.publish(await options.authenticate(request), request.params.id, request.params.planId, body<{ revision: number }>(request, ["revision"]).revision));
     routes.get<{ Params: Store }>(`${base}/customer-membership`, async request => service.current(await options.authenticate(request), request.params.id));
     routes.post<{ Params: Store }>(`${base}/customer-membership/purchase`, async request => {
-      const input = body<{ planId: string; requestId: string }>(request, ["planId", "requestId"]);
-      return service.purchase(await options.authenticate(request), request.params.id, input.planId, input.requestId);
+      const input = body<{ planId: string; requestId: string; expectedActorId: string }>(request, ["planId", "requestId", "expectedActorId"]);
+      const user = await options.authenticate(request);
+      if (!user) throw new OrderingError("unauthorized", "Accedi di nuovo per continuare.");
+      if (user.id !== input.expectedActorId) throw new OrderingError("revision_conflict", "Account cambiato. Ricarica il profilo.");
+      return service.purchase(user, request.params.id, input.planId, input.requestId);
     });
     routes.post<{ Params: Member }>(`${base}/customer-membership/:membershipId/reconcile`, async request => service.reconcile(await options.authenticate(request), request.params.id, request.params.membershipId));
     routes.post<{ Params: Member }>(`${base}/customer-membership/:membershipId/cancel`, async request => service.cancelRenewal(await options.authenticate(request), request.params.id, request.params.membershipId, body<{ requestId: string }>(request, ["requestId"]).requestId));

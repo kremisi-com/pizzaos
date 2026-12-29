@@ -106,7 +106,8 @@ function AuthenticatedProfile({ actor, session }: { actor: IndividualActor; sess
     </>}
     {catalogRead && <ProfileSection id="abbonamento" title="Abbonamento" description="Card mensili, benefici, rinnovo e recesso" icon="card">
         {storeId && <ProfileMemberships key={storeId} api={membershipApi} storeId={storeId} actorId={actor.id} refreshVersion={refreshVersion}
-          stripeAccount={selectedStore?.checkoutCard ?? undefined} acceptingCards={selectedStore?.acceptingCards} onMembership={setMembership} />}
+          stripeAccount={selectedStore?.checkoutCard ?? undefined} acceptingCards={selectedStore?.acceptingCards}
+          registrationPending={Boolean(documents && session?.documents?.registration)} onMembership={setMembership} />}
         <WithdrawalAccess api={membershipApi} actorId={actor.id} stores={stores} selectedId={storeId}
           refreshVersion={refreshVersion} purchaseId={membership?.status === "pending" ? undefined : membership?.id} />
       </ProfileSection>}

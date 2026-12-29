@@ -686,7 +686,7 @@ Nel pilota limitare le email operative ai destinatari di prova autorizzati.
 
 ## T016 · Pilota reale
 
-Decisioni di Andrea per La Pizza Speciale. Precisano D16 e D31 per il pilota. Lo stato di adozione, le prove necessarie e le verifiche di esercizio sono distinte nel [flusso F24](flows/pilot-obligations.md). I numeri seguenti sono locali a T016.
+Decisioni di Andrea per La Pizza Speciale. Precisano D16 e D31 e prevalgono, per il pilota, sulle indicazioni precedenti relative a promozioni e compleanno. Lo stato di adozione, le prove necessarie e le verifiche di esercizio sono distinte nel [flusso F24](flows/pilot-obligations.md). I numeri seguenti sono locali a T016.
 
 1. PizzaOS centralizza le richieste per i trattamenti propri e risponde per conto della pizzeria seguendo le sue istruzioni.
 2. Il cliente può agire dal profilo oppure scrivere a privacy@pizzaos.app anche senza accesso.

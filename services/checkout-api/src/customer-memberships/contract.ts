@@ -16,6 +16,8 @@ export interface MembershipProvider {
   refund(reference: string, requestId: string): Promise<MembershipProviderState>;
 }
 export interface MembershipServiceOptions {
+  /** Runtime with persistent accounts. The purchase writer checks the session identity and initial registration atomically. */
+  requireRegisteredCustomer?: boolean;
   repository: OrderingRepository; provider: MembershipProvider; superadminEmails: string[]; now?: () => Date; id?: () => string;
 }
 export interface CustomerMembershipService {

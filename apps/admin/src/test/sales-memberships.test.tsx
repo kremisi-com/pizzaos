@@ -6,14 +6,14 @@ import { CustomerMembershipsPanel } from "../features/customer-marketing/members
 afterEach(cleanupDom);
 
 it("distingue card e abbonamenti con le condizioni acquistate e gli esiti del periodo", () => {
-  const api: CustomerPlansAdminApi = { plans: vi.fn(), memberships: vi.fn(), refund: vi.fn(), publish: vi.fn(), savePlan: vi.fn() };
+  const api: CustomerPlansAdminApi = { withdrawalNotices: vi.fn().mockResolvedValue([]), plans: vi.fn(), memberships: vi.fn(), refund: vi.fn(), publish: vi.fn(), savePlan: vi.fn() };
   const membership: CustomerMembership & { customerId: string } = {
     id: "card-1", customerId: "a", status: "active", startsAt: "2026-10-01T10:00:00Z", endsAt: "2026-11-01T10:00:00Z",
     cancelAtPeriodEnd: true, usedOrders: 2, heldOrders: 1,
     plan: { id: "p", revision: 1, name: "Card", priceCents: 1590, months: 1, recurring: false, kind: "fixed", value: 100,
       productIds: [], orderLimit: 5, published: true }
   };
-  const view = (value: typeof membership) => <CustomerMembershipsPanel api={api} customers={[]} storeId="roma"
+  const view = (value: typeof membership) => <CustomerMembershipsPanel api={api} refreshVersion={0} customers={[]} storeId="roma"
     onUpdated={vi.fn()} memberships={[value]} />;
   const { rerender } = renderDom(view(membership));
   expect(domScreen.getByText(/Card prepagata.*15,90.*1 mese/)).toBeTruthy();

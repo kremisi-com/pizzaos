@@ -74,6 +74,8 @@ it("conserva il periodo del premio e gli invii incerti, senza bloccare la cancel
   await db.query(`INSERT INTO customer_engagement_documents(kind,id,document) VALUES
     ('automation-delivery','past','{"storeId":"a","customerId":"1","status":"sent"}'),
     ('automation-delivery','future','{"storeId":"a","customerId":"1","status":"pending"}'),
+    ('automation-delivery','expired','{"storeId":"a","customerId":"1","status":"pending","phase":"assigning","leaseUntil":"2020-01-01T10:00:00.000Z","key":null}'),
+    ('automation-delivery','reserved','{"storeId":"a","customerId":"1","status":"pending","phase":"assigning","leaseUntil":"2099-01-01T10:00:00.000Z","key":null}'),
     ('automation-delivery','other','{"storeId":"b","customerId":"1","status":"sent"}'),
     ('automation-delivery','open','{"storeId":"a","customerId":"1","status":"uncertain"}'),
     ('customer-of-month-award','month','{"id":"month","storeId":"a","month":"2026-10","customerId":"1","status":"awarded","notification":"sent","points":25,"delivery":{"body":"testo"}}')`);
@@ -82,7 +84,8 @@ it("conserva il periodo del premio e gli invii incerti, senza bloccare la cancel
   await run();
   expect((await post(input)).json().status).toBe("review");
   const remaining = await db.query("SELECT id,document FROM customer_engagement_documents ORDER BY id");
-  expect(remaining.rows.map(row => row.id)).toEqual(["month", "open", "other"]);
+  expect(remaining.rows.map(row => row.id)).toEqual(["month", "open", "other", "reserved"]);
+  await db.query("DELETE FROM customer_engagement_documents WHERE id='reserved'");
   expect(remaining.rows[0].document).toMatchObject({ month: "2026-10", customerId: null, delivery: null, points: null });
   await db.query("UPDATE customer_engagement_documents SET document=document || '{\"status\":\"skipped\"}'::jsonb WHERE id='open'");
   await run();
@@ -175,6 +178,14 @@ it("protects reservations and holds then removes the account and its sessions wi
   await expect(createPostgresEngagementRepository(db).transact("preferences", '["a","1"]',
     { customerId:"1",storeId:"a" }, () => {})).rejects.toMatchObject({code:"forbidden"});
   expect((await db.query("SELECT customer_id FROM customer_ordering_contacts")).rows).toEqual([{customer_id:"2"}]);
+});
+
+it.each([{withdrawal:{id:"receipt"}},{previousContracts:[{receipt:{id:"receipt"}}]}])("preserves withdrawal evidence during erasure %j", async evidence => {
+  await record("customerMemberships","m","a","1",{customerId:"1",storeId:"a", status:"expired",plan:{recurring:false},...evidence});
+  expect((await post(erase("a"))).statusCode).toBe(200);
+  await run();
+  expect((await read()).json().requests[0].status).toBe("review");
+  expect((await db.query("SELECT document FROM ordering_entity_records WHERE id='m'")).rows[0].document.value).toMatchObject(evidence);
 });
 
 it("rolls back failed admission, schedules one cancellation and keeps paid uses until exhaustion", async () => {

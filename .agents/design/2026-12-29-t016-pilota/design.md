@@ -16,6 +16,9 @@ Usare identità sintetiche, due sedi e due sessioni, un rappresentante, un colla
 
 8. Con due identità e sedi distinte, inviare e confermare la dichiarazione di recesso per un acquisto reale simulato. Una risposta persa non duplica la pratica. Controllare ricevuta riproducibile, contenuto, data e ora, accesso della sola sede interessata e nessun automatismo sul rimborso.
 
+9. Negare un acquisto nuovo con account rimosso o registrazione incompleta anche dopo una lettura valida della sessione. Il writer verifica identità e prove nella transazione di acquisto prima di contattare Stripe. Una ripetizione già registrata rimane recuperabile per lo stesso account.
+10. La cancellazione non può distruggere la sola prova di un recesso, neppure dopo scadenza, rimborso o riacquisto. Passare alla valutazione umana per separare i dati ancora necessari.
+
 ## Contratti trasversali
 
 Il servizio checkout-api decide identità, permessi, sede, stato e versione attesa. Le app inviano solo le scelte intenzionali. L'omissione mantiene l'altro campo, null vale solo dove il contratto consente una rimozione. Il cambio di versione non autorizza automaticamente un nuovo consenso. Le scritture correlate e le relative prove condividono la stessa unità atomica. Nei rapporti con provider esterni mantenere identificatori stabili ed esito pendente fino alla riconciliazione.

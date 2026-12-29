@@ -90,6 +90,7 @@ export function createInactivityService(options: CustomerEngagementOptions) {
         await repository.transact("automation-delivery", claimed.id, claimed, row => {
           if (!ownsAssignment(row, claimed)) return;
           row.status = "pending"; row.reason = "Il coupon collegato non è attivo o valido."; row.key = null; row.attempted = [];
+          row.phase = undefined; row.leaseUntil = null;
           row.scheduledAt = nextMarketingAt(now().toISOString(), row.timeZone, row.configuration.inactivitySendTime, true);
         }); return;
       }
