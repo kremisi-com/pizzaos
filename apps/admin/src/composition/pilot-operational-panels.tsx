@@ -2,6 +2,7 @@
 
 import type { IndividualOrder, IndividualStore, StorePromotion } from "@pizzaos/domain";
 import { useMemo, useState, type ReactNode } from "react";
+import { isOperationalSandbox } from "./sandbox-capabilities";
 import { DeliveryAssignmentsPanel } from "../features/delivery-assignment-panel";
 import { TipLedgerPanel } from "../features/delivery";
 import { PilotAnalyticsPanel } from "../features/pilot-analytics";
@@ -27,7 +28,11 @@ export function PilotOperationalPanels({ tab, storeId, store, stores, orders, re
   riderHref?: string;
   stripePanel?: ReactNode;
 }) {
-  const deliveryApi = useMemo(() => createDeliveryAdminApi(), []);
+  const sandbox = isOperationalSandbox();
+  const deliveryApi = useMemo(() => {
+    const api = createDeliveryAdminApi();
+    return sandbox ? { ...api, availability: undefined } : api;
+  }, [sandbox]);
   const tipApi = useMemo(() => createTipLedgerApi(), []);
   const analyticsApi = useMemo(() => createPilotAnalyticsApi(), []);
   const promotionsApi = useMemo(() => createPromotionsApi(), []);
@@ -53,6 +58,6 @@ export function PilotOperationalPanels({ tab, storeId, store, stores, orders, re
   return <>
     {orders ? <DeliveryAssignmentsPanel storeId={storeId} orders={orders} api={deliveryApi} onChanged={onChanged} refreshVersion={refreshVersion} riderHref={riderHref} />
       : <p role="status">Caricamento degli ordini per le consegne…</p>}
-    <TipLedgerPanel key={storeId} api={tipApi} storeId={storeId} timeZone={store?.timeZone} />
+    {!sandbox && <TipLedgerPanel key={storeId} api={tipApi} storeId={storeId} timeZone={store?.timeZone} />}
   </>;
 }

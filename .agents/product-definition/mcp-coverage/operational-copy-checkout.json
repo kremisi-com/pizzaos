@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Consegna simulata nella Sandbox operativa",
+      "coverage": "panel",
+      "tools": [],
+      "reason": "Il cliente sceglie un suggerimento simulato nella propria sessione. Il gestionale e il rider usano solo le funzioni del pannello disponibili in Sandbox. Nessun nuovo accesso tramite MCP.",
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/pilot-operational-panels.tsx",
+          "digest": "9cc797ed47b00d4f52a31a05e852ad26199e7314eb3bf02cd8e04b5e77a6bc2a"
+        },
+        {
+          "path": "apps/admin/src/composition/rider-shell.tsx",
+          "digest": "bfc6e3a63ee100df5b4efc8821ca8f1f932ebf07c6801e822c45d87a90cf791e"
+        },
+        {
+          "path": "apps/admin/src/composition/sandbox-capabilities.ts",
+          "digest": "baad6032850969a6e3ebf75d72a58e3a222a99efb82595eb182b7d521282ce4b"
+        },
+        {
+          "path": "apps/admin/src/composition/use-pilot-updates.ts",
+          "digest": "963fe9d9dec32b625e66741979dc3129e965b2281fd5bd4eb7e842b3d5d57775"
+        },
+        {
+          "path": "apps/admin/src/features/delivery-assignment-panel/index.tsx",
+          "digest": "10ad0babfb0dc8a37d8c907655fa4606ede5d934dbb84d77ee7d6c169e33f166"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "64fd5082a240f07795b24bf6b06e5ec8adf2440f4ab6792ee18b5f846547e716"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/delivery-address-field.tsx",
+          "digest": "eb7c8784d16150c0c561ad27119d5e0caab35c47704b951a96691a0aa22b3690"
+        },
+        {
+          "path": "packages/domain/src/delivery-point.ts",
+          "digest": "2edcc0d82c6e187bed29f77d01937ab0b77602a510a8b8516a4b99c6dec904f1"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "9ccf2a2ee24c1d98a481a53950dad6459004210e18a16b4005233e3d40b85d07"
+        },
+        {
+          "path": "services/checkout-api/src/sandbox-operational.ts",
+          "digest": "1dbb6214fe3437080075803f83bea4d225846e88fec88014d1a1df425bdadbda"
+        }
+      ]
+    }
+  ]
+}

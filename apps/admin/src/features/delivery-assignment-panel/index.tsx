@@ -129,9 +129,9 @@ function StoreDeliveryAssignments({ storeId, orders, api, onChanged, refreshVers
       {riders.length === 0 ? <p>Nessun rider abilitato.</p> : <ul className={styles.list}>
         {riders.map((rider) => <li className={styles.rider} key={rider.id}>
           <div><strong>{rider.name}</strong><p>{rider.email}</p><span>{rider.active ? "Attivo" : "Disattivato"}</span></div>
-          {rider.active && api.availability && <div>
+          {rider.active && <div>
             <p>{rider.unavailable ? "Indisponibile" : underway.has(rider.id) ? "In consegna" : rider.returningFrom ? "In rientro" : "Disponibile"}</p>
-            {([rider.unavailable ? "available" : "unavailable", ...(rider.returningFrom && !underway.has(rider.id) ? ["return" as const] : [])] as const)
+            {api.availability && ([rider.unavailable ? "available" : "unavailable", ...(rider.returningFrom && !underway.has(rider.id) ? ["return" as const] : [])] as const)
               .map(change => <button key={change} type="button" disabled={disabled}
                 onClick={() => void mutate(() => api.availability!(storeId, { riderId: rider.id, change,
                   expectedVersion: rider.availabilityVersion ?? null, expectedTrip: rider.returningFrom ?? null }))}>

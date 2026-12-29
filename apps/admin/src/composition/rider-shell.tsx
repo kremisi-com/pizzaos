@@ -8,11 +8,16 @@ import { RiderDeliveriesScreen } from "../features/rider-deliveries";
 import { SignOutButton } from "../features/identity/components/sign-in-screen";
 import { createRiderDeliveryApi, createRiderTrackingApi } from "./api/rider-delivery-api";
 import styles from "./pilot-extensions.module.css";
+import { isOperationalSandbox } from "./sandbox-capabilities";
 import { usePilotUpdates } from "./use-pilot-updates";
 
 export function RiderShell() {
-  const api = useMemo(() => createRiderDeliveryApi(), []);
-  const trackingApi = useMemo(() => createRiderTrackingApi(), []);
+  const sandbox = isOperationalSandbox();
+  const api = useMemo(() => {
+    const delivery = createRiderDeliveryApi();
+    return sandbox ? { ...delivery, push: undefined } : delivery;
+  }, [sandbox]);
+  const trackingApi = useMemo(() => sandbox ? undefined : createRiderTrackingApi(), [sandbox]);
   const [session, setSession] = useState<RiderSession | null>(null);
   const reading = useRef(false);
   const onReading = useCallback((active: boolean) => { reading.current = active; }, []);

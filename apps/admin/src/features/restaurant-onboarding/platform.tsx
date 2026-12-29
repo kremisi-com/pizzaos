@@ -666,8 +666,8 @@ export function RestaurantPlatformScreen({ section, selected = "", demo, integra
         </div>
         {view && !readError && <Metrics view={view} dashboard={section === "dashboard"} />}
       </section>}
-      {section === "dashboard" && <AiUsageCard />}
-      {view && !readError && section === "dashboard" && api.privacy && <PrivacyRequests control={api.privacy} />}
+      {section === "dashboard" && view && view.releaseTarget !== "sandbox" && <AiUsageCard />}
+      {view && view.releaseTarget !== "sandbox" && !readError && section === "dashboard" && api.privacy && <PrivacyRequests control={api.privacy} />}
       {view && !readError && section === "dashboard" && <section className={consoleStyles.card}>
         <div className={consoleStyles.toolbar}><h2>Pizzerie</h2><Link href={navigation.restaurants.href}>Pizzerie →</Link></div>
         <RestaurantsTable rows={view.restaurants.slice(0, 5)} />

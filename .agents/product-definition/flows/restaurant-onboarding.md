@@ -167,7 +167,7 @@ La disattivazione della sorgente impedisce nuove copie. Nessun aggiornamento aut
 delle copie già create.
 
 Il SuperAdmin autenticato nel Pilot apre Sandbox dal selettore tramite un invito
-monouso associato alla stessa email verificata. Da Pizzerie in Sandbox emette
+monouso associato alla stessa email verificata. Dalla Dashboard PizzaOS in Sandbox emette
 inviti nominativi distinti per gestionale, cliente e rider. Condivide privatamente
 i link, validi 15 minuti. Una sessione dura 12 ore ed è vincolata al dominio.
 L'invito non concede incarichi sulla sede. Assegnarli dal gestionale dopo il primo

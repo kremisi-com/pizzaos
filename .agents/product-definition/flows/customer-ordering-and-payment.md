@@ -401,3 +401,12 @@ La bozza immutabile alimenta il preventivo di ritiro o consegna. L'utente approv
 Prove locali in `mcp-oauth.contract.test.ts`, `mcp/customer/*.contract.test.ts` e `operational-checkout-payment.test.tsx`. Restano distinte la [verifica sul portale](../../design/2026-12-11-ai-ordering/muse/REQUIREMENTS.md), la prova sul pilota, la candidatura e la pubblicazione.
 
 Il portale ha ricevuto la candidatura. Muse ha confermato la [verifica del server](../../../services/checkout-api/mcp-pilot.md#ordini-avviati-con-muse) con un singolo file pubblico privo di segreti. La risposta deve corrispondere al percorso assegnato e non viene generata per altri identificativi. La registrazione OAuth automatica usa il documento pubblico e il callback di test di Muse, solo per il profilo cliente. La discovery elenca tredici strumenti, il profilo Dot autenticato ne conserva tre. Verifica aziendale, questionario sui dati, prova OAuth con due utenti e collaudo rimangono passaggi separati.
+
+## Consegna simulata nella Sandbox operativa
+
+Il cliente conferma un suggerimento con coordinate valide prima del preventivo.
+La coppia (0, 0) resta riservata alla bozza incompleta. Nella Sandbox, quando
+la sede simulata usa questa origine, il suggerimento è circa un metro a nord.
+Il server applica comunque il raggio configurato, senza consultare geocodificatori.
+La prova sandbox-operational.contract.test.ts applica lo stesso controllo del
+client prima di preventivo, invio, assegnazione e chiusura in contanti.

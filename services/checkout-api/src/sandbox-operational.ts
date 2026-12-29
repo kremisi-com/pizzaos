@@ -118,7 +118,9 @@ export async function buildOperationalSandbox(pool: Pool,
     customerContacts: createPostgresCustomerContacts(pool, { environment: "test" }),
     deliveryAddressAutocomplete: {
       async search(text, { latitude, longitude }) {
-        return [{ kind: "address", text, latitude, longitude, coordinatesAt: Date.now() }];
+        // The client reserves (0, 0) for drafts without a confirmed address.
+        const deliveryLatitude = latitude === 0 && longitude === 0 ? 0.00001 : latitude;
+        return [{ kind: "address", text, latitude: deliveryLatitude, longitude, coordinatesAt: Date.now() }];
       },
     },
   });

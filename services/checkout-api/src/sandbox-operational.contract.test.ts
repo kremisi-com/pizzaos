@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { randomUUID } from "node:crypto";
 import { migrateDatabase } from "./database-schema";
-import { createDefaultWeeklyOrderSchedule, type IndividualOrder, type IndividualStore } from "@pizzaos/domain";
+import { hasDeliveryPoint, createDefaultWeeklyOrderSchedule, type IndividualOrder, type IndividualStore } from "@pizzaos/domain";
 import { Pool } from "pg";
 import { expect, it, vi } from "vitest";
 import { activateOrderingEntityStorage, convertOrderingStorage } from "./entity-ordering-repository";
@@ -92,8 +92,10 @@ it("riapre la copia, isola i ruoli e completa una consegna in contanti senza inv
     const { phone } = (await call(customer, "GET", "customer-contact")).json<{ phone: string }>();
     const catalog = (await call(customer, "GET", path)).json<IndividualStore>();
     expect(catalog.acceptingCards).toBe(false);
-    const [suggestion] = (await call(customer, "POST", path + "/delivery-address-search", { query: "Via della Prova 2" })).json<Record<string, unknown>[]>();
+    const [suggestion] = (await call(customer, "POST", path + "/delivery-address-search", { query: "Via della Prova 2" })).json<{ text: string; latitude: number; longitude: number; coordinatesAt: number }[]>();
     const { text, latitude, longitude, coordinatesAt } = suggestion!;
+    expect(hasDeliveryPoint({ text, latitude: 0, longitude: 0 })).toBe(false);
+    expect(hasDeliveryPoint({ text, latitude, longitude })).toBe(true);
     const cart = { storeId: store.id, mode: "delivery", slotId: catalog.slots.find(slot => slot.service === "delivery")!.id, notes: "",
       address: { text, latitude, longitude, coordinatesAt }, lines: [{ productId: "pizza", quantity: 1, notes: "", optionIds: [] }] };
     const { fingerprint } = (await call(customer, "POST", "quote", { cart })).json<{ fingerprint: string }>();

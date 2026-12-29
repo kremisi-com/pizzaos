@@ -20,3 +20,19 @@ Profilo sandbox/test con PIZZAOS_SANDBOX_MODE=operational. admin.sandbox.pizzaos
 - Security ha verificato la separazione fra diritti di gestione e storico personale anche con la stessa email. I dati degli inviti scaduti vengono eliminati alla prima operazione sugli inviti. La risposta incerta mantiene la chiave, il conflitto firmato definitivo consente un nuovo invito al clic successivo.
 - Operations ha verificato il bootstrap senza reset e segnalato i rischi di configurazione parziale. Target production isolato anche senza flag di build, rifiuto di coppie di chiavi duplicate, origini mancanti e revisioni discordanti.
 - Prove locali Node 24 e PostgreSQL 18, 27 test sulle cinque suite API mirate e 18 sulla ripetizione del trasporto e profili, 5 sulla UI inviti, 43 su aggiornamenti e letture lente, 18 percorsi individuali Playwright dopo ripetizione. Build Nitro separata senza cron. Le prove locali non attestano un rilascio o una consegna online.
+
+## Correzione critica dopo il rilascio 65dabc63
+
+In Chrome la copia ha mantenuto la Margherita da 5 € e sono riuscite entrambe
+le anteprime in Produzione. Il checkout cliente ha rifiutato il suggerimento
+con coordinate 0,0 prima dell'invio. Nessun ordine creato. Accettazione della
+correzione: preservare il rifiuto delle bozze senza punto, scegliere un punto
+simulato valido nella zona autorizzata anche per la sede già configurata a 0,0,
+riprendere il checkout e completare un solo ordine con operatore e rider.
+Non invocare fornitori esterni, non richiedere pannelli accessori indisponibili.
+Invariati permessi, conferma indirizzo, vincoli e idempotenza delle scritture.
+
+La prova sul contratto HTTP è fallita con il controllo del client prima della
+correzione ed è poi passata fino a cash_paid. In Sandbox il gestionale omette
+i pannelli non serviti di AI, privacy e mance, il rider non richiede tracking
+o push. Le API esterne restano escluse. Verifiche online distinte dopo il rilascio.
