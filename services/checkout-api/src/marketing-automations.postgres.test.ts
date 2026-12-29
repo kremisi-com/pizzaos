@@ -10,8 +10,9 @@ import { activateOrderingEntityStorage, convertOrderingStorage, createEntityOrde
 import { createCustomerEngagementService, createCustomerCouponGateway, createPostgresEngagementRepository, createReviewRequestOrderHook, engagementSchemaSql } from "./customer-engagement";
 import type { CustomerCampaignSender, CustomerEngagementService } from "./customer-engagement";
 import { createCustomerProfileService, createMemoryCustomerProfiles } from "./customer-profile";
-import { coupon, customer, fixture, operator, otherCustomer, root } from "./promotions/promotions.test-fixture";
+import { coupon, customer as fixtureCustomer, fixture, operator, otherCustomer, root } from "./promotions/promotions.test-fixture";
 
+const customer = { ...fixtureCustomer, id: "101" };
 const database = process.env.PIZZAOS_TEST_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55438/pizzaos_individual_test";
 const target = new URL(database);
 if (!["127.0.0.1", "localhost", "[::1]"].includes(target.hostname) || target.pathname !== "/pizzaos_individual_test") throw new Error("Test consentiti solo sul database locale pizzaos_individual_test.");
@@ -35,6 +36,7 @@ beforeAll(async () => {
   await admin.query(`CREATE SCHEMA "${schema}"`);
   await pools[0].query(await readFile(new URL("./schema.sql", import.meta.url), "utf8"));
   await pools[0].query(engagementSchemaSql);
+  await pools[0].query("INSERT INTO users(id,name,email) VALUES($1,$2,$3)", [customer.id, customer.name, customer.email]);
   const source: OrderingState = { stores: {}, memberships: [{ storeId: "store-a", email: operator.email }], orders: {}, idempotency: {}, events: [], cursor: 0 };
   await pools[0].query("INSERT INTO individual_ordering_state(id,snapshot) VALUES(1,$1)", [JSON.stringify(source)]);
   await pools[0].query(entityOrderingSchemaSql);
@@ -43,7 +45,7 @@ beforeAll(async () => {
   await activateOrderingEntityStorage(pools[0], { environment: "test", expectedSourceHash: conversion.sourceHash, writersStopped: true });
   commerce = await fixture(repositories[0]);
   templateId = (await commerce.promotions.saveCoupon(root, "store-a", coupon({ code: "MODELLO-PRIVATO", public: false, globalLimit: 1, perCustomerLimit: 7 }))).id;
-  completedId = (await commerce.complete((await commerce.submit()).order)).id;
+  completedId = (await commerce.complete((await commerce.submit(undefined, "cash", customer)).order)).id;
   services = pools.map((pool, index) => createCustomerEngagementService({
     repository: createPostgresEngagementRepository(pool, { superadminEmails: [root.email] }),
     profiles: createCustomerProfileService({ repository: createMemoryCustomerProfiles() }),
@@ -99,7 +101,7 @@ describe("automazioni marketing: atomicità PostgreSQL indipendente", () => {
 
   it("completamento concorrente prima del claim invalida il riferimento storico senza generare coupon", async () => {
     const before = await gateways[0].list(customer, "store-a");
-    const order = await commerce.submit(); commerce.advance(1000);
+    const order = await commerce.submit(undefined, "cash", customer); commerce.advance(1000);
     let enter = () => {}; let resume = () => {};
     const entered = new Promise<void>(resolve => { enter = resolve; });
     const gate = new Promise<void>(resolve => { resume = resolve; });
