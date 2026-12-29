@@ -30,12 +30,13 @@ export async function readStoreForTransfer(connection: PoolClient, storeId: stri
 
 /** Insert only, inside the transaction that owns registration, images and receipt. */
 export async function installTransferredStore(connection: PoolClient, copy: ReturnType<typeof import("./store-duplication").projectCopy>,
-  email: string) {
+  owner: string | { key: string; fingerprint: string }) {
   const control = await connection.query<{ rollback_open: boolean }>(
     "SELECT rollback_open FROM ordering_storage_control WHERE id=1 AND mode='entities' AND NOT writes_paused FOR SHARE");
   if (!control.rowCount) throw orderingSelectionError();
   const storeId = copy.target.id;
-  const selection = { kind: "store", operation: "duplicate", storeId } as const;
+  const selection = { kind: "store", operation: "duplicate", storeId,
+    ...(typeof owner !== "string" && { requests: [{ collection: "storeCopyReceipts" as const, key: owner.key }] }) } as const;
   const preliminary = await materializeOrdering(connection, selection, {}, "planning");
   // A transfer, unlike local duplication, also provisions a fresh operator.
   const resources = orderingResources(preliminary);
@@ -49,7 +50,10 @@ export async function installTransferredStore(connection: PoolClient, copy: Retu
     throw orderingSelectionError();
   }
   const after: import("./store-promotions/state").OfferOrderingState = {
-    ...current.state, stores: { [storeId]: copy.target }, memberships: [{ storeId, email }],
+    ...current.state, stores: { [storeId]: copy.target }, memberships: typeof owner === "string" ? [{ storeId, email: owner }] : [],
+    ...(typeof owner !== "string" && { storeCopyReceipts: {
+      [owner.key]: { fingerprint: owner.fingerprint, storeId, name: copy.target.name }
+    } }),
     ...(copy.offers ? { storeOffers: { [storeId]: copy.offers } } : {})
   };
   Object.defineProperty(after, "__context", { value: current.context, enumerable: false });

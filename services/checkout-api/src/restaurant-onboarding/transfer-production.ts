@@ -17,7 +17,7 @@ interface Destination {
   details: RestaurantRegistrationInput;
 }
 
-async function installImages(sql: PoolClient, storeId: string, batch: NonNullable<TransferCommit["copy"]>["media"],
+export async function installImages(sql: PoolClient, storeId: string, batch: NonNullable<TransferCommit["copy"]>["media"],
   media: DemoExport["media"]) {
   const sources = new Map(media.map(image => [image.id, image]));
   if (sources.size !== media.length || sources.size !== batch.length) unavailable("revision_conflict");

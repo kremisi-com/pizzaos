@@ -23,10 +23,16 @@ export type DemoTransferResult =
   | { status: "absent" }
   | { status: "created" | "linked"; storeId: string; name: string };
 
-export type StoreCopyRequest =
-  | { mode: "preview" }
-  | { mode: "status"; requestId: string }
-  | { mode: "apply"; requestId: string; name: string; revision: string; options: StoreCopyOptions };
+export type StoreCopyDestination = "sandbox" | "production";
+export function copyDestinations(source: import("./release-target").ReleaseTarget): StoreCopyDestination[] {
+  return source === "pilot" ? ["sandbox", "production"] : source === "sandbox" ? ["production"] : [];
+}
+
+export type StoreCopyRequest = (
+  | { mode: "preview"; destination: StoreCopyDestination; name: string; options: StoreCopyOptions }
+  | { mode: "preview"; destination?: never }
+  | { mode: "status"; requestId: string; origin?: "pilot" | "sandbox" }
+  | { mode: "apply"; requestId: string; name: string; revision: string; options: StoreCopyOptions }) & { destination?: StoreCopyDestination };
 
 export type StoreCopyResult =
   | { status: "preview"; revision: string; products: number; promotions: number }

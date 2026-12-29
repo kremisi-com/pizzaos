@@ -27,6 +27,7 @@ import { authorizeOrderingSiteRoute, findOrderingSite, orderingSubdomainForOrigi
 
 export interface OrderingHttpOptions {
   requestLimits?: ReturnType<typeof requestLimits>;
+  environmentCopy?: ReturnType<typeof import("./restaurant-onboarding/environment-copy").environmentCopy>;
   service: OrderingService;
   authenticate: (request: FastifyRequest) => Promise<IndividualActor | null>;
   authorizeProxy?: (request: FastifyRequest) => boolean;
@@ -173,6 +174,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   });
   app.addHook("onRequest", async (request, reply) => {
     const route = request.routeOptions.url ?? "";
+    if (options.environmentCopy && route === "/v1/internal/store-copy/:from") return;
     if (["/v1/stripe/webhook", "/v1/stripe/connect-webhook", "/health", "/v1/site/images/:id"].includes(route) || options.mcpPublicRoutes?.has(route)) return;
     if (options.authorizeProxy && !options.authorizeProxy(request)) {
       return reply.code(403).send({ code: "forbidden", message: "Accesso non consentito." });
@@ -204,7 +206,20 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   }
   app.post<{ Params: { id: string }; Body: import("@pizzaos/domain").StoreCopyRequest }>("/v1/pilot/stores/:id/duplicate", async (request, reply) => {
     reply.header("cache-control", "no-store");
-    return service.duplicateStore(await authenticateOperator(request), request.params.id, request.body);
+    const actor = await authenticateOperator(request);
+    if (request.body && typeof request.body === "object" && Object.hasOwn(request.body, "destination")) {
+      if (!actor || !(await service.session(actor)).superadmin) throw new OrderingError("forbidden", "Operazione riservata al SuperAdmin.");
+      if (!options.environmentCopy) throw new OrderingError("service_unavailable", "Ambiente di destinazione non collegato.");
+      return options.environmentCopy.start(actor.id, request.params.id, request.body);
+    }
+    return service.duplicateStore(actor, request.params.id, request.body);
+  });
+  const copies = options.environmentCopy;
+  if (copies) app.post<{ Params: { from: string } }>("/v1/internal/store-copy/:from", async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    const { from } = request.params;
+    if (from !== "pilot" && from !== "sandbox" && from !== "production") throw new OrderingError("forbidden", "Ambiente non valido.");
+    return copies.receive(from, request.body);
   });
   if (service.operationalBoard) registerOperationalBoardRoutes(app, service.operationalBoard, authenticateOperator);
   registerMenuRoutes(app, { service, authenticate, menuImages: options.menuImages });

@@ -2,6 +2,7 @@ import type { RestaurantBillingDetails, RestaurantBillingProfile, RestaurantRegi
 import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { CopyReceipt } from "../features/restaurant-onboarding/duplicate-store";
 import { RestaurantRegistrationScreen } from "../features/restaurant-onboarding/registration";
 import { BillingVatEditor } from "../features/restaurant-onboarding/billing-vat-editor";
 import type { RestaurantBillingApi } from "../features/restaurant-onboarding/billing-contract";
@@ -555,4 +556,47 @@ it("reconciles an uncertain publication against the same restaurant after select
   rendered.rerender(view("registra-a"));
   expect(await screen.findByText("Pizzeria pubblicata.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Pubblica pizzeria" })).toBeNull();
+});
+
+it.each(["pilot", "sandbox", "production"] as const)("limita le copie da %s e riconcilia la destinazione", async releaseTarget => {
+  const platform = vi.fn(async () => ({ releaseTarget, copyDestinations: ["sandbox", "production"] as ("sandbox" | "production")[], restaurants: [store], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
+  const duplicateStore = vi.fn().mockResolvedValueOnce({ status: "preview", revision: "a", products: 4, promotions: 1 })
+    .mockResolvedValueOnce({ status: "preview", revision: "b", products: 4, promotions: 0 })
+    .mockRejectedValueOnce(new Error("Connessione interrotta"))
+    .mockResolvedValueOnce({ status: "created", name: "Nuova", storeId: "nuova" });
+  render(<RestaurantPlatformProvider actorId="root" api={{ platform, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn(),
+    ...platformMonitoringFixture(), duplicateStore }}>
+    <RestaurantPlatformScreen section="restaurants" selected="registra-a" />
+  </RestaurantPlatformProvider>);
+  await screen.findByRole("button", { name: "Duplica sede" });
+  expect(!!screen.queryByRole("button", { name: "Copia in Sandbox" })).toBe(releaseTarget === "pilot");
+  expect(!!screen.queryByRole("button", { name: "Copia in Produzione" })).toBe(releaseTarget !== "production");
+  if (releaseTarget === "production") return;
+  fireEvent.click(screen.getByRole("button", { name: "Copia in Produzione" }));
+  fireEvent.change(screen.getByLabelText("Nome della nuova sede"), { target: { value: "Nuova" } });
+  fireEvent.click(screen.getByRole("button", { name: "Aggiorna anteprima" }));
+  await screen.findByRole("button", { name: "Crea copia" });
+  fireEvent.click(screen.getByLabelText("Promozioni"));
+  expect(screen.queryByRole("button", { name: "Crea copia" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Aggiorna anteprima" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Crea copia" }));
+  await screen.findByText("Connessione interrotta");
+  const apply = duplicateStore.mock.calls[2][1];
+  expect(apply).toMatchObject({ destination: "production", revision: "b", options: { promotions: false } });
+  fireEvent.click(screen.getByText("Verifica esito"));
+  await screen.findByText(/Copia in Produzione completata/);
+  expect(duplicateStore.mock.calls[3][1]).toEqual({ mode: "status", destination: "production", requestId: apply.requestId });
+  expect(screen.queryByText("Apri Nuova")).toBeNull();
+});
+
+it("rilegge la ricevuta dalla destinazione per una sede con punto", async () => {
+  const requestId = crypto.randomUUID();
+  const duplicateStore = vi.fn().mockResolvedValue({ status: "created", name: "Nuova", storeId: "nuova" });
+  const url = window.location.href;
+  try {
+    history.replaceState(null, "", "#origine=pilot&sede=alfa.test&copia=" + requestId);
+    render(<CopyReceipt api={{ duplicateStore }} target="sandbox" />);
+    await screen.findByText("Sede creata con ordini sospesi. Nuova");
+    expect(duplicateStore).toHaveBeenCalledWith("alfa.test", { mode: "status", destination: "sandbox", origin: "pilot", requestId });
+  } finally { history.replaceState(null, "", url); }
 });

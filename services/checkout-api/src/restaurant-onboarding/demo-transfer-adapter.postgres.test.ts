@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { createOrderingService } from "../ordering-service";
+import { buildOrderingApp } from "../http-app";
+import { environmentCopy, type CopyNetwork } from "./environment-copy";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import sharp from "sharp";
@@ -312,3 +315,71 @@ it.each(["sandbox", "production", "preview", "status"])("rejects revocation duri
     if (side !== "status") await unchanged();
   } finally { lock.release(true); }
 }, 30000);
+
+it.each([["pilot", "sandbox"], ["pilot", "production"], ["sandbox", "production"]] as const)(
+  "copia selettiva %s → %s senza trasferire accessi", async (origin, destination) => {
+    const source = await database(true);
+    const target = await database(false);
+    const a = generateKeyPairSync("ed25519");
+    const b = generateKeyPairSync("ed25519");
+    const release = "a".repeat(40);
+    const first: CopyNetwork = { target: origin, key: a.privateKey, release, admins: new Set([admin]), peers: {} };
+    const last: CopyNetwork = { target: destination, key: b.privateKey, release, admins: new Set([admin]), peers: {} };
+    const from = environmentCopy(source, first);
+    const to = environmentCopy(target, last);
+    const unexpected = async (): Promise<never> => { throw Error("Pagamento inatteso"); };
+    function server(pool: Pool, handler: typeof from) {
+      const service = createOrderingService({ repository: createEntityOrderingRepository(pool), superadminEmails: [admin],
+        payments: { create: unexpected, read: unexpected, cancel: unexpected, refund: unexpected, readRefund: unexpected } });
+      const app = buildOrderingApp({ service, environmentCopy: handler, authenticate: async () => null, authorizeProxy: () => false });
+      return { app, service };
+    }
+    const local = server(source, from);
+    const remote = server(target, to);
+    function wire(server: typeof local, caller: string) {
+      return async (payload: { body: string; signature: string }) => {
+        const response = await server.app.inject({ method: "POST", url: "/v1/internal/store-copy/" + caller, payload });
+        if (response.statusCode !== 200) throw Error("Canale non disponibile");
+        return response.json<unknown>();
+      };
+    }
+    first.peers[destination] = { key: b.publicKey, send: wire(remote, origin) };
+    last.peers[origin] = { key: a.publicKey, send: wire(local, destination) };
+    const draft = { destination, options, name: "Copia", mode: "preview" };
+    const send = (body: unknown) => from.start("10", "demo", body);
+    await expect(from.start("11", "demo", draft)).rejects.toThrow();
+    await expect(send({ ...draft, destination: origin })).rejects.toThrow();
+    const preview = await send(draft);
+    if (preview.status !== "preview") throw Error();
+    const apply = { ...draft, mode: "apply", revision: preview.revision, requestId: randomUUID() };
+    last.admins.clear();
+    await expect(send(apply)).rejects.toThrow();
+    last.admins.add(admin);
+    await expect(send({ ...apply, options: { ...options, photos: false } })).rejects.toThrow();
+    const missing = await source.query("DELETE FROM ordering_menu_images WHERE id='logo' RETURNING bytes");
+    await expect(send(apply)).rejects.toMatchObject({ code: "revision_conflict" });
+    await source.query("INSERT INTO ordering_menu_images VALUES('demo','logo','image/png',$1)", [missing.rows[0].bytes]);
+    const [result, again] = await Promise.all([send(apply), send(apply)]);
+    expect(again).toEqual(result);
+    if (result.status !== "created") throw Error();
+    last.peers[origin].send = async () => { throw Error(); };
+    expect(await to.start("20", "demo", { mode: "status", destination, origin, requestId: apply.requestId })).toEqual(result);
+    expect(await send({ mode: "status", destination, requestId: apply.requestId })).toEqual(result);
+    await expect(send({ ...apply, name: "Altra" })).rejects.toThrow();
+    const state = await createEntityOrderingRepository(target).read!(s => s,
+      { kind: "store", operation: "duplicate", storeId: result.storeId });
+    const copy = state.stores[result.storeId];
+    expect(copy).toMatchObject({ name: "Copia", acceptingOrders: false, pendingCopySetup: true });
+    expect(copy.siteVisibility?.hidden).toBe(true);
+    expect((await remote.service.stores(null)).map(s => s.id)).not.toContain(copy.id);
+    await expect(remote.service.catalog(copy.id, null)).rejects.toMatchObject({ code: "not_found" });
+    expect((await remote.service.stores({ id: "20", email: admin, name: "Admin" })).map(s => s.id)).toContain(copy.id);
+    await local.app.close();
+    await remote.app.close();
+    expect(copy.contactEmail).toBeUndefined();
+    expect(copy.address).toBeUndefined();
+    expect(copy.ingredients[0].stock).toBeNull();
+    expect(copy.logoImageId).not.toBe("logo");
+    expect((await target.query("SELECT * FROM ordering_menu_images WHERE store_id=$1", [result.storeId])).rowCount).toBe(1);
+    expect((await target.query("SELECT * FROM ordering_entity_records WHERE namespace='ordering-memberships' AND store_id=$1", [result.storeId])).rowCount).toBe(0);
+  });

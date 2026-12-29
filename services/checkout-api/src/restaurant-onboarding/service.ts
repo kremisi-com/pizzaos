@@ -64,6 +64,7 @@ export function createRestaurantOnboarding(options: {
   adminOrigin?: string;
   proposalSecret?: string;
   releaseTarget?: ReleaseTarget;
+  copyDestinations?: ("sandbox" | "production")[];
   transfers?: TransferAdapter;
   demoStores?: ReadonlySet<string>;
   pool: Pool; stripe: Stripe; configuration?: RestaurantStripeConfiguration;
@@ -290,6 +291,7 @@ export function createRestaurantOnboarding(options: {
       for (const row of restaurants) if (row.storeId) row.siteVisibility = visibility.get(row.storeId) ?? initialVisibility;
       return { restaurants, collectedCents, outstandingCents,
         releaseTarget: options.releaseTarget,
+        copyDestinations: options.copyDestinations ?? [],
         sentryPilot: options.releaseTarget === "pilot",
         canReadAgents: await canReadAgents(pool, actor),
         environment,

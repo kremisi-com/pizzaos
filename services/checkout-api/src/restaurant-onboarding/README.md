@@ -147,3 +147,22 @@ privato espone sentry_read e sentry_report al solo publisher, con ultime
 osservazioni e terne PR/SHA ammesse nella revisione corrente. Il controllo
 POST /v1/pilot/sentry/check restituisce solo 204 per coppia pr/head ammessa.
 [Regole e recupero](../../../../.agents/design/2026-12-21-sentry/design.md).
+
+## Copia selettiva fra ambienti
+
+POST /v1/pilot/stores/:id/duplicate usa StoreCopyRequest. Il campo destination
+seleziona il percorso remoto. Lo status con origin esplicita esegue soltanto una
+lettura nel destinatario con l'identità SuperAdmin locale. Le ricevute sono
+storeCopyReceipts, separate per direzione, sede, operatore e UUID. La scrittura
+è atomica con catalogo, promozioni e immagini. Copertura solo nel pannello.
+
+Per ogni ambiente operativo servono VERCEL_GIT_COMMIT_SHA della medesima versione
+e PIZZAOS_COPY_PRIVATE_KEY (PEM Ed25519 dedicata). Per il peer X fra PILOT,
+SANDBOX e PRODUCTION configurare PIZZAOS_COPY_X_PUBLIC_KEY (PEM) e
+PIZZAOS_COPY_X_PRIVATE_ORIGIN (origine HTTPS privata senza slash finale).
+Consentire POST /v1/internal/store-copy/:from solo tra servizi sul trasporto privato,
+in entrambe le direzioni per le riletture. Non inoltrare cookie né segreti proxy.
+Verificare il collegamento in entrambi i sensi prima di abilitare l'uso.
+Nessun accesso diretto al database remoto. Mai configurare sul simulatore.
+La transazione dura al massimo 20 secondi. Eseguire il collaudo di carico con
+cataloghi e latenza rappresentativi prima dell'attivazione.

@@ -1,3 +1,4 @@
+import { configureEnvironmentCopy } from "./restaurant-onboarding/copy-network";
 import { pilotOrigin } from "@pizzaos/domain";
 import { requestLimits } from "./request-limits";
 import { registerOrderPushRoutes } from "./order-push/http";
@@ -84,7 +85,8 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       throw new Error("Configurazione del server MCP PizzaOS non valida.");
     }
     const onboardingStripe = stripeConfiguration ? new Stripe(config.stripeSecretKey, { timeout: 4000, maxNetworkRetries: 0 }) : stripe;
-    const onboarding = createRestaurantOnboarding({ pool, proposalSecret: config.authSecret, adminOrigin, releaseTarget: config.releaseTarget, demoStores: context.demoStores, email: context.email, stripe: onboardingStripe, configuration: stripeConfiguration, orderingDomain: config.orderingDomain,
+    const environmentCopy = configureEnvironmentCopy(pool, config, env);
+    const onboarding = createRestaurantOnboarding({ pool, copyDestinations: environmentCopy?.destinations, proposalSecret: config.authSecret, adminOrigin, releaseTarget: config.releaseTarget, demoStores: context.demoStores, email: context.email, stripe: onboardingStripe, configuration: stripeConfiguration, orderingDomain: config.orderingDomain,
       repository: operational.repository, ordering: service, superadminEmails: config.superadminEmails, integrations: context.integrations });
     const stripeEvent = (body: Buffer, signature: string, secret: string): Stripe.Event => {
       let event: Stripe.Event;
@@ -109,6 +111,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     const customerContacts = createPostgresCustomerContacts(pool, { environment: config.environment, availableChannels: context.phoneVerificationChannels });
     const deliveryAddressAutocomplete = config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined;
     const app = buildOrderingApp({ service, ...auth,
+      environmentCopy,
       suggestQuantities: createQuantitySuggestions(pool, env.OPENAI_API_KEY),
       suggestAllergens: createAllergenSuggestions(pool, env.OPENAI_API_KEY), requestLimits: requestLimits(env), mcpPublicRoutes: publicMcpRoutes, assistedCarts: assistedOrdering,
       customerOrigin: config.orderingAuthOrigin,

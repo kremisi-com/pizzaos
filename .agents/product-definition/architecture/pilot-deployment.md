@@ -168,7 +168,10 @@ Non costituiscono alcuna autorizzazione al rilascio di produzione.
 
 La cessione degli indirizzi storici alla produzione richiede una conferma
 separata. Il pilota mantiene gli indirizzi e le sedi precedenti. Nessuna copia automatica.
-La scelta delle sedi da copiare in sandbox è rinviata.
+La [copia selettiva](../flows/restaurant-onboarding.md#copia-selettiva-fra-ambienti-operativi)
+è separata dalla conversione commerciale. Si applica solo ai runtime operativi.
+Richiede collegamenti privati reciproci, chiavi distinte e versione identica.
+Non abilita i rilasci commerciali. Nessuna sede è selezionata automaticamente.
 
 Nel team Vercel del pilota sono stati predisposti quattro progetti per ogni
 nuovo ambiente, con Node 24, radici distinte e nessuna assegnazione automatica
