@@ -19,7 +19,7 @@ export interface ResetDevelopmentDataReport {
 
 const siteTables = ["pizzaos_site_events", "pizzaos_site_images", "pizzaos_site_leads", "pizzaos_site_publications", "pizzaos_site_versions"] as const;
 const agentTables = ["pizzaos_agent_execution", "pizzaos_agent_power", "pizzaos_sentry_events", "pizzaos_agent_reader", "pizzaos_agent_roadmap_versions", "pizzaos_agent_reports", "pizzaos_agent_publisher", "pizzaos_agent_runs"] as const;
-const agreementTables = ["pizzaos_agreement_editions", "pizzaos_agreement_receipts", "pizzaos_agreement_checks"] as const;
+const agreementTables = ["pizzaos_proposals", "pizzaos_agreement_editions", "pizzaos_agreement_receipts", "pizzaos_agreement_checks"] as const;
 const preservedTables = [...siteTables, ...agentTables, ...agreementTables, "checkout_route_usage", "pizzaos_restaurant_billing_vat_changes", "pizzaos_restaurant_invoices", "pizzaos_restaurant_onboarding", "analytics_store_brands"] as const;
 const warehouseTables = ["analytics_price_proposals", "analytics_store_brands", "warehouse_export_outbox", "warehouse_source_state"] as const;
 // Exhaustive inventory: new tables require an explicit retention decision.

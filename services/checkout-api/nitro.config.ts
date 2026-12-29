@@ -10,10 +10,14 @@ export default defineNitroConfig({
   devServer: { runner: "node-process" },
   vercel: {
     entryFormat: "node", functions: { runtime: "nodejs24.x", maxDuration: 300 },
-    config: { version: 3, ...(process.env.ANALYTICS_WAREHOUSE_VERCEL_CRON === "true"
-      ? { crons: [{ path: "/internal/analytics-warehouse", schedule: "*/5 * * * *" }] } : {}) }
+    config: { version: 3, crons:[
+      {path:"/internal/restaurant-proposals",schedule:"0 17 * * *"},
+      ...(process.env.ANALYTICS_WAREHOUSE_VERCEL_CRON === "true"
+        ? [{ path: "/internal/analytics-warehouse", schedule: "*/5 * * * *" }] : [])
+    ] }
   },
   routes: {
+    "/internal/restaurant-proposals": {handler:"./src/restaurant-onboarding/proposal-cron.ts",format:"node"},
     "/internal/analytics-warehouse": { handler: "./src/analytics-warehouse/cron.ts", format: "node" },
     "/**": { handler: "./src/vercel-api.ts", format: "node" }
   },

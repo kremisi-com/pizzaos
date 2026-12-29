@@ -27,9 +27,10 @@ export function CommercialControls({ overview, api, disabled, superadmin, refres
     return () => { mounted.current = false; };
   }, []);
   if (!terms || !storeId || !api.commercial) return null;
+  if(terms.awaitingVerification)return <p>Proposta in attesa di verifica. Nessun pagamento richiesto.</p>;
   const { revision, plan, amountCents, method, nextPlan, checkoutPending } = terms;
   const due = billingStatus === "grace" || billingStatus === "suspended";
-  const amount = due ? terms.nextCents ?? amountCents : terms.adjustmentCents;
+  const amount = due ? terms.proposal?.dueCents ?? terms.nextCents ?? amountCents : terms.adjustmentCents;
   const cents = Math.round(Number(price) * 100);
   const alternate = terms.names[plan === "grow" ? "essential" : "grow"];
   const manual = method !== "stripe" && !checkoutPending;
@@ -56,20 +57,21 @@ export function CommercialControls({ overview, api, disabled, superadmin, refres
   }
   return <fieldset className={styles.fields} disabled={disabled || pending}>
     <legend>{terms.names[plan]} · {formatMoney(amountCents)} al mese</legend>
-    {method === "trial" && <p>Fine prova il {formatDate(terms.trialEndsAt)}. Pagamento mensile con Stripe o bonifico.</p>}
+    {terms.proposal?.pendingPublication && <p>La prova inizierà alla pubblicazione.</p>}
+    {method === "trial" && !terms.proposal && <p>Fine prova il {formatDate(terms.trialEndsAt)}. Pagamento mensile con Stripe o bonifico.</p>}
     {method === "wire" && <p>Bonifico mensile con conferma manuale dell’incasso.</p>}
     {terms.recoveryEndsAt && <p>Recupero dati fino al {formatDate(terms.recoveryEndsAt)}.</p>}
     {nextPlan && <p>{terms.names[nextPlan] + (nextPlan === "essential" ? " al rinnovo" : " dopo il pagamento")}
       {amount ? " · " + formatMoney(amount) : ""}</p>}
     {superadmin ? <>
-      {manual && !nextPlan && <>
+      {manual && !terms.proposal && !nextPlan && <>
         <label>Canone mensile in euro
           <input type="number" step="0.01" min="0.01" value={price} onChange={event => setPrice(event.target.value)} />
         </label>
         <Button type="button" disabled={!Number.isSafeInteger(cents) || cents < 1 || cents === amountCents}
           onClick={() => setConfirm({ action: "price", cents, revision })}>Modifica canone</Button>
       </>}
-      {manual && amount && <Button type="button" onClick={() => setConfirm({ action: "wire", revision, cents: amount })}>
+      {manual && terms.proposal?.method !== "stripe" && !terms.proposal?.pendingPublication && amount && <Button type="button" onClick={() => setConfirm({ action: "wire", revision, cents: amount })}>
         Conferma bonifico di {formatMoney(amount)}
       </Button>}
       {due && <>
@@ -81,10 +83,10 @@ export function CommercialControls({ overview, api, disabled, superadmin, refres
         </Button>
       </>}
     </> : <>
-      {manual && billingStatus === "active" && <Button type="button" onClick={() => setConfirm({
+      {manual && !terms.proposal && plan !== "complete" && billingStatus === "active" && <Button type="button" onClick={() => setConfirm({
         action: "plan", revision, plan: nextPlan ? plan : plan === "grow" ? "essential" : "grow"
       })}>{nextPlan ? "Annulla cambio piano" : "Passa a " + alternate}</Button>}
-      {method === "trial" && due && api.trialCheckout &&
+      {method === "trial" && terms.proposal?.method !== "wire" && !terms.proposal?.pendingPublication && due && api.trialCheckout &&
         <Button type="button" onClick={() => void send("checkout")}>{checkoutPending ? "Riprendi il pagamento" : "Paga con Stripe"}</Button>}
       {method === "wire" && !due && billingStatus !== "ended" && <Button type="button" variant="secondary"
         onClick={() => setConfirm({ action: overview.renews ? "cancel" : "resume", revision })}>

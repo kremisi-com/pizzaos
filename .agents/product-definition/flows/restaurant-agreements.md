@@ -2,6 +2,8 @@
 
 T016, lettura dei documenti per [registrazione e canone](restaurant-onboarding.md) (F26, F20) e protezione dei dati (F24). Admin distribuisce le pagine statiche. Sono consultabili prima di fornire dati, senza autenticazione o JavaScript. Le scelte di prodotto descritte sono quelle richieste per il pilota. La disponibilità dei testi non dimostra l'attivazione dei flussi.
 
+Le [proposte commerciali private](restaurant-proposals.md) aggiungono un percorso di dichiarazione su invito prima della verifica della rappresentanza.
+
 ## Percorso
 
 1. Il gestore legge le [condizioni](../../../apps/admin/public/accordi/condizioni.html), distingue il canone della sede dagli acquisti dei clienti e verifica le parti. Può passare all'[accordo sul trattamento](../../../apps/admin/public/accordi/trattamento.html) e all'[informativa al gestore](../../../apps/admin/public/accordi/privacy.html) anche dal collegamento diretto di ciascun documento.

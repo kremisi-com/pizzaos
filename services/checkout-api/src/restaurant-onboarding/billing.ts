@@ -12,7 +12,7 @@ import type { PlatformIntegrationService } from "../platform-integrations";
 export const growPlan: RestaurantPlan = { name: "Grow", amountCents: 9900, currency: "eur", interval: "month" };
 
 function inlinePrice(terms: NonNullable<RegistrationRow["commercial"]>) {
-  return terms.plan !== "grow" || terms.amountCents !== growPlan.amountCents || terms.names.grow !== growPlan.name;
+  return Boolean(terms.proposal) || terms.plan !== "grow" || terms.amountCents !== growPlan.amountCents || terms.names.grow !== growPlan.name;
 }
 
 function reference(value: string | { id: string } | null): string | null {
@@ -96,7 +96,7 @@ export function createRestaurantBilling(pool: Pool, stripe: Stripe, configuratio
       const { priceId, adminOrigin } = configured();
       async function eligible(connection: PoolClient) {
         const row = registrationId ? await registrationBy(connection, "id", registrationId) : await registrationBy(connection, "owner_id", ownerId);
-        if (!row || row.owner_id !== ownerId || row.paid_initial || (revision && !row.commercial)
+        if (!row || row.owner_id !== ownerId || (row.commercial?.privateOffer && (row.commercial.privateOffer.owner!==row.owner_id||row.commercial.privateOffer.registration!==row.id)) || row.commercial?.proposal?.method==="wire" || row.paid_initial || (revision && !row.commercial)
           || (row.commercial && (!revision || revision !== row.commercial.revision || !row.period_ends_at || row.period_ends_at > new Date()))) {
           throw new OrderingError("revision_conflict", "Questa registrazione non richiede un nuovo pagamento.");
         }
@@ -138,11 +138,19 @@ export function createRestaurantBilling(pool: Pool, stripe: Stripe, configuratio
         const attempt = previous?.status === "expired" ? previous.id : "first";
         await integrations?.admit("stripe", `grow-checkout:${row.id}:${attempt}`);
         const returnPath = row.adopting_existing_store || row.commercial ? `/operazioni/abbonamento?sede=${encodeURIComponent(row.store_id)}` : "/registrazione";
+        const offer=row.commercial?.privateOffer?.terms;
+        const coupon=offer?.discountMonths ? await stripe.coupons.create({
+          currency:"eur",amount_off:offer.monthly-offer.discounted,
+          duration:"repeating",duration_in_months:offer.discountMonths,max_redemptions:1
+        },{idempotencyKey:"proposal-discount:"+row.id+":"+attempt}):undefined;
         const session = await stripe.checkout.sessions.create({
+          ...(coupon?{discounts:[{coupon:coupon.id}]}:{}),
           mode: "subscription", customer: customerId, line_items: [row.commercial && inlinePrice(row.commercial)
             ? { price_data: { currency: "eur", recurring: { interval: "month" },
-              unit_amount: row.commercial.amountCents, product_data: { name: row.commercial.names[row.commercial.plan] } }, quantity: 1 }
-            : { price: priceId, quantity: 1 }],
+              unit_amount: row.commercial.amountCents, product_data: { name: row.commercial.names[row.commercial.plan] ?? "Complete" } }, quantity: 1 }
+            : { price: priceId, quantity: 1 },
+            ...(offer?.activation?[{price_data:{currency:"eur",unit_amount:offer.activation,
+              product_data:{name:"Attivazione PizzaOS"}},quantity:1}]:[])],
           payment_method_types: ["card"], billing_address_collection: "required",
           customer_update: { address: "auto", name: "auto" }, tax_id_collection: { enabled: true },
           subscription_data: { metadata: { pizzaosRegistration: row.id } },

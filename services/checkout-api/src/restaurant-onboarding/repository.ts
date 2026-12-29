@@ -4,9 +4,11 @@ import type { RestaurantCommercial, RestaurantTrialPlan } from "@pizzaos/domain"
 import type { BillingState } from "./billing-state";
 
 export interface CommercialTerms extends RestaurantCommercial {
-  prices: Record<RestaurantTrialPlan, number>;
+  prices: Record<RestaurantTrialPlan, number> & {complete?:number};
+  privateOffer?: { terms:import("@pizzaos/domain").ProposalTerms; paidMonths:number; owner:string; registration:string };
   startedAt: string;
-  initialPlan: RestaurantTrialPlan;
+  initialPlan: RestaurantTrialPlan | "complete";
+  awaitingVerification?: boolean;
 }
 
 export interface RegistrationRow extends QueryResultRow {
