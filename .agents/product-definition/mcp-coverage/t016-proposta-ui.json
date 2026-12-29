@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "T016 · Riepilogo e dettaglio delle funzioni del piano",
+      "reason": "La consultazione per categoria è parte della pagina personale e del pannello SuperAdmin. Le categorie sono descrittive e non introducono operazioni per agenti.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/personal-proposal.tsx",
+          "digest": "04a8240d2571c2a7bbf7074df23374abdee3657a98c6936d60059f64e60080b8"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/proposal-center.tsx",
+          "digest": "5b7066ba7cb23236f047d47642af2ef778eaf61ecca3d4407272405010ddfc53"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/proposal-offer.module.css",
+          "digest": "b3433ef3b188ca53b3d36260b5ce8e82daff276c39c202e7f429943a4e56b7ce"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/proposal-offer.tsx",
+          "digest": "3492817426d7c01fa3c9336c2e23bd1291b04c9015d4850d58127e42a20a144a"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/proposal-shared.tsx",
+          "digest": "29dd412b7135d1992210319008d3747d76bdc63506cae574d37d27cf1916e9e4"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/proposals.module.css",
+          "digest": "6fc6bf390a2c40cab79c897181d938b4849612c3cb7574e7e905b4d038886b9a"
+        },
+        {
+          "path": "packages/domain/src/restaurant-proposals.ts",
+          "digest": "51ac38923727d581c5866adb14cbc8504a06f1e318528c786333dcd64fd47ab4"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/proposals.ts",
+          "digest": "4becd4c4ae03f09c994c4ab7d7fca32a1a56d0007be16d9b725b3230d045179a"
+        }
+      ]
+    }
+  ]
+}

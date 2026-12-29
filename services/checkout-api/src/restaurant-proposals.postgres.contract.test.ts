@@ -236,6 +236,11 @@ describe("Proposte private e accordi della pizzeria", { timeout: 30000 }, () => 
     const { token, issued } = await issue(saved);
     const first = await read(token);
     expect(first).toMatchObject({ terms: draft.terms, profile: draft.profile, edition: issued.edition });
+    expect(first.benefits).toEqual(saved.benefits);
+    expect(first.benefitCategories).toEqual(saved.benefitCategories);
+    expect(first.benefitCategories).toHaveLength(first.benefits.length);
+    expect(first.benefitCategories?.[first.benefits.indexOf("Sito personalizzato")]).toBe("Menu e sito");
+    expect(first.benefits).not.toContain("Deliveroo");
     expect(first).not.toHaveProperty("storeId");
     expect(first).not.toHaveProperty("message");
     expect(first).not.toHaveProperty("nonce");

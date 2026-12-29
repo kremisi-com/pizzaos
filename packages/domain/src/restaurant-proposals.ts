@@ -75,6 +75,8 @@ export type ProposalView = {
   edition: AgreementEdition;
   planName: string;
   benefits: string[];
+  /** CMS categories in benefits order. Absent for proposals saved before grouping. */
+  benefitCategories?: string[];
   proof?: ProposalProof;
   receiptDelivery?: DeliveryResult;
 };

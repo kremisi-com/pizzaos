@@ -8,7 +8,8 @@ import {
   type ProposalRecord,
   type AgreementEdition
 } from "@pizzaos/domain";
-import { formatMoney } from "./presentation";
+import { Offer } from "./proposal-offer";
+export { Offer };
 import s from "./proposals.module.css";
 
 export const labels: Record<ProposalField, string> = {
@@ -133,67 +134,6 @@ export function ProfileSummary({ profile }: { profile: ProposalProfile }) {
           )
       )}
     </dl>
-  );
-}
-export function Offer({ p }: { p: ProposalView | ProposalRecord }) {
-  const t = p.terms;
-  const months = (n: number) => (n === 1 ? "1 mese" : n + " mesi");
-  return (
-    <div className={s.stack}>
-      <div className={s.offer}>
-        <div className={s.kicker}>PizzaOS · {p.planName}</div>
-        {t.free > 0 && (
-          <strong>
-            {t.unit === "days" ? t.free + (t.free === 1 ? " giorno" : " giorni") : months(t.free)} a costo zero
-          </strong>
-        )}
-        {t.discountMonths > 0 && (
-          <strong>
-            {formatMoney(t.discounted)} al mese per {months(t.discountMonths)}
-          </strong>
-        )}
-        <strong>
-          {t.free || t.discountMonths ? "Poi " : ""}
-          {formatMoney(t.monthly)} al mese
-        </strong>
-        <p>{t.tax}</p>
-      </div>
-      <dl>
-        <div>
-          <dt>Decorrenza</dt>
-          <dd>{t.start ? t.start.split("-").reverse().join("/") : "Dalla pubblicazione"}</dd>
-        </div>
-        <div>
-          <dt>Attivazione</dt>
-          <dd>{t.activation ? formatMoney(t.activation) + " sul primo pagamento" : "Gratuita"}</dd>
-        </div>
-        <div>
-          <dt>Rinnovo mensile</dt>
-          <dd>{t.method === "wire" ? "Bonifico" : "Automatico con Stripe"}</dd>
-        </div>
-        <div>
-          <dt>Offerta valida fino al</dt>
-          <dd>{p.expiry.split("-").reverse().join("/")}</dd>
-        </div>
-      </dl>
-      {t.notes && (
-        <section className={s.note}>
-          <b>Condizioni particolari</b>
-          <p>{t.notes}</p>
-        </section>
-      )}
-      <details>
-        <summary>Cosa comprende il piano</summary>
-        {t.plan === "complete" && (
-          <p>Tutte le funzionalità disponibili in produzione, anche future, senza limiti di piano. AI inclusa.</p>
-        )}
-        <ul>
-          {p.benefits.map((b, i) => (
-            <li key={i}>{b}</li>
-          ))}
-        </ul>
-      </details>
-    </div>
   );
 }
 export const documents = [

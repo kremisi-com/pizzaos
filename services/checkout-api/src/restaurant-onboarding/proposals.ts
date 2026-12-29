@@ -41,8 +41,8 @@ const unavailable = () => new OrderingError("not_found", "Questo link non è dis
 const today = (now: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(now);
 function view(p: Row): ProposalView {
   if (!p.edition) throw unavailable();
-  const { id, revision, recipient, terms, profile, expiry, edition, planName, benefits, proof, receiptDelivery } = p;
-  return { id, revision, recipient, terms, profile, expiry, edition, planName, benefits, proof, receiptDelivery };
+  const { id, revision, recipient, terms, profile, expiry, edition, planName, benefits, benefitCategories, proof, receiptDelivery } = p;
+  return { id, revision, recipient, terms, profile, expiry, edition, planName, benefits, benefitCategories, proof, receiptDelivery };
 }
 async function locked(sql: PoolClient, id: string) {
   const {
@@ -209,9 +209,9 @@ export function createProposals(options: ProposalOptions) {
         const plan = site?.content.plans.find((x) => x.id === cmd.draft.terms.plan);
         if (!plan || !site) invalid();
         const rank = ["essential", "grow", "complete"];
-        const benefits = site.content.features
-          .filter((f) => !f.upcoming && rank.indexOf(f.plan) <= rank.indexOf(plan.id))
-          .map((f) => f.name);
+        const included = site.content.features.filter(
+          (f) => !f.upcoming && rank.indexOf(f.plan) <= rank.indexOf(plan.id)
+        );
         const store = cmd.draft.storeId ? await registrationBy(sql, "store_id", cmd.draft.storeId) : undefined;
         if (
           cmd.draft.storeId &&
@@ -229,7 +229,8 @@ export function createProposals(options: ProposalOptions) {
           revision: cmd.revision,
           state: "draft",
           planName: plan.name,
-          benefits
+          benefits: included.map((f) => f.name),
+          benefitCategories: included.map((f) => f.category)
         });
         return;
       }

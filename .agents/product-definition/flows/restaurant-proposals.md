@@ -10,6 +10,14 @@ Il listino pubblicato fornisce i tre piani. Il SuperAdmin può personalizzare il
 
 Il salvataggio della bozza, la generazione del link e l’anteprima non inviano email. L’anteprima desktop o smartphone è disponibile dopo la generazione, senza conferma o salvataggio del destinatario. Copiare il link oppure il messaggio completo da incollare nella chat WhatsApp desiderata. L’invio email è esplicito e soggetto alla configurazione operativa e alle restrizioni sui destinatari. Un esito incerto non autorizza la ripetizione automatica. Per una variazione preparare una nuova versione e revocare il link precedente ancora aperto. La sostituzione del link invalida subito quello precedente.
 
+## Consultazione del piano
+
+Rischio standard. Il destinatario e il SuperAdmin vedono lo stesso riepilogo economico e le stesse funzioni per una proposta salvata. I periodi gratuiti e scontati compaiono solo se previsti. Importi, IVA, scadenze e condizioni restano leggibili anche a 320 px. L’anteprima prima del salvataggio riporta la descrizione del piano.
+
+«Cosa comprende il piano» apre una finestra centrata su desktop e dal basso su smartphone. Si espande una categoria per consultarne le voci. Il ritorno alla proposta, la chiusura e il tasto Esc restituiscono il focus senza cambiare passo, assensi o dati. Nessuna chiamata in apertura o chiusura. Restano visibili tutte e sole le voci dell’offerta, anche con nomi lunghi o categorie nuove. La dicitura senza limiti riguarda Complete.
+
+Checkout API salva le categorie del CMS insieme ai nomi delle funzioni nella stessa scrittura della bozza previa verifica SuperAdmin e revisione. Il server determina entrambi gli elenchi nello stesso ordine. Il client non può inviarli. Le proposte precedenti mantengono le voci originali, raggruppate dove riconoscibili dal catalogo di base. Nessuna riscrittura, variazione degli importi o modifica alle regole di recupero.
+
 ## Percorso del destinatario
 
 Il frammento di /proposta contiene una credenziale personale. Chiunque lo riceva può consultare e completare i dati fino alla scadenza inclusa, calcolata in Italia. Non inoltrarlo e non registrarlo in report o log. Apertura e lettura non provano l’identità. Il destinatario vede importi e condizioni, completa dati aziendali, rappresentante e fatturazione, indica PEC o SDI e apre i tre documenti. Le caselle per le condizioni e per l’accordo sul trattamento sono separate dalla presa visione dell’informativa. Nel riepilogo conferma qualifica, poteri e offerta. Le modifiche dei dati sono salvate per campo con controllo del valore atteso. In caso di conflitto conservare le modifiche locali prima di scartarle. Un’edizione superata richiede un nuovo invito.

@@ -39,7 +39,14 @@ test("SuperAdmin prepara Complete e il titolare conferma da telefono senza login
     const cmd: ProposalCommand = route.request().postDataJSON();
     actions.push(cmd.action);
     if (cmd.action === "save")
-      p = { ...cmd.draft, revision: 1, planName: "Complete", benefits: [], id: cmd.id, edition };
+      p = {
+        ...cmd.draft,
+        revision: 1,
+        planName: "Complete",
+        benefits: ["Ordini di gruppo", "Pizza Builder", "Funzione della sede", "Fotografie AI"],
+        benefitCategories: ["Ordini e consegne", "Menu e sito", "Categoria personalizzata", "Menu e sito"],
+        id: cmd.id, edition
+      };
     const proposals = p
       ? [{ ...p, state: cmd.action === "issue" ? "open" : "draft", url: host + "/proposta#" + token }]
       : [];
@@ -72,11 +79,18 @@ test("SuperAdmin prepara Complete e il titolare conferma da telefono senza login
   await expect(
     page.locator("script[src*='googletagmanager'],script[src*='clarity.ms'],a[href*='test-personal-link']")
   ).toHaveCount(0);
+  await page.getByRole("button", { name: "Cosa comprende il piano" }).last().click();
+  const previewDialog = page.getByRole("dialog", { name: "Cosa comprende il piano" });
+  await expect(previewDialog).toBeVisible();
+  expect((await previewDialog.boundingBox())?.width).toBeLessThanOrEqual(390);
+  await previewDialog.getByRole("button", { name: "Chiudi", exact: true }).click();
   expect(actions).toEqual(["read", "save", "issue"]);
   expect(p?.terms.plan).toBe("complete");
   const phone = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  const requests: string[] = [];
   await phone.route("**/restaurant-onboarding/proposal", async (route) => {
     const cmd: RecipientCommand = route.request().postDataJSON();
+    requests.push(cmd.action);
     if (!p || cmd.token !== token) throw new Error("Missing link");
     if (cmd.action === "patch") {
       for (const field of Object.keys(profile) as ProposalField[]) {
@@ -92,6 +106,36 @@ test("SuperAdmin prepara Complete e il titolare conferma da telefono senza login
     await route.fulfill({ json: p });
   });
   await phone.goto(host + "/proposta#" + token);
+  const details = phone.getByRole("button", { name: "Cosa comprende il piano" });
+  await expect(details).toBeVisible();
+  await expect(phone.getByRole("img", { name: "PizzaOS" })).toBeVisible();
+  const before = [...requests];
+  const modal = phone.getByRole("dialog", { name: "Cosa comprende il piano" });
+  for (const width of [320, 390, 1024]) {
+    const height = width === 320 ? 568 : 800;
+    await phone.setViewportSize({ width, height });
+    await details.click();
+    await expect(modal).toBeVisible();
+    const box = await modal.boundingBox();
+    if (!box) throw new Error("Finestra assente");
+    if (width < 640) expect(box.y + box.height).toBeCloseTo(height, 0);
+    else expect(box.y * 2 + box.height).toBeCloseTo(height, 0);
+    await expect(modal.getByText("AI inclusa.", { exact: false })).toBeVisible();
+    await expect(modal.getByText("Pizza Builder")).toBeVisible();
+    await expect(modal.getByText("Fotografie AI")).toBeVisible();
+    expect(await modal.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(modal.getByRole("button", { name: "Torna alla proposta" })).toBeInViewport();
+    await phone.keyboard.press("Escape");
+    await expect(details).toBeFocused();
+    expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await phone.setViewportSize({ width: 360, height: 740 });
+  await details.click();
+  await modal.getByText("Categoria personalizzata").click();
+  await expect(modal.getByText("Funzione della sede")).toBeVisible();
+  await modal.getByRole("button", { name: "Torna alla proposta" }).click();
+  await expect(details).toBeFocused();
+  expect(requests).toEqual(before);
   const next = phone.getByRole("button", { name: "Continua", exact: true });
   await next.click();
   await phone.getByLabel("Cognome").fill("Verdi");
@@ -111,5 +155,8 @@ test("SuperAdmin prepara Complete e il titolare conferma da telefono senza login
   expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await phone.getByRole("button", { name: "Conferma proposta" }).click();
   await expect(phone.getByText("Conferma ricevuta", { exact: true })).toBeVisible();
+  await phone.emulateMedia({ media: "print" });
+  await expect(phone.getByText("Funzione della sede", { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await expect(details).toBeHidden();
   await phone.close();
 });

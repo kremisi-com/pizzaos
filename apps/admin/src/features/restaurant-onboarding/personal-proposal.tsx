@@ -10,6 +10,7 @@ import {
 import { useAutosaveController } from "../autosave";
 import { documents, type DocKey, Offer, ProfileFields, ProfileSummary, Proof, download } from "./proposal-shared";
 import { errorMessage } from "./presentation";
+import { ProposalIcon, ProposalLogo } from "./proposal-offer";
 import s from "./proposals.module.css";
 
 export function PersonalProposal({ api }: { api: RecipientApi }) {
@@ -23,9 +24,7 @@ export function PersonalProposal({ api }: { api: RecipientApi }) {
   return (
     <main className={s.page}>
       <div className={s.wrap}>
-        <div className={s.logo}>
-          Pizza<span>OS</span>
-        </div>
+        <ProposalLogo />
         {token ? <Load key={token} api={api} token={token} /> : <p>Apri il link completo ricevuto da PizzaOS.</p>}
       </div>
     </main>
@@ -213,7 +212,7 @@ export function Journey({
     );
   const ready = documents.every(([key]) => checks[key]);
   return (
-    <section className={s.card}>
+    <section className={s.card} data-intro={step === 0}>
       {step > 0 && (
         <div className={s.progress}>
           {["Dati", "Documenti", "Conferma"].map((item, i) => (
@@ -237,12 +236,14 @@ export function Journey({
       >
         {step === 0 && (
           <>
-            <p>{p.profile.restaurantName || p.recipient}</p>
-            <Offer p={p} />
-            <p>
-              Potrai controllare tutti i dati prima di confermare. Conserva il link personale per riprendere la
-              compilazione.
-            </p>
+            <p className={s.restaurant}><ProposalIcon name="store" />{p.profile.restaurantName || p.recipient}</p>
+            <Offer p={p}>
+              <p className={s.hint}>
+                <ProposalIcon name="info" />
+                Potrai controllare tutti i dati prima di confermare. Conserva il link personale per riprendere la
+                compilazione.
+              </p>
+            </Offer>
           </>
         )}
         {step === 1 && (
@@ -352,6 +353,7 @@ export function Journey({
           )}
           <button type="submit" disabled={busy || (preview ? step === 3 : dirty || failed) || (step === 2 && !ready)}>
             {step === 3 ? (uncertain ? "Verifica esito" : "Conferma proposta") : step === 2 ? "Riepilogo" : "Continua"}
+            {step === 0 && <ProposalIcon name="arrow" />}
           </button>
         </div>
       </form>

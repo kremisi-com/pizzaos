@@ -10,6 +10,7 @@ import type {
   RestaurantPlatformOverview
 } from "@pizzaos/domain";
 import { asDraft, newDraft, ProposalEditor } from "./proposal-editor";
+import { ProposalLogo } from "./proposal-offer";
 import { Journey } from "./personal-proposal";
 import { Offer, ProfileSummary, Proof } from "./proposal-shared";
 import { ProposalPreferences } from "./proposal-preferences";
@@ -348,14 +349,17 @@ function Detail({
               <button className={s.secondary} onClick={() => show(undefined)}>
                 Chiudi anteprima
               </button>
-              <Journey
-                preview
-                token=""
-                api={async () => {
-                  throw new Error("Anteprima");
-                }}
-                initial={{ ...p, edition: p.edition }}
-              />
+              <div className={s.preview}>
+                <ProposalLogo />
+                <Journey
+                  preview
+                  token=""
+                  api={async () => {
+                    throw new Error("Anteprima");
+                  }}
+                  initial={{ ...p, edition: p.edition }}
+                />
+              </div>
             </div>
           )}
         </>
