@@ -1,3 +1,4 @@
+export * from "./customer-privacy";
 export * from "./release-target";
 export * from "./measure";
 export * from "./model";

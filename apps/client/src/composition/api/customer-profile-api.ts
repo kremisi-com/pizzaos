@@ -1,4 +1,4 @@
-import type { CustomerEngagementApi, CustomerMembershipApi, CustomerProfileApi } from "@pizzaos/domain";
+import type { CustomerPrivacyApi, CustomerEngagementApi, CustomerMembershipApi, CustomerProfileApi } from "@pizzaos/domain";
 
 export class CustomerProfileError extends Error {
   constructor(readonly code: string, message: string, readonly uncertain = false) { super(message); }
@@ -18,6 +18,12 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
   if (response.status === 204) return undefined as T;
   try { return await response.json() as T; }
   catch { throw new CustomerProfileError("invalid_response", "Risposta non disponibile. Verifica lo stato e riprova.", method !== "GET"); }
+}
+export function createCustomerPrivacyApi(): CustomerPrivacyApi {
+  return {
+    read: id => request("customer-privacy?expectedCustomerId=" + encodeURIComponent(id)),
+    submit: input => request("customer-privacy", "POST", input)
+  };
 }
 export function createCustomerProfileApi(): CustomerProfileApi {
   return { get: () => request("customer-profile"), save: input => request("customer-profile", "PATCH", input) };

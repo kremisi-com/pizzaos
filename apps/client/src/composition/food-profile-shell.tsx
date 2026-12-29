@@ -9,12 +9,12 @@ import { createFoodPreferencesApi } from "./api/food-preferences-api";
 import { createIndividualApi } from "./api/individual-api";
 import { createPromotionsApi } from "./api/promotions-api";
 import { createStorePromotionsApi } from "./api/store-promotions-api";
-import { createCustomerEngagementApi, createCustomerMembershipApi, createCustomerProfileApi } from "./api/customer-profile-api";
+import { createCustomerPrivacyApi, createCustomerEngagementApi, createCustomerMembershipApi, createCustomerProfileApi } from "./api/customer-profile-api";
 import { createOrderPushApi } from "./api/order-push-api";
 import { createPhoneVerificationApi } from "./api/phone-verification-api";
 import { PromotionWalletPanel } from "../features/promotions";
 import { RIDER_SIMULATION_LABEL, setRiderSimulation, useRiderSimulation } from "../features/orders";
-import { ProfileBilling, ProfileCommunications, ProfileCoupons, ProfileMemberships, ProfileMonthlyOffers, ProfileOrderPush, ProfilePersonal, SaveStatus, useProfileEditor } from "../features/customer-profile";
+import { ProfilePrivacy, ProfileBilling, ProfileCommunications, ProfileCoupons, ProfileMemberships, ProfileMonthlyOffers, ProfileOrderPush, ProfilePersonal, SaveStatus, useProfileEditor } from "../features/customer-profile";
 import { SignOutButton } from "../features/identity/components/sign-in-screen";
 import { readSharedCartStoreId } from "./shared-cart-bootstrap";
 import { usePilotUpdates } from "./use-pilot-updates";
@@ -45,6 +45,7 @@ function openSection(id: string) {
 function AuthenticatedProfile({ actor, session }: { actor: IndividualActor; session: IndividualSession }) {
   const api = useMemo(() => createIndividualApi(), []);
   const documents = useOrderDocuments(session, api);
+  const privacyApi = useMemo(() => createCustomerPrivacyApi(), []);
   const profileApi = useMemo(() => createCustomerProfileApi(), []);
   const foodApi = useMemo(() => createFoodPreferencesApi(), []);
   const promotionsApi = useMemo(() => createPromotionsApi(), []);
@@ -110,6 +111,10 @@ function AuthenticatedProfile({ actor, session }: { actor: IndividualActor; sess
       </ProfileSection>
     </>}
     <ProfileSection id="fatturazione" title="Dati di fatturazione" description="I dati per i prossimi acquisti" icon="document"><ProfileBilling editor={editor} state={state} /></ProfileSection>
+    <ProfileSection id="privacy" title="Privacy" description="Consulta, esporta o cancella i tuoi dati" icon="lock">
+      <ProfilePrivacy key={storeId} api={privacyApi} customerId={actor.id} storeId={storeId} storeName={storeName}
+        edit={() => openSection("dati-personali")} refresh={() => setRefreshVersion(version => version + 1)} />
+    </ProfileSection>
     <ProfileSection id="accesso" title="Accesso e account" icon="lock" open><p>{actor.email}</p>
       {state.value?.accessMethods?.map(method => <p key={method}>{method === "google" ? "Google" : "Link via email"}</p>)}
       <label className={styles.switchRow}>

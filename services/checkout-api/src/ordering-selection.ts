@@ -89,6 +89,7 @@ export interface OrderingCouponUsage {
   personalConsumed: number;
 }
 export interface OrderingBenefitContext {
+  erasurePending?: boolean;
   storeId: string;
   customerId?: string;
   couponUsage: Readonly<Record<string, OrderingCouponUsage>>;

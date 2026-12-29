@@ -101,6 +101,7 @@ export function createCustomerMembershipService(options: MembershipServiceOption
         store(state, storeId); const typed = state as MembershipOrderingState; const key = customerMembershipKey(user.id, storeId); const records = typed.customerMemberships ??= {};
         const existing = records[key];
         if (existing?.purchaseRequestId === requestId) { if (existing.plan.id !== planId) fail("idempotency_conflict", "La richiesta appartiene a un altro piano."); return structuredClone(existing); }
+        if (state.__context?.benefitsByStore?.[storeId]?.erasurePending) fail("revision_conflict", "Cancellazione in corso per questa sede.");
         if (existing && (["active", "pending", "past_due"].includes(membershipView(existing, now()).status) || existing.refundRequestId && !existing.refundFailed && existing.status !== "refunded")) fail("revision_conflict", "Hai già un piano attivo o un acquisto/rimborso da completare.");
         const plan = typed.customerPlans?.[planId]; if (!plan || plan.storeId !== storeId || !plan.published && !plan.publishedPlan) return fail("not_found", "Piano non disponibile.");
         const stripeAccount = requireRestaurantOrderAccess(state, storeId, "card");

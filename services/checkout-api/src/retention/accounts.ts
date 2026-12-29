@@ -19,14 +19,13 @@ export async function accounts(db: PoolClient, options: Options) {
     FROM users u JOIN customer_retention t ON t.user_id=u.id
     WHERE (($1::integer IS NULL AND t.active_at+interval '23 months'<=now())
       OR (u.id=$1 AND lower(u.email)=lower($2)))
+      AND NOT EXISTS (SELECT FROM customer_privacy_requests r WHERE r.user_id=u.id AND r.status<>'done')
       AND NOT t.held AND NOT EXISTS (SELECT FROM sessions s WHERE s."userId"=u.id AND expires>now())
       ORDER BY t.active_at,u.id`;
   const args = [request?.userId ?? null, request?.email ?? null];
   if (apply) {
     if (!(await db.query(eligible, args)).rows.length) return { counts, notices };
-    await db.query(`LOCK TABLE users,sessions,accounts,customer_retention,customer_profiles,customer_profile_audit,
-      customer_ordering_contacts,phone_verifications,customer_engagement_documents,pizzaos_assisted_carts,
-      pizzaos_mcp_oauth_records,pizzaos_restaurant_onboarding,verification_token IN SHARE ROW EXCLUSIVE MODE`);
+    await lockCustomers(db);
   }
   const candidates = await db.query<Candidate>(eligible, args);
   for (const user of candidates.rows) {
@@ -51,7 +50,14 @@ export async function accounts(db: PoolClient, options: Options) {
   return { counts, notices };
 }
 
-async function protectedIdentity(db: PoolClient, id: string, email: string) {
+export async function lockCustomers(db: PoolClient) {
+  await db.query(`LOCK TABLE users,sessions,accounts,customer_retention,customer_profiles,customer_profile_audit,
+    customer_ordering_contacts,phone_verifications,customer_engagement_documents,pizzaos_assisted_carts,
+    customer_privacy_requests,pizzaos_mcp_oauth_records,pizzaos_restaurant_onboarding,
+    verification_token IN SHARE ROW EXCLUSIVE MODE`);
+}
+
+export async function protectedIdentity(db: PoolClient, id: string, email: string) {
   const result = await db.query(`SELECT 1 WHERE
     EXISTS (SELECT FROM pizzaos_restaurant_onboarding WHERE owner_id=$1 OR lower(owner_email)=lower($2))
     OR EXISTS (SELECT FROM ordering_entity_records WHERE
@@ -76,7 +82,7 @@ async function protectedIdentity(db: PoolClient, id: string, email: string) {
   return Boolean(result.rowCount);
 }
 
-async function erase(db: PoolClient, id: string, email: string) {
+export async function erase(db: PoolClient, id: string, email: string) {
   for (const table of ["customer_profiles","customer_profile_audit","customer_ordering_contacts","pizzaos_assisted_carts",
     "ordering_entity_subscription_index","ordering_entity_wallet_totals","checkout_idempotency"]) {
     await db.query("DELETE FROM " + table + " WHERE customer_id=$1", [id]);

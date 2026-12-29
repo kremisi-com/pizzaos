@@ -462,12 +462,17 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
       else { current.personalReserved = row.reserved; current.personalConsumed = row.consumed; }
     }
     const wallets: Record<string, { balancePoints: number; heldPoints: number }> = {};
+    let erasurePending = false;
     if (customerId) {
-      const wallet = (await connection.query<{ balance_points: string; held_points: string }>("SELECT balance_points,held_points FROM ordering_entity_wallet_totals WHERE store_id=$1 AND customer_id=$2", [storeId, customerId])).rows;
+      const wallet = (await connection.query<{ balance_points: string; held_points: string; erasing: boolean }>(`SELECT w.balance_points,w.held_points,
+        EXISTS(SELECT FROM customer_privacy_requests WHERE user_id::text=$2 AND kind='erase'
+          AND status<>'done' AND (store_id IS NULL OR store_id=$1)) erasing
+        FROM (SELECT 1) x LEFT JOIN ordering_entity_wallet_totals w ON w.store_id=$1 AND w.customer_id=$2`, [storeId, customerId])).rows;
+      erasurePending = wallet[0]?.erasing === true;
       observeBatch(hooks, "read", "wallet-totals", wallet.length);
-      wallets[customerId] = { balancePoints: Number(wallet[0]?.balance_points ?? 0), heldPoints: Number(wallet[0]?.held_points ?? 0) };
+      wallets[customerId] = { balancePoints: Number((erasurePending ? wallet[0]?.held_points : wallet[0]?.balance_points) ?? 0), heldPoints: Number(wallet[0]?.held_points ?? 0) };
     }
-    benefitsByStore[storeId] = { storeId, customerId, couponUsage, wallets };
+    benefitsByStore[storeId] = { storeId, customerId, couponUsage, wallets, ...(erasurePending ? { erasurePending } : {}) };
     if (selection.kind === "promotions" && selection.operation === "wallet" && customerId) await loadRows("ordering-promotions-movements", "store_id=$2 AND customer_id=$3", [storeId, customerId]);
     if (selection.kind === "analytics" || selection.kind === "promotions" && ["completions", "automatic-coupon"].includes(selection.operation)) await loadRows("ordering-analytics-entries", "store_id=$2", [storeId]);
     if (selection.kind === "email-list") {

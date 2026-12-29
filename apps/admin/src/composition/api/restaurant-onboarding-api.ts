@@ -46,6 +46,8 @@ export const restaurantOnboardingApi = {
     request<DemoTransferResult>(`/platform/demos/${encodeURIComponent(id)}/transfer`, "POST", input),
   duplicateStore: (storeId: string, input: StoreCopyRequest) =>
     request<StoreCopyResult>(`${storePath(storeId)}/duplicate`, "POST", input, undefined, "/api/pilot/v1/pilot"),
+  privacy: (signal: AbortSignal, close?: { id: string; expected: "review" }) =>
+    request<import("@pizzaos/domain").PrivacyCase[]>("/platform/privacy", close ? "POST" : "GET", close, signal),
   execution: (signal: AbortSignal, change?: import("@pizzaos/domain").ExecutionChange) =>
     request<import("@pizzaos/domain").ExecutionState>("/platform/agents/execution", change ? "POST" : "GET", change, signal),
   power: (signal: AbortSignal, change?: import("@pizzaos/domain").PowerChange) =>

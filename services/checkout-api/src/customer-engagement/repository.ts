@@ -121,6 +121,14 @@ export function createPostgresEngagementRepository(pool: Pool, options: { supera
           const resource = (await connection.query<{ document: { configuration?: object } }>("SELECT document FROM customer_engagement_documents WHERE kind=$1 AND id=$2", [configuration.kind, guard!.storeId])).rows[0];
           if (canonical(resource?.document.configuration ?? configuration.initial) !== canonical(configuration.value)) throw new OrderingError("revision_conflict", "Le impostazioni dell'automazione sono cambiate.");
         }
+        if (kind === "preferences" && "customerId" in initial && "storeId" in initial) {
+          // Serialize even the first opt-in with erasure, before taking the preference lock.
+          if (!(await connection.query("SELECT FROM users WHERE id::text=$1 FOR SHARE", [initial.customerId])).rowCount)
+            throw new EngagementConsentChangedError();
+          if ((await connection.query(`SELECT FROM customer_privacy_requests WHERE user_id::text=$1
+            AND (store_id IS NULL OR store_id=$2) AND kind='erase' AND status<>'done'`, [initial.customerId, initial.storeId])).rowCount)
+            throw new EngagementConsentChangedError();
+        }
         await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-engagement:${kind}:${id}`]);
         const result = await connection.query<{ document: typeof initial }>("SELECT document FROM customer_engagement_documents WHERE kind=$1 AND id=$2 FOR UPDATE", [kind, id]);
         const document = result.rows[0]?.document ?? structuredClone(initial);

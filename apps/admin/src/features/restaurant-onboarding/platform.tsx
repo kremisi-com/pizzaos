@@ -3,6 +3,7 @@
 import type { AgreementApproval } from "@pizzaos/domain";
 import { AgreementProof, AgreementUpdates, type NoticeAction } from "./agreements";
 import agreementsLayout from "./agreements.module.css";
+import { PrivacyRequests } from "./privacy-queue";
 import { ExecutionPanel, type ExecutionControl } from "./execution";
 import { PcPowerPanel, type PowerControl } from "./pc-power";
 import { SentryPanel, type SentryControl } from "./sentry";
@@ -23,6 +24,7 @@ import consoleStyles from "./platform.module.css";
 
 export interface PlatformActions extends CommercialActions, CopyActions, TransferActions {
   inviteStripe(storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
+  privacy?: import("@pizzaos/domain").PrivacyQueue;
   execution?: ExecutionControl;
   power?: PowerControl;
   sentry?: SentryControl;
@@ -641,6 +643,7 @@ export function RestaurantPlatformScreen({ section, selected = "", demo, integra
         {view && !readError && <Metrics view={view} dashboard={section === "dashboard"} />}
       </section>}
       {section === "dashboard" && <AiUsageCard />}
+      {view && !readError && section === "dashboard" && api.privacy && <PrivacyRequests control={api.privacy} />}
       {view && !readError && section === "dashboard" && <section className={consoleStyles.card}>
         <div className={consoleStyles.toolbar}><h2>Pizzerie</h2><Link href={navigation.restaurants.href}>Pizzerie →</Link></div>
         <RestaurantsTable rows={view.restaurants.slice(0, 5)} />

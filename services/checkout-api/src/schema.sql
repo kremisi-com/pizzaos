@@ -134,6 +134,14 @@ CREATE TABLE IF NOT EXISTS customer_retention (
   active_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   warning_id uuid, warned_at timestamptz, held boolean NOT NULL DEFAULT false
 );
+CREATE TABLE IF NOT EXISTS customer_privacy_requests (
+  id uuid PRIMARY KEY, user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  store_id text, kind text NOT NULL CHECK (kind IN ('erase','assistance')),
+  status text NOT NULL CHECK (status IN ('queued','waiting','review','done')),
+  reason text, created_at timestamptz NOT NULL DEFAULT now(), checked_at timestamptz,
+  aliases uuid[] NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS customer_privacy_owner ON customer_privacy_requests(user_id,store_id,status);
 INSERT INTO customer_retention(user_id) SELECT id FROM users ON CONFLICT DO NOTHING;
 CREATE OR REPLACE FUNCTION record_customer_activity() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
