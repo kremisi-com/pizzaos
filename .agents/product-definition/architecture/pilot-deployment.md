@@ -114,9 +114,11 @@ ordini sono simulati. Il pannello lead del pilota non legge questi dati.
 1. Verificare su main il rilascio pilota e il registro per SHA e tentativo.
    Eseguire commercial-schema.yml con source_run e source_attempt del pilota, target sandbox
    e operation verify. In presenza di migrazioni revisionate e autorizzate,
-   prepare esegue il contratto transazionale esistente solo in Sandbox.
-   Dopo esito incerto usare prima verify. Per production è ammesso solo
-   verify, senza segreto di migrazione. Non è una prova di pubblicazione.
+   prepare applica lo schema esclusivamente ai database commerciali
+   predisposti e ancora vuoti, un ambiente per esecuzione. Il controllo
+   delle tabelle è nella stessa transazione del DDL. Nessun dato viene
+   copiato dal pilota. Dopo esito incerto usare prima verify, senza segreto
+   di migrazione. Non è una prova di pubblicazione.
 2. Per la sola pubblicazione simulata generare 32 byte casuali in memoria,
    codificarli in esadecimale minuscolo e conservare il valore solo nel
    processo locale dell'operatore. Avviare commercial-schema.yml con

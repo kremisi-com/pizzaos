@@ -9,7 +9,7 @@ function check(ok) {
 }
 
 // A database check, even on production, is never a release or a promotion.
-// Only sandbox may prepare schema. Production stays read-only.
+// Initial preparation locks and checks the empty commercial tables before any DDL.
 export function databasePlan(env, read) {
   const target = env.PIZZAOS_RELEASE_TARGET;
   const profile = destinations[target];
@@ -17,7 +17,7 @@ export function databasePlan(env, read) {
   check(env.GITHUB_REPOSITORY === repository && env.GITHUB_REF === "refs/heads/main" &&
     env.GITHUB_EVENT_NAME === "workflow_dispatch" && /^[a-f0-9]{40}$/.test(env.GITHUB_SHA) &&
     ["production", "sandbox"].includes(target) &&
-    (env.OPERATION === "verify" || (target === "sandbox" && (prepare || env.OPERATION === "demo"))));
+    (env.OPERATION === "verify" || prepare || (target === "sandbox" && env.OPERATION === "demo")));
   check(isDeepStrictEqual(JSON.parse(env.PIZZAOS_RELEASE_BINDING), profile));
   if (env.OPERATION === "demo") check(/^[0-9a-f]{64}$/.test(env.OPERATOR_ID));
   check(env.PIZZAOS_DATABASE_APPLICATION_ROLE === profile.database + "_app");

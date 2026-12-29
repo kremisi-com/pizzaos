@@ -188,3 +188,19 @@ build del Pilot non può leggere il CMS o inoltrare un contatto. Un conflitto
 409 conserva la bozza, sblocca i campi e richiede un nuovo invio esplicito.
 Verificare il secondo accesso dal medesimo dispositivo senza storico della
 simulazione precedente.
+
+### Prima preparazione dei database commerciali
+
+L'inventario sullo schema esistente ha rilevato entrambe le destinazioni
+vuote e prive delle nuove tabelle. Abilitare prepare esclusivamente per
+questo caso anche sul database di Produzione. Nessuna promozione, nessun
+accesso in scrittura ai servizi applicativi. L'operatore sceglie una
+destinazione per dispatch dopo il Pilot verificato. L'API di rilascio
+verifica host, database e ruolo. Sotto il lock della migrazione acquisire
+i lock sulle tabelle di accessi, contatti, registrazioni, entità e indice
+ordini e verificare che siano ancora vuote. Un solo record, un lock
+indisponibile, uno schema inatteso o una prova discordante bloccano
+l'operazione senza DDL parziale. Schema e privilegi nella stessa
+transazione. Con risposta incerta usare verify in sola lettura.
+La preparazione delle risorse è distinta dalla promozione commerciale
+che resta disabilitata. Il pilota mantiene la procedura originale.

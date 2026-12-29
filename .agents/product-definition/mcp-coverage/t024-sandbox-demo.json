@@ -13,7 +13,7 @@
         },
         {
           "path": "apps/admin/app/layout.tsx",
-          "digest": "3af80ac12ca497760ede5c36647e2b0bfe0872c8c65657c9242845a9f6d93d0c"
+          "digest": "1f3db3138e7b049df4d918ba464c50335f2add0258d064b5ec794491c248d735"
         },
         {
           "path": "apps/admin/app/page.tsx",
@@ -28,6 +28,10 @@
           "digest": "57e669e25365733d48269af7dc09339b8f17acedbe177f555e5284c9ebd1c948"
         },
         {
+          "path": "apps/admin/src/composition/admin-shell.tsx",
+          "digest": "629f6c5fdd386aa4e70cadf0f0adf159eac1dbea3de348d3dfae12b1d7000971"
+        },
+        {
           "path": "apps/admin/src/composition/operational-host.ts",
           "digest": "c5fdfd4ec4500e98094d30d29fba78f1f2f7cc07fc29520777296348c1b3e6e9"
         },
@@ -38,6 +42,10 @@
         {
           "path": "apps/admin/src/composition/session-mode.ts",
           "digest": "a8bf808b975bfa2d01dbcca1fe8d0a260acf39f2b59ec46131450285ea649f0a"
+        },
+        {
+          "path": "apps/admin/src/features/profile/components/profile-manager.tsx",
+          "digest": "c1b27e9a2638e46cb7de42fb454704340fd62ce1d03eb7dcecea865d68effaf3"
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/platform-environment.module.css",
@@ -57,7 +65,7 @@
         },
         {
           "path": "apps/client/app/layout.tsx",
-          "digest": "a2af07da8950e85bf61af2bf838abb678c1a4449007b3bc029f8b027bd3e5738"
+          "digest": "ac07ad905e32bbf6c6b15d8ecb5bb46bee8362737d69acb2632290d6006e4e75"
         },
         {
           "path": "apps/client/app/page.tsx",
@@ -66,6 +74,14 @@
         {
           "path": "apps/client/app/poc/page.tsx",
           "digest": "ef83c190402b76d8cbf5605db4611cedbd8594d641be290d2dde90686799d671"
+        },
+        {
+          "path": "apps/client/src/composition/api/local-client-api.ts",
+          "digest": "ead024d55be53038c54e30e7e2fa9f1e52eb797c47c86647bf642d1eae26b917"
+        },
+        {
+          "path": "apps/client/src/composition/client-shell.tsx",
+          "digest": "f937ff53e75bfd474b7acfe2a3839c018736aefec62b0731b1e8c5eaf66f14bd"
         },
         {
           "path": "apps/client/src/composition/ordering-host.ts",
@@ -80,12 +96,36 @@
           "digest": "e97e643f31c1bd26844a1679df538d35edf84e21e53738ad11957de52c04b9c8"
         },
         {
+          "path": "apps/client/src/features/checkout/components/checkout-screen.tsx",
+          "digest": "385ff2733b1858aaf9863e3c378351af61aa401e3413707c56a3cab8ff57549d"
+        },
+        {
+          "path": "apps/client/src/features/customization/components/product-detail-screen.tsx",
+          "digest": "6fa9447e92cfaf4a6d2f68fd2fcd77ff2055d4116a59d081423db142d57f73c2"
+        },
+        {
           "path": "apps/client/src/features/group-order/components/group-order-screen.tsx",
-          "digest": "24de60cda343d9c753a39737920ee176028553801818d28574f4268ca99bbbdd"
+          "digest": "7c80aa7f335b15029e77e6fc920366fbc8dee1eb9e71c43d5376e8f6b1d635f9"
+        },
+        {
+          "path": "apps/client/src/features/loyalty/components/rewards-screen.tsx",
+          "digest": "c2b578af6d1aa1d4d65aa1ba88d13a6271f556ff5289b3d0b8cf17b7638be049"
+        },
+        {
+          "path": "apps/client/src/features/menu/components/menu-screen.tsx",
+          "digest": "4976af271781b9b16522145175939899235d3e280d0b1a48ec184f133838c5fe"
         },
         {
           "path": "apps/client/src/features/menu/components/ordering-cover.module.css",
           "digest": "750a436f637b831402ccfe5b34844d27857831e2c318ed33b3dee9930a5dd89a"
+        },
+        {
+          "path": "apps/client/src/features/orders/components/orders-screen.tsx",
+          "digest": "6186abaf53a09115081e6ae5b1a7b38abbaf1bfcfe59b3d0784c09d998a11caf"
+        },
+        {
+          "path": "apps/client/src/features/products/components/products-screen.tsx",
+          "digest": "81d2bf34fd01f6a7443f3c3e3af2ca42376a52a1f62f5fe95829432cbaed340e"
         },
         {
           "path": "apps/landing/app/api/demo-request/route.ts",
@@ -152,8 +192,24 @@
           "digest": "1b5efb8073f49fb776ac6d58d7db81bffa2281c9e2075972d2fd97fffdf5a7da"
         },
         {
+          "path": "packages/mock-data/src/index.ts",
+          "digest": "2ee474793e7fd2bb322bd3c34034d256853679ce6ac7a0d557c79661a3e15267"
+        },
+        {
+          "path": "packages/mock-data/src/persistence.ts",
+          "digest": "4e9ac262d2ef091d937222a5f1314ffdfe0302c404a138e9abb2b551409c6864"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "0de437b37ab372a12ad7a19e447c7048cff849740ee39d2e4fbefae48e996dd6"
+        },
+        {
           "path": "services/checkout-api/src/demo-access.ts",
           "digest": "44e9ee12d2268cb43a0f3fbc8576a3535d2bfe89c3cc9e2018f574ebf9c1dbfe"
+        },
+        {
+          "path": "services/checkout-api/src/prepare-database-release.ts",
+          "digest": "d04e67b837d267865a0a47fc90c8d008c7f6bbaf9e6ce1bc4cd701710d21d561"
         },
         {
           "path": "services/checkout-api/src/sandbox-api.ts",

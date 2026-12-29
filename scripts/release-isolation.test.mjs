@@ -134,7 +134,7 @@ test("reject ambiguous origins, shared cookies, sandbox signups and live provide
 
 import { databasePlan, databaseConnection } from "./commercial-schema.mjs";
 
-test("verifica schema su main, scrittura esplicita solo in sandbox e provenienza dal Pilot", () => {
+test("schema su main, preparazione esplicita, demo solo in sandbox e provenienza dal Pilot", () => {
   const repository = { full_name: "kremisi-com/pizzaos" };
   const read = path => {
     if (path === "git/ref/heads/main") return { object: { sha } };
@@ -153,8 +153,10 @@ test("verifica schema su main, scrittura esplicita solo in sandbox e provenienza
     const plan = patch => databasePlan({ ...env, ...patch }, read);
     assert.deepEqual(plan({}), { target, prepare: false, profile });
     for (const k of Object.keys(env)) assert.throws(() => plan({ [k]: "invalid" }));
-    if (target === "production") assert.throws(() => plan({ OPERATION: "prepare" }));
-    else assert.equal(plan({ OPERATION: "prepare" }).prepare, true);
+    assert.equal(plan({ OPERATION: "prepare" }).prepare, true);
+    const active = { OPERATION: "demo", OPERATOR_ID: "a".repeat(64) };
+    if (target === "production") assert.throws(() => plan(active));
+    else assert.equal(plan(active).prepare, false);
     const url = "postgresql://" + env.PIZZAOS_DATABASE_APPLICATION_ROLE + ":fixture@" +
       profile.databaseHost + "/" + profile.database + "?sslmode=require";
     assert.doesNotThrow(() => databaseConnection(url, profile, false));

@@ -34,7 +34,7 @@ jobs:
   schema:
     if: >-
       github.ref == 'refs/heads/main' && github.repository == 'kremisi-com/pizzaos' &&
-      (inputs.target == 'sandbox' || (inputs.target == 'production' && inputs.operation == 'verify'))
+      (inputs.target == 'sandbox' || (inputs.target == 'production' && inputs.operation != 'demo'))
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     concurrency:
@@ -66,7 +66,7 @@ jobs:
           PIZZAOS_RELEASE_BINDING: ${{ vars.PIZZAOS_RELEASE_BINDING }}
           PIZZAOS_DATABASE_APPLICATION_ROLE: ${{ vars.PIZZAOS_DATABASE_APPLICATION_ROLE }}
           DATABASE_URL: ${{ secrets.PIZZAOS_RUNTIME_DATABASE_URL }}
-          PIZZAOS_MIGRATION_DATABASE_URL: ${{ inputs.target == 'sandbox' && inputs.operation == 'prepare' && secrets.PIZZAOS_MIGRATION_DATABASE_URL || '' }}
+          PIZZAOS_MIGRATION_DATABASE_URL: ${{ inputs.operation == 'prepare' && secrets.PIZZAOS_MIGRATION_DATABASE_URL || '' }}
       - name: Attendi demo Sandbox
         if: inputs.target == 'sandbox' && inputs.operation == 'demo'
         timeout-minutes: 30

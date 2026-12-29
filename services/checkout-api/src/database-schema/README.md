@@ -13,3 +13,10 @@ Lo schema atteso in `contract.ts` si aggiorna insieme al SQL tramite `pnpm schem
 Per le tabelle analytics, la migrazione revoca al ruolo applicativo i grant di tabella vietati dal contratto, anche quando il provider li assegna alla creazione tramite i privilegi predefiniti. La verifica controlla anche eventuali privilegi effettivi provenienti da altri ruoli.
 
 Comandi `migrate`, `schema:verify` e `release:database` dalla root del servizio. Configurazione e recupero dei deploy nel [runbook](../../pilot-operations.md#rilascio-coordinato-con-github-actions).
+
+La prima preparazione di Sandbox e Produzione richiede un database già
+predisposto. requireEmpty blocca le scritture concorrenti con NOWAIT e
+ricontrolla utenti, contatti, registrazioni, entità e indice ordini prima
+del DDL nella stessa transazione. Un dato presente impedisce l'operazione.
+Non usare questa procedura per migrare sedi attive. Il comando schema:verify
+resta in sola lettura. Il percorso pilota conserva le sue migrazioni.

@@ -4,6 +4,7 @@ import { databaseSchemaSql } from "./schema";
 import { schemaContract, requiredIndexes } from "./contract";
 
 export interface DatabaseReleaseConfiguration {
+  requireEmpty?: boolean;
   migrationUrl: string;
   runtimeUrl: string;
   applicationRole: string;
@@ -142,13 +143,22 @@ async function verify(connection: PoolClient, applicationRole?: string): Promise
   }
 }
 
-export async function migrateDatabase(pool: Pool, options: { applicationRole?: string } = {}): Promise<void> {
+export async function migrateDatabase(pool: Pool, options: { applicationRole?: string; requireEmpty?: boolean } = {}): Promise<void> {
   const sql = await databaseSchemaSql(); const connection = await pool.connect();
   try {
     await connection.query("BEGIN");
     await connection.query("SET LOCAL lock_timeout='30s'");
     await connection.query("SET LOCAL statement_timeout='60s'");
     await connection.query("SELECT pg_advisory_xact_lock(hashtextextended('pizzaos-schema:'||current_database()||':'||current_schema(),0))");
+    if (options.requireEmpty) {
+      // Initial preparation of provisioned commercial DBs only. Keep the write barrier through COMMIT.
+      await connection.query(`LOCK TABLE users, pizzaos_site_leads, pizzaos_restaurant_onboarding,
+        ordering_entity_records, ordering_entity_order_index IN SHARE ROW EXCLUSIVE MODE NOWAIT`);
+      const { rows } = await connection.query(`SELECT 1 WHERE EXISTS (SELECT FROM users)
+        OR EXISTS (SELECT FROM pizzaos_site_leads) OR EXISTS (SELECT FROM pizzaos_restaurant_onboarding)
+        OR EXISTS (SELECT FROM ordering_entity_records) OR EXISTS (SELECT FROM ordering_entity_order_index)`);
+      if (rows.length) throw failure();
+    }
     await connection.query(sql);
     if (options.applicationRole !== undefined) {
       await configureOrderingApplicationRole(connection, options.applicationRole);
@@ -201,7 +211,7 @@ export async function prepareDatabaseRelease(configuration: DatabaseReleaseConfi
     if (!ownerIdentity || !runtimeIdentity || ownerIdentity.database !== runtimeIdentity.database
       || ownerIdentity.schema !== runtimeIdentity.schema || runtimeIdentity.role !== configuration.applicationRole
       || ownerIdentity.role === configuration.applicationRole) throw failure();
-    await migrateDatabase(owner, { applicationRole: configuration.applicationRole });
+    await migrateDatabase(owner, { applicationRole: configuration.applicationRole, requireEmpty: configuration.requireEmpty });
     await verifyDatabaseSchema(runtime, { applicationRole: configuration.applicationRole });
   } catch { throw new Error("Database non pronto: pubblicazione bloccata. Verificare migrazione e accesso runtime."); }
   finally { await Promise.all([owner.end(), runtime.end()]); }

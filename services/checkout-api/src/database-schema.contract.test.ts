@@ -368,3 +368,21 @@ describe("migrazione e verifica autorevole prima della pubblicazione", () => {
     expect(failure.message).not.toContain("fixture-password-do-not-log");
   }, 20000);
 });
+
+it("prima preparazione commerciale solo con archivio vuoto e senza scritture concorrenti", async () => {
+  const { owner } = await installed();
+  const prepare = () => migrateDatabase(owner, { applicationRole, requireEmpty: true });
+  await prepare();
+  const client = await owner.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("INSERT INTO pizzaos_site_leads(id,payload) VALUES ('draft','{}')");
+    await expect(prepare()).rejects.toThrow();
+    await client.query("ROLLBACK");
+  } finally { client.release(); }
+  await owner.query("INSERT INTO pizzaos_site_leads(id,payload) VALUES ('draft','{}')");
+  const before = await catalog(owner);
+  await expect(prepare()).rejects.toThrow();
+  expect(await catalog(owner)).toEqual(before);
+  expect((await owner.query("SELECT id FROM pizzaos_site_leads")).rows).toEqual([{ id: "draft" }]);
+}, 30000);
