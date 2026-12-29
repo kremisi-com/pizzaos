@@ -142,7 +142,10 @@ export function createPostgresEngagementRepository(pool: Pool, options: { supera
         }
         if (kind === "preferences" && "customerId" in initial && "storeId" in initial) {
           // Serialize even the first opt-in with erasure, before taking the preference lock.
-          if (!(await connection.query("SELECT FROM users WHERE id::text=$1 FOR SHARE", [initial.customerId])).rowCount)
+          // The privacy writer and retention take this lock exclusively. A profile correction
+          // can keep its own user lock while a consent revocation goes through.
+          await connection.query("SELECT id FROM ordering_storage_control WHERE id=1 FOR SHARE");
+          if (!(await connection.query("SELECT FROM users WHERE id::text=$1", [initial.customerId])).rowCount)
             throw new EngagementConsentChangedError();
           if ((await connection.query(`SELECT FROM customer_privacy_requests WHERE user_id::text=$1
             AND (store_id IS NULL OR store_id=$2) AND kind='erase' AND status<>'done'`, [initial.customerId, initial.storeId])).rowCount)

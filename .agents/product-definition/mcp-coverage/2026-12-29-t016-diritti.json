@@ -49,7 +49,7 @@
         },
         {
           "path": "services/checkout-api/src/customer-engagement/repository.ts",
-          "digest": "ce64f10b37c5471cc4bcf11bd8db793a9956b029d24012a42d65bc56efca45f3"
+          "digest": "47442c04063b1b14add067fa43aae922323831395ef9549311e63f8a42e4aa9c"
         },
         {
           "path": "services/checkout-api/src/customer-memberships/service.ts",
