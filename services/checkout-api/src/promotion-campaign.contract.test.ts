@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Test indipendenti dai requisiti e dal contratto pubblico della campagna.
+import { choose } from "./customer-engagement/preferences.test-fixture";
 import { describe, expect, it, vi } from "vitest";
 import type { CustomerCampaignInput, IndividualActor } from "@pizzaos/domain";
 import { createCustomerEngagementService, createMemoryEngagementRepository } from "./customer-engagement";
@@ -30,7 +31,7 @@ function setup() {
   const campaignPromotion: NonNullable<CustomerEngagementOptions["campaignPromotion"]> = async (id, promoId, at) =>
     id === storeId && promoId === promotionId && at < endsAt ? promotion : null;
   const service = createCustomerEngagementService({
-    repository: createMemoryEngagementRepository(),
+    repository: createMemoryEngagementRepository(() => true),
     profiles: createCustomerProfileService({ repository: createMemoryCustomerProfiles(), now: () => now }),
     directory: {
       authorize: async actor => {
@@ -54,7 +55,7 @@ function setup() {
   const draft = (changes: Partial<CustomerCampaignInput> = {}, id = storeId) =>
     service.saveCampaign(operator, id, { ...base, promotionId, channels: ["email", "push"], ...changes });
   const consent = (actor: IndividualActor, email: boolean, push: boolean, id = storeId) =>
-    service.savePreferences(actor, id, { email: { expected: false, value: email }, push: { expected: false, value: push } });
+    choose(service, actor, id, { email: { expected: false, value: email }, push: { expected: false, value: push } });
 
   return { service, sender, admit, draft, consent, base,
     setTime: (value: string) => { now = new Date(value); },
@@ -156,7 +157,7 @@ describe("campagne collegate a promozioni", () => {
     if (change === "sospesa") f.suspendPromotion();
     if (change === "scaduta") f.setEnd("2030-01-01T13:00:00Z");
     if (change === "ruolo revocato") f.revokeRole();
-    if (change === "consenso revocato") await f.service.savePreferences(customer, storeId, { email: { expected: true, value: false } });
+    if (change === "consenso revocato") await choose(f.service, customer, storeId, { email: { expected: true, value: false } });
     f.setTime("2030-01-01T14:01:00Z");
     await f.service.dispatch(storeId, draft.id);
     expect(f.sender.send).not.toHaveBeenCalled();

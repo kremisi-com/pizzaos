@@ -524,11 +524,14 @@ it("filters invoices by issue day in Rome and keeps the existing confirmed payme
 
 it("reconciles an uncertain publication against the same restaurant after selection changes", async () => {
   const second = { ...store, name: "Pizzeria Beta", storeId: "sede-b", registrationId: "registra-b", invoices: [] };
-  let saved = store;
+  const receipt = { id: "proof", restaurant: store.name, email: "owner@example.test", fullName: "Titolare",
+    capacity: "owner" as const, acceptedAt: "2026-12-08T09:00:00Z", checkedAt: null };
+  const agreements = { receipt, canSign: false, version: "version", effectiveAt: null, announcedAt: null, reviewRequired: false };
+  let saved: RestaurantStoreOverview = { ...store, agreements };
   let finish: (() => void) | undefined;
   const publish = vi.fn(() => new Promise<RestaurantStoreOverview>((_resolve, reject) => {
     finish = () => {
-      saved = { ...store, canPublish: false, subdomain: "alfa", publishedAt: "2026-12-08T10:00:00Z" };
+      saved = { ...store, agreements: { ...agreements, receipt: { ...receipt, checkedAt: "2026-12-08T10:00:00Z" } }, canPublish: false, subdomain: "alfa", publishedAt: "2026-12-08T10:00:00Z" };
       reject(new Error("Connessione persa."));
     };
   }));
@@ -541,7 +544,10 @@ it("reconciles an uncertain publication against the same restaurant after select
   const field = await screen.findByLabelText("Sottodominio ordini");
   fireEvent.change(field, { target: { value: "alfa" } });
   fireEvent.click(screen.getByRole("button", { name: "Pubblica pizzeria" }));
-  expect(publish).toHaveBeenCalledWith("sede-a", "alfa");
+  expect(publish).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("checkbox", { name: /Ho verificato sulla visura/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Pubblica pizzeria" }));
+  expect(publish).toHaveBeenCalledWith("sede-a", "alfa", { receiptId: "proof", checkedRegister: true });
   rendered.rerender(view("registra-b"));
   await act(async () => finish?.());
   expect(screen.queryByText("Pizzeria pubblicata.")).toBeNull();

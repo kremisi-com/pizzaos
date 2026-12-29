@@ -31,7 +31,7 @@ Punto zero del 25 novembre 2026, aggiornato alle prove della candidata Realtime 
 
 ## Prima dell'apertura a utenti e pagamenti reali
 
-D16/D31 restano rinviate: privacy, obblighi operativi/fiscali e conservazione dei dati vanno definiti senza considerarli risolti dalle prove con dati fittizi. Mancano inoltre una procedura di backup con ripristino provato, monitoraggio presidiato, supporto e gestione delle anomalie economiche. La produzione separata deve essere preparata e collaudata con configurazioni proprie; l'alias Vercel Production del pilota serve oggi ambiente test.
+Le [decisioni T016](decisions.md#t016--pilota-reale) precisano D16/D31 per il pilota. Restano da documentare [accordi, verifiche dei fornitori e procedure della sede](flows/pilot-obligations.md), inclusi incassi e documenti fiscali. Completare le prove di conservazione e cancellazione. Pianificare la revisione legale professionale con la crescita del progetto. Andrea non la richiede per chiudere T016. Mancano inoltre una procedura di backup con ripristino provato, monitoraggio presidiato, supporto e gestione delle anomalie economiche. La produzione separata deve essere preparata e collaudata con configurazioni proprie; l'alias Vercel Production del pilota serve oggi ambiente test.
 
 ## Capacità fuori dal perimetro operativo corrente
 

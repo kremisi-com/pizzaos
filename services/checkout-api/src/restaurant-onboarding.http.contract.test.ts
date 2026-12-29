@@ -71,6 +71,7 @@ async function setup() {
       if (!drafts.has(actor.id)) throw new OrderingError("revision_conflict", "Completa la registrazione.");
       return { url: "https://checkout.stripe.com/test" };
     }),
+    agreements: vi.fn(), acceptAgreements: vi.fn(), agreementNotice: vi.fn(),
     inviteStripe: vi.fn(),
     existingGrowCheckout: vi.fn(async (actor: IndividualActor, storeId: string) => {
       requireActor(actor, root);
@@ -306,15 +307,33 @@ describe("contratto HTTP onboarding pizzeria", () => {
     }
   });
 
+  it("rifiuta conferme implicite, campi di identità e date dichiarate dal browser", async () => {
+    const { app, onboarding } = await setup();
+    const url = prefix + "/stores/store-a/agreements";
+    const valid = { expected: "revision", capacity: "representative", conditions: true, processing: true, privacyRead: true };
+    for (const patch of [{ conditions: false }, { processing: "true" }, { privacyRead: null }, { capacity: "staff" },
+      { email: owner.email }, { acceptedAt: "now" }, { expected: null }]) {
+      const result = await app.inject({ method: "POST", url, headers: signedIn(owner), payload: { ...valid, ...patch } });
+      expect(result.statusCode).toBe(400);
+    }
+    expect(onboarding.acceptAgreements).not.toHaveBeenCalled();
+    await app.inject({ method: "POST", url, headers: signedIn(owner), payload: valid });
+    expect(onboarding.acceptAgreements).toHaveBeenCalledWith(owner, "store-a", valid);
+  });
+
   it("mantiene esplicita la pubblicazione sulla sede richiesta", async () => {
     const { app, onboarding } = await setup();
     const url = `${prefix}/stores/store-a/publish`;
-    const payload = { subdomain: "forno-del-borgo" };
+    const approval = { receiptId: "receipt", checkedRegister: true };
+    const payload = { subdomain: "forno-del-borgo", ...approval };
+    for (const invalid of [{ subdomain: payload.subdomain }, { ...payload, checkedRegister: false }, { ...payload, checkedRegister: "true" }]) {
+      expect((await app.inject({ method: "POST", url, headers: signedIn(root), payload: invalid })).statusCode).toBe(400);
+    }
     const denied = await app.inject({ method: "POST", url, headers: signedIn(owner), payload });
     expect(denied.statusCode, denied.body).toBe(403);
     const published = await app.inject({ method: "POST", url, headers: signedIn(root), payload });
     expect(published.statusCode, published.body).toBe(200);
     expect(published.json()).toMatchObject({ storeId: "store-a", subdomain: payload.subdomain, canPublish: false });
-    expect(onboarding.publish).toHaveBeenLastCalledWith(root, "store-a", payload.subdomain);
+    expect(onboarding.publish).toHaveBeenLastCalledWith(root, "store-a", payload.subdomain, approval);
   });
 });

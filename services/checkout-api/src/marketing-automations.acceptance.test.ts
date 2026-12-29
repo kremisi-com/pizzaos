@@ -1,5 +1,6 @@
 // @vitest-environment node
 // Independent acceptance tests: REQUIREMENTS.md and CONTRACT_DESIGN.md only.
+import { choose } from "./customer-engagement/preferences.test-fixture";
 import { describe, expect, it, vi } from "vitest";
 import type { CustomerCoupon, CustomerMarketingAutomationConfiguration, CustomerMarketingAutomationMutation, IndividualActor } from "@pizzaos/domain";
 import { createCustomerProfileService, createMemoryCustomerProfiles } from "./customer-profile";
@@ -18,7 +19,7 @@ const defaults: CustomerMarketingAutomationConfiguration = {
 function fixture() {
   let time = new Date("2026-12-04T09:00:00Z");
   const profiles = createCustomerProfileService({ repository: createMemoryCustomerProfiles() });
-  const repository = createMemoryEngagementRepository();
+  const repository = createMemoryEngagementRepository(() => true);
   const sender = {
     available: vi.fn<CustomerCampaignSender["available"]>(async () => true),
     send: vi.fn<CustomerCampaignSender["send"]>(async () => "sent"),
@@ -145,7 +146,7 @@ describe("automazioni marketing: configurazione indipendente", () => {
 describe("recensione con coupon: contratto pubblico indipendente", () => {
   async function pending() {
     const f = fixture();
-    await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
+    await choose(f.service, alice, "store-a", { email: { expected: false, value: true } });
     await f.service.saveReviewRequest(admin, "store-a", { enabled: { expected: false, value: true }, googleReviewUrl: { expected: null, value: "https://g.page/r/store-a/review" } });
     await f.service.saveAutomation(admin, "store-a", { reviewCouponEnabled: { expected: false, value: true }, reviewCouponId: { expected: null, value: "review-template" }, reviewSendTime: { expected: "10:00", value: "16:30" } });
     const reviews = createReviewRequestService(f.options);
@@ -240,9 +241,52 @@ describe("inattività: osservazioni indipendenti attraverso il worker pubblico",
     const f = fixture();
     f.history.push({ customerId: alice.id, orderId: "completed-november", completedAt: "2026-11-04T20:00:00Z" });
     await f.service.saveAutomation(admin, "store-a", enable);
-    await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
+    await choose(f.service, alice, "store-a", { profiling: { expected: false, value: true }, email: { expected: false, value: true } });
     return f;
   }
+
+  it("non profila un acquisto di dodici mesi fa, anche se l’offerta era già in attesa", async () => {
+    const f = await eligible();
+    f.history[0] = { customerId: alice.id, orderId: "boundary", completedAt: "2025-12-04T09:00:00Z" };
+    f.setTime("2026-12-04T08:00:00Z");
+    await f.service.runInactivity("store-a");
+    expect(await f.service.automationDeliveries(admin, "store-a")).toContainEqual(expect.objectContaining({ status: "pending" }));
+    f.setTime("2026-12-04T09:00:00Z");
+    await f.service.runInactivity("store-a");
+    expect(f.coupons.assignAutomatic).not.toHaveBeenCalled();
+    expect(f.sender.send).not.toHaveBeenCalled();
+    const old = await eligible();
+    old.history[0] = { customerId: alice.id, orderId: "expired", completedAt: "2025-12-03T09:00:00Z" };
+    await old.service.runInactivity("store-a");
+    expect(await old.service.automationDeliveries(admin, "store-a")).toEqual([]);
+  });
+
+  it("ricontrolla i dodici mesi dopo l’assegnazione senza revocare il coupon già emesso", async () => {
+    const f = await eligible();
+    f.history[0] = { customerId: alice.id, orderId: "late", completedAt: "2025-12-04T09:00:01Z" };
+    const assign = f.coupons.assignAutomatic.getMockImplementation()!;
+    f.coupons.assignAutomatic.mockImplementationOnce(async input => {
+      const coupon = await assign(input);
+      f.setTime("2026-12-04T09:00:01Z");
+      return coupon;
+    });
+    await f.service.runInactivity("store-a");
+    expect(f.benefits.size).toBe(1);
+    expect(f.sender.send).not.toHaveBeenCalled();
+    expect(await f.service.automationDeliveries(admin, "store-a")).toContainEqual(expect.objectContaining({ status: "skipped" }));
+  });
+
+  it("revoca profilazione dopo programmazione, con email ancora autorizzata", async () => {
+    const f = await eligible();
+    f.setTime("2026-12-04T08:00:00Z");
+    await f.service.runInactivity("store-a");
+    await choose(f.service, alice, "store-a", { profiling: { expected: true, value: false } });
+    f.setTime("2026-12-04T09:00:00Z");
+    await f.service.runInactivity("store-a");
+    expect(f.coupons.assignAutomatic).not.toHaveBeenCalled();
+    expect(f.sender.send).not.toHaveBeenCalled();
+    expect(await f.service.preferences(alice, "store-a")).toMatchObject({ email: true, profiling: false });
+  });
 
   it("il 4 dicembre include il 4 novembre e lo storico; due worker non duplicano beneficio o messaggio", async () => {
     const f = await eligible();
@@ -270,7 +314,7 @@ describe("inattività: osservazioni indipendenti attraverso il worker pubblico",
     f.history.push({ customerId: alice.id, orderId: "historical", completedAt: "2026-10-01T10:00:00Z" });
     await f.service.saveAutomation(admin, "store-a", enable); await f.service.runInactivity("store-a");
     expect(f.coupons.assignAutomatic).not.toHaveBeenCalled();
-    await f.service.savePreferences(alice, "store-a", { push: { expected: false, value: true } });
+    await choose(f.service, alice, "store-a", { profiling: { expected: false, value: true }, push: { expected: false, value: true } });
     await f.service.runInactivity("store-a");
     expect(f.benefits.size).toBe(1); expect(f.sender.send.mock.calls[0]?.[0].channel).toBe("push");
   });
@@ -306,11 +350,11 @@ describe("inattività: osservazioni indipendenti attraverso il worker pubblico",
   });
 
   it("rifiuto email certo consente push, timeout ammette solo riconciliazione", async () => {
-    const f = await eligible(); await f.service.savePreferences(alice, "store-a", { push: { expected: false, value: true } });
+    const f = await eligible(); await choose(f.service, alice, "store-a", { profiling: { expected: false, value: true }, push: { expected: false, value: true } });
     f.sender.send.mockResolvedValueOnce("rejected"); await f.service.runInactivity("store-a");
     expect(f.sender.send.mock.calls.map(([input]) => input.channel)).toEqual(["email", "push"]);
     expect(f.benefits.size).toBe(1);
-    const uncertain = await eligible(); await uncertain.service.savePreferences(alice, "store-a", { push: { expected: false, value: true } });
+    const uncertain = await eligible(); await choose(uncertain.service, alice, "store-a", { push: { expected: false, value: true } });
     uncertain.sender.send.mockRejectedValueOnce(new Error("Risposta persa dopo accettazione"));
     await uncertain.service.runInactivity("store-a");
     await uncertain.service.runInactivity("store-a");
@@ -401,7 +445,7 @@ describe("inattività: osservazioni indipendenti attraverso il worker pubblico",
     f.directory.customers.mockResolvedValue([alice, bob]);
     f.directory.customer.mockImplementation(async id => id === bob.id ? bob : alice);
     f.history.push({ customerId: bob.id, orderId: "completed-bob", completedAt: "2026-11-01T10:00:00Z" });
-    await f.service.savePreferences(bob, "store-a", { email: { expected: false, value: true } });
+    await choose(f.service, bob, "store-a", { profiling: { expected: false, value: true }, email: { expected: false, value: true } });
     f.setTime("2026-12-04T08:00:00Z"); await f.service.runInactivity("store-a");
     expect(f.sender.send).toHaveBeenCalledTimes(1); expect(f.sender.send.mock.calls[0]?.[0].customer.id).toBe(bob.id);
     const deliveries = await f.service.automationDeliveries(admin, "store-a");
@@ -420,10 +464,10 @@ describe("inattività: osservazioni indipendenti attraverso il worker pubblico",
     const work = f.service.runInactivity("store-a");
     try {
       await entered;
-      await f.service.savePreferences(alice, "store-a", { email: { expected: true, value: false } });
+      await choose(f.service, alice, "store-a", { email: { expected: true, value: false } });
     } finally { resume(); await work; }
     expect(f.benefits.size).toBe(0); expect(f.sender.send).not.toHaveBeenCalled();
-    await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
+    await choose(f.service, alice, "store-a", { profiling: { expected: false, value: true }, email: { expected: false, value: true } });
     f.setTime("2026-12-05T09:00:00Z"); await createCustomerEngagementService(f.options).runInactivity("store-a");
     expect(f.benefits.size).toBe(1); expect(f.sender.send).toHaveBeenCalledTimes(1);
     expect(f.coupons.assignAutomatic).toHaveBeenLastCalledWith(expect.objectContaining({ expectedLastCompletedOrderId: "completed-november" }));
@@ -433,8 +477,8 @@ describe("inattività: osservazioni indipendenti attraverso il worker pubblico",
 describe("compleanno: beneficio immediato e orario messaggio", () => {
   it("assegna prima dell'orario, invia al prossimo orario nella finestra e non duplica il beneficio", async () => {
     const f = fixture(); f.setTime("2026-12-04T08:00:00Z");
-    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "04/12" }, birthdayStores: { expected: [], value: ["store-a"] } });
-    await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
+    await choose(f.service, alice, "store-a", { birthday: { expected: null, value: { consent: true, dayMonth: "04/12" } } });
+    await choose(f.service, alice, "store-a", { email: { expected: false, value: true } });
     const initial = await f.service.birthday(admin, "store-a");
     await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Buon compleanno", body: "Il beneficio di compleanno", couponId: "birthday-template", daysBefore: 0, daysAfter: 1 });
     await f.service.runBirthdays("store-a");
@@ -447,38 +491,38 @@ describe("compleanno: beneficio immediato e orario messaggio", () => {
 
   it("blocca il messaggio già programmato se il cliente sposta il compleanno fuori dalla finestra", async () => {
     const f = fixture(); f.setTime("2026-12-04T08:00:00Z");
-    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "04/12" }, birthdayStores: { expected: [], value: ["store-a", "store-b"] } });
-    await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
+    await choose(f.service, alice, "store-a", { birthday: { expected: null, value: { consent: true, dayMonth: "04/12" } } });
+    await choose(f.service, alice, "store-a", { email: { expected: false, value: true } });
     const initial = await f.service.birthday(admin, "store-a");
     await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Buon compleanno", body: "Il beneficio di compleanno", couponId: "birthday-template", daysBefore: 0, daysAfter: 1 });
     await f.service.runBirthdays("store-a");
     const admission = f.options.admit.mock.calls.find(([, id]) => id.startsWith("birthday:"));
     expect(admission).toBeTruthy();
-    await f.options.profiles.save(alice, { birthDate: { expected: "04/12", value: "01/10" } });
+    await choose(f.service, alice, "store-a", { birthday: { expected: { consent: true, dayMonth: "04/12" }, value: { consent: true, dayMonth: "01/10" } } });
     f.setTime("2026-12-04T09:00:00Z"); await f.service.dispatch("store-a", admission![1]);
     expect(f.sender.send).not.toHaveBeenCalled();
-    expect(await f.service.preferences(alice, "store-a")).toEqual({ email: true, push: false });
+    expect(await f.service.preferences(alice, "store-a")).toMatchObject({ email: true, push: false });
   });
 
   it("blocca il messaggio già programmato se il cliente revoca il compleanno per la sede mantenendo il marketing", async () => {
     const f = fixture(); f.setTime("2026-12-04T08:00:00Z");
-    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "04/12" }, birthdayStores: { expected: [], value: ["store-a", "store-b"] } });
-    await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
+    await choose(f.service, alice, "store-a", { birthday: { expected: null, value: { consent: true, dayMonth: "04/12" } } });
+    await choose(f.service, alice, "store-a", { email: { expected: false, value: true } });
     const initial = await f.service.birthday(admin, "store-a");
     await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Buon compleanno", body: "Il beneficio di compleanno", couponId: "birthday-template", daysBefore: 0, daysAfter: 1 });
     await f.service.runBirthdays("store-a");
     const admission = f.options.admit.mock.calls.find(([, id]) => id.startsWith("birthday:"));
     expect(admission).toBeTruthy();
-    await f.options.profiles.save(alice, { birthdayStores: { expected: ["store-a", "store-b"], value: ["store-b"] } });
+    await choose(f.service, alice, "store-a", { birthday: { expected: { consent: true, dayMonth: "04/12" }, value: null } });
     f.setTime("2026-12-04T09:00:00Z"); await f.service.dispatch("store-a", admission![1]);
     expect(f.sender.send).not.toHaveBeenCalled();
-    expect(await f.service.preferences(alice, "store-a")).toEqual({ email: true, push: false });
+    expect(await f.service.preferences(alice, "store-a")).toMatchObject({ email: true, push: false });
   });
 
   it("disattivazione e nuovo orario non modificano il messaggio già programmato all'orario personalizzato", async () => {
     const f = fixture(); f.setTime("2026-12-04T08:00:00Z");
-    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "04/12" }, birthdayStores: { expected: [], value: ["store-a"] } });
-    await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
+    await choose(f.service, alice, "store-a", { birthday: { expected: null, value: { consent: true, dayMonth: "04/12" } } });
+    await choose(f.service, alice, "store-a", { email: { expected: false, value: true } });
     await f.service.saveAutomation(admin, "store-a", { birthdaySendTime: { expected: "10:00", value: "14:15" } });
     const initial = await f.service.birthday(admin, "store-a");
     const configured = await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Buon compleanno", body: "Il beneficio di compleanno", couponId: "birthday-template", daysBefore: 0, daysAfter: 1 });
@@ -497,8 +541,8 @@ describe("compleanno: beneficio immediato e orario messaggio", () => {
 
   it("esecuzione dopo la finestra salta il messaggio conservando il coupon già assegnato", async () => {
     const f = fixture(); f.setTime("2026-12-04T08:00:00Z");
-    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "04/12" }, birthdayStores: { expected: [], value: ["store-a"] } });
-    await f.service.savePreferences(alice, "store-a", { email: { expected: false, value: true } });
+    await choose(f.service, alice, "store-a", { birthday: { expected: null, value: { consent: true, dayMonth: "04/12" } } });
+    await choose(f.service, alice, "store-a", { email: { expected: false, value: true } });
     const initial = await f.service.birthday(admin, "store-a");
     await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Buon compleanno", body: "Il beneficio di compleanno", couponId: "birthday-template", daysBefore: 0, daysAfter: 0 });
     await f.service.runBirthdays("store-a"); expect(f.coupons.assign).toHaveBeenCalledTimes(1);
@@ -510,8 +554,8 @@ describe("compleanno: beneficio immediato e orario messaggio", () => {
   });
   it("un rifiuto riconciliato dopo la scadenza non attiva il secondo canale", async () => {
     const f = fixture(); f.setTime("2026-12-04T08:00:00Z");
-    await f.options.profiles.save(alice, { birthDate: { expected: null, value: "04/12" }, birthdayStores: { expected: [], value: ["store-a"] } });
-    await f.service.savePreferences(alice, "store-a", { push: { expected: false, value: true }, email: { expected: false, value: true } });
+    await choose(f.service, alice, "store-a", { birthday: { expected: null, value: { consent: true, dayMonth: "04/12" } } });
+    await choose(f.service, alice, "store-a", { push: { expected: false, value: true }, email: { expected: false, value: true } });
     const initial = await f.service.birthday(admin, "store-a");
     await f.service.saveBirthday(admin, "store-a", { ...initial, enabled: true, title: "Buon compleanno", body: "Il beneficio di compleanno", couponId: "birthday-template", daysBefore: 0, daysAfter: 0 });
     await f.service.runBirthdays("store-a"); expect(f.coupons.assign).toHaveBeenCalledTimes(1);

@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { Pool } from "pg";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { OrderingService } from "./ordering-contract";
+import { createCustomerDocuments } from "./customer-documents";
 import { createOrderingAuth } from "./auth-runtime";
 import { buildOrderingApp } from "./http-app";
 import { createDiagnostics, type DiagnosticEvent } from "./diagnostics";
@@ -101,7 +102,7 @@ describe.skipIf(!databaseUrl)("real magic-link identity runtime", () => {
     const address = smtp.address();
     if (!address || typeof address === "string") throw new Error("Missing local SMTP address");
     auth = createOrderingAuth({ pool, secret: "local-test-auth-secret-at-least-thirty-two-characters", proxySecret, origins: [origin, ...staffOrigins], googleClientId: "local-test-google-client", googleClientSecret: "local-test-google-secret", smtpUrl: `smtp://127.0.0.1:${address.port}`, emailFrom: "PizzaOS <ordini@example.it>" });
-    app = buildOrderingApp({ service: orderingPort(), ...auth });
+    app = buildOrderingApp({ service: orderingPort(), customerDocuments: createCustomerDocuments(pool), ...auth });
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
   afterAll(async () => {
@@ -198,6 +199,51 @@ describe.skipIf(!databaseUrl)("real magic-link identity runtime", () => {
     const replayCookies = new CookieJar(); replayCookies.absorb(replay.headers["set-cookie"]);
     const replaySession = await app.inject({ method: "GET", url: "/v1/pilot/session", headers: { ...trusted, cookie: replayCookies.header } });
     expect(replaySession.json()).toMatchObject({ actor: null });
+  });
+
+  it("records only explicit customer declarations, once per revision even after a concurrent retry", async () => {
+    const link = await magicLink(`documents-${randomUUID()}@example.it`);
+    const callback = await app.inject({ method: "GET", url: callbackPath(link), headers: trusted });
+    const cookies = new CookieJar(); cookies.absorb(callback.headers["set-cookie"]);
+    const headers = { ...trusted, cookie: cookies.header };
+    const session = async () => (await app.inject({ method: "GET", url: "/v1/pilot/session", headers })).json();
+    const { actor, documents } = await session();
+    expect(documents).toMatchObject({ registration: true, termsAccepted: false, privacyRead: false });
+    const expected = { expectedCustomerId: actor.id, termsVersion: documents.termsVersion, privacyVersion: documents.privacyVersion };
+    const both = { ...expected, termsAccepted: true, privacyRead: true };
+    const confirm = (payload: object, from: Record<string, string> = headers) =>
+      app.inject({ method: "PUT", url: "/v1/pilot/customer-documents", headers: from, payload });
+    const evidence = async () => (await pool.query(
+      "SELECT action, version, recorded_at FROM customer_document_evidence WHERE user_id=$1 ORDER BY action,version", [actor.id])).rows;
+    expect((await confirm(both, trusted)).statusCode).toBe(401);
+    expect((await confirm(both, { ...headers, origin: staffOrigins[0]! })).statusCode).toBe(403);
+    expect((await confirm(both, { ...headers, ...proxyHeaders(staffOrigins[0]!) })).statusCode).toBe(403);
+    for (const payload of [expected, { ...expected, termsAccepted: true }, { ...expected, privacyRead: true },
+      { ...both, marketing: true }, { ...both, privacyRead: "true" }, { ...both, termsAccepted: null }, { ...both, termsAccepted: false }]) {
+      expect((await confirm(payload)).statusCode).toBe(400);
+    }
+    for (const stale of [{ expectedCustomerId: "other" }, { termsVersion: "obsolete" }, { privacyVersion: "obsolete" }]) {
+      expect((await confirm({ ...both, ...stale })).statusCode).toBe(409);
+    }
+    expect(await evidence()).toEqual([]);
+    const replies = await Promise.all([confirm(both), confirm(both)]);
+    for (const result of replies) {
+      expect(result.statusCode).toBe(200);
+      expect(result.json()).toMatchObject({ registration: false, termsAccepted: true, privacyRead: true });
+    }
+    const original = await evidence();
+    expect(original).toEqual([
+      { action: "privacy_read", version: expected.privacyVersion, recorded_at: expect.any(Date) },
+      { action: "terms_accepted", version: expected.termsVersion, recorded_at: expect.any(Date) }
+    ]);
+    await confirm(both);
+    expect(await evidence()).toEqual(original);
+    // Stand in for a previous deployment, without changing today's server versions.
+    await pool.query("UPDATE customer_document_evidence SET version='previous' WHERE user_id=$1 AND action='terms_accepted'", [actor.id]);
+    expect((await session()).documents).toMatchObject({ registration: false, termsAccepted: false, privacyRead: true });
+    expect((await confirm({ ...expected, termsAccepted: true })).statusCode).toBe(200);
+    expect(await evidence()).toHaveLength(3);
+    expect((await evidence())[0]).toEqual(original[0]);
   });
 
   it("does not turn an expired verification link into an authenticated session", async () => {

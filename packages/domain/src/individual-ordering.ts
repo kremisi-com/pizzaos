@@ -344,16 +344,36 @@ export interface DeliveryDispatchAction {
 export interface OperatorCollection { method: "cash" | "external"; expectedRevision: number }
 export type IndividualAction = DeliveryDispatchAction
   | { action: Exclude<IndividualOrderAction, "dispatch">; unavailableProductIds?: string[]; collection?: OperatorCollection; externalReturn?: { confirmed: true; amountCents: number; expectedRevision: number } };
-export interface IndividualSession { actor: IndividualActor | null; superadmin: boolean; storeIds: string[]; }
+/** Only verified store IDs may select a local notice. */
+export function storePrivacyPath(storeId?: string) {
+  return storeId === "verifica-online" ? "/privacy/la-pizza-speciale.pdf" : undefined;
+}
+
+export interface CustomerDocuments {
+  termsVersion: string;
+  privacyVersion: string;
+  termsAccepted: boolean;
+  privacyRead: boolean;
+  registration: boolean;
+}
+export interface CustomerDocumentConfirmation {
+  expectedCustomerId: string;
+  termsVersion: string;
+  privacyVersion: string;
+  termsAccepted?: true;
+  privacyRead?: true;
+}
+export interface IndividualSession { documents?: CustomerDocuments; actor: IndividualActor | null; superadmin: boolean; storeIds: string[]; }
 export interface StoreAddressCandidate { address: string; confirmation: string; }
 export interface StoreAddressApi {
   searchStoreAddresses(storeId: string, query: string): Promise<StoreAddressCandidate[]>;
 }
 /** Public error payload, shared by HTTP and direct service callers. */
-export type IndividualErrorCode = "unauthorized" | "forbidden" | "not_found" | "invalid_input" | "product_unavailable" | "customization_changed" | "inventory_changed" | "slot_unavailable" | "price_changed" | "outside_delivery_area" | "minimum_not_met" | "idempotency_conflict" | "payment_unresolved" | "ordering_suspended" | "payment_method_unavailable" | "online_payment_required" | "invalid_transition" | "service_unavailable" | "internal_error" | "revision_conflict" | "coupon_unavailable" | "coupon_limit_reached" | "loyalty_insufficient" | "loyalty_unavailable";
+export type IndividualErrorCode = "documents_required" | "unauthorized" | "forbidden" | "not_found" | "invalid_input" | "product_unavailable" | "customization_changed" | "inventory_changed" | "slot_unavailable" | "price_changed" | "outside_delivery_area" | "minimum_not_met" | "idempotency_conflict" | "payment_unresolved" | "ordering_suspended" | "payment_method_unavailable" | "online_payment_required" | "invalid_transition" | "service_unavailable" | "internal_error" | "revision_conflict" | "coupon_unavailable" | "coupon_limit_reached" | "loyalty_insufficient" | "loyalty_unavailable";
 export interface IndividualApi {
   cartPrices?(storeId: string, request: CartPriceRequest): Promise<CartPriceView>;
   session(): Promise<IndividualSession>;
+  confirmDocuments?(input: CustomerDocumentConfirmation): Promise<CustomerDocuments>;
   stores(): Promise<IndividualStore[]>;
   catalog(storeId: string): Promise<IndividualStore>;
   publicCatalog?(storeId: string): Promise<IndividualStore>;

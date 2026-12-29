@@ -18,7 +18,7 @@ const test = base.extend<{ promotionService: void }>({
     const service = fork("../../tests/fixtures/individual-service.ts", {
       cwd: "services/checkout-api", execArgv: ["--import", "tsx"],
       env: { ...process.env, TSX_TSCONFIG_PATH: "../../tests/fixtures/tsconfig.json",
-        PIZZAOS_E2E_SERVICE_PORT: url.port, PIZZAOS_E2E_PROMOTION_BANNERS: "1" },
+        PIZZAOS_E2E_SERVICE_PORT: url.port, PIZZAOS_E2E_PROMOTION_BANNERS: "1", PIZZAOS_E2E_PRIOR_COMPLETION: "alice" },
     });
     const exited = once(service, "exit");
     try {
@@ -184,7 +184,7 @@ test("il banner apre la categoria e resta raggiungibile da una campagna email qu
     await operator.addCookies([{ name: "pizzaos-e2e-actor", value: "operator", url: adminOrigin }]);
     await customer.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: clientOrigin }]);
     const consent = await customer.request.patch(`${clientOrigin}/api/pilot/v1/pilot/stores/roma/customer-communications`, {
-      headers: { origin: clientOrigin }, data: { email: { expected: false, value: true } }
+      headers: { origin: clientOrigin }, data: { version: 1, revision: 0, customerId: "alice", storeId: "roma", email: { expected: false, value: true } }
     });
     expect(consent.ok(), await consent.text()).toBe(true);
     const admin = await operator.newPage();

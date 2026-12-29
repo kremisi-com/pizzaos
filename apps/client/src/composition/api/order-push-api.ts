@@ -2,10 +2,11 @@ import type { OrderPushApi } from "@pizzaos/domain";
 import { IndividualApiError } from "./individual-api";
 
 /** Same-origin transport; customer/session ownership is always resolved by the service. */
-export function createOrderPushApi(): OrderPushApi {
+export function createOrderPushApi(marketingCustomerId?: string): OrderPushApi {
   const base = "/api/pilot/v1/pilot/push";
   async function request<T>(path: string, body?: unknown): Promise<T> {
-    const response = await fetch(`${base}${path}`, { method: body === undefined ? "GET" : "POST", cache: "no-store", credentials: "same-origin",
+    const suffix = marketingCustomerId ? (path.includes("?") ? "&" : "?") + "purpose=marketing" : "";
+    const response = await fetch(`${base}${path}${suffix}`, { method: body === undefined ? "GET" : "POST", cache: "no-store", credentials: "same-origin",
       ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
     if (!response.ok) {
       const value: unknown = await response.json().catch(() => null);
@@ -17,7 +18,7 @@ export function createOrderPushApi(): OrderPushApi {
   }
   return {
     configuration: (storeId, endpoint) => request(`?${new URLSearchParams({ storeId, ...(endpoint ? { endpoint } : {}) })}`),
-    subscribe: async (storeId, subscription) => { await request("/subscriptions", { storeId, subscription }); },
-    unsubscribe: async (storeId, endpoint) => { await request("/unsubscribe", { storeId, endpoint }); }
+    subscribe: async (storeId, subscription) => { await request("/subscriptions", { storeId, subscription, expectedCustomerId: marketingCustomerId }); },
+    unsubscribe: async (storeId, endpoint) => { await request("/unsubscribe", { storeId, endpoint, expectedCustomerId: marketingCustomerId }); }
   };
 }

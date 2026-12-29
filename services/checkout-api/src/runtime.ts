@@ -23,6 +23,8 @@ import { createTargetedStripeWebhook } from "./jobs/webhook";
 import { createExecutionRuntime } from "./execution-runtime";
 import { createPostgresCustomerContacts } from "./customer-contact";
 import { registerImageGenerationRoutes } from "./image-generation/http";
+import { registerCustomerPrivacy } from "./customer-privacy";
+import { createWorkflowAdmission } from "./jobs/workflow-admission";
 import { registerCustomerProfileRoutes } from "./customer-profile";
 import { registerCustomerEngagementRoutes } from "./customer-engagement";
 import { registerCustomerMembershipRoutes, reconcileCustomerMembershipWebhook } from "./customer-memberships";
@@ -81,7 +83,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       throw new Error("Configurazione del server MCP PizzaOS non valida.");
     }
     const onboardingStripe = stripeConfiguration ? new Stripe(config.stripeSecretKey, { timeout: 4000, maxNetworkRetries: 0 }) : stripe;
-    const onboarding = createRestaurantOnboarding({ pool, releaseTarget: config.releaseTarget, demoStores: context.demoStores, email: context.email, stripe: onboardingStripe, configuration: stripeConfiguration, orderingDomain: config.orderingDomain,
+    const onboarding = createRestaurantOnboarding({ pool, adminOrigin, releaseTarget: config.releaseTarget, demoStores: context.demoStores, email: context.email, stripe: onboardingStripe, configuration: stripeConfiguration, orderingDomain: config.orderingDomain,
       repository: operational.repository, ordering: service, superadminEmails: config.superadminEmails, integrations: context.integrations });
     const stripeEvent = (body: Buffer, signature: string, secret: string): Stripe.Event => {
       let event: Stripe.Event;
@@ -109,7 +111,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       suggestQuantities: createQuantitySuggestions(pool, env.OPENAI_API_KEY),
       suggestAllergens: createAllergenSuggestions(pool, env.OPENAI_API_KEY), requestLimits: requestLimits(env), mcpPublicRoutes: publicMcpRoutes, assistedCarts: assistedOrdering,
       customerOrigin: config.orderingAuthOrigin,
-      customerContacts, beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
+      customerContacts, customerDocuments: context.customerDocuments, beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
       deliveryAddressAutocomplete,
       deliveryAddressLocation: config.googleMapsApiKey ? createGoogleDeliveryAddressLocation(config.googleMapsApiKey) : undefined,
@@ -164,6 +166,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     registerPhoneVerificationRoutes(app, { verifications: context.verifications, authenticate: auth.authenticate });
     registerRestaurantOnboardingRoutes(app, { authenticate: auth.authenticate, onboarding: onboarding.port, callback: onboarding.callback, adminOrigin });
     registerOrderPushRoutes(app, { push: context.push, authenticate: auth.authenticate, sessionId: auth.sessionId });
+    registerCustomerPrivacy(app, { pool, authenticate: auth.authenticate, superadmins: config.superadminEmails, admission: createWorkflowAdmission() });
     registerCustomerProfileRoutes(app, { profiles: context.profiles, authenticate: auth.authenticate });
     registerCustomerEngagementRoutes(app, { engagement: context.engagement, authenticate: auth.authenticate });
     registerCustomerMembershipRoutes(app, { memberships: context.memberships, authenticate: auth.authenticate });

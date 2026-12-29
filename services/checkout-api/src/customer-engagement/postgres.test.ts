@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { choose, priorCompletion } from "./preferences.test-fixture";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
@@ -75,8 +76,6 @@ describe("profilo/coupon: persistenza autorevole tra pool distinti", () => {
     expect(await b.get(alice)).toMatchObject({ name: "Nome con contatto legacy", phone: "+393334444444" });
     const results = await Promise.allSettled([a.save(alice, { name: { expected: "Nome con contatto legacy", value: "Prima" } }), b.save(alice, { name: { expected: "Nome con contatto legacy", value: "Seconda" } })]);
     expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
-    await a.save(alice, { birthDate: { expected: null, value: "28/02" }, birthdayStores: { expected: [], value: ["store-a"] } });
-    expect((await pools[1].query("SELECT 1 FROM customer_profile_audit WHERE customer_id='101'")).rowCount).toBe(1);
     expect((await pools[1].query("SELECT revision FROM realtime_revisions WHERE scope_kind='customer' AND scope_id='101' AND topic='access'")).rows[0]).toBeTruthy();
     const profileProof = await proof("+393335555555", "+393334444444");
     const contactProof = await proof("+393336666666", "+393334444444");
@@ -104,7 +103,11 @@ describe("profilo/coupon: persistenza autorevole tra pool distinti", () => {
   });
   it("persiste preferenze per cliente/sede e directory filtra account non collegati", async () => {
     const first = createPostgresEngagementRepository(pools[0]); const second = createPostgresEngagementRepository(pools[1]);
-    await first.transact("preferences", JSON.stringify(["store-a", "101"]), { storeId: "store-a", customerId: "101", preferences: { email: false, push: false } }, document => { document.preferences.email = true; });
+    const alice = { id: "101", name: "Alice", email: "alice@example.test" };
+    expect(await engagement(first).preferences(alice, "store-a")).toMatchObject({ eligible: false });
+    await expect(choose(engagement(first), alice, "store-a", { email: { expected: false, value: true } })).rejects.toMatchObject({ code: "forbidden" });
+    await priorCompletion(pools[0], alice.id, "store-a");
+    await choose(engagement(first), alice, "store-a", { email: { expected: false, value: true } });
     expect(await second.read("preferences", JSON.stringify(["store-a", "101"]), {})).toMatchObject({ customerId: "101", preferences: { email: true, push: false } });
     const directory = createCustomerDirectory(pools[1], commerce.service);
     expect((await directory.customers("store-a")).map(actor => actor.id)).toContain("101");
@@ -119,7 +122,8 @@ describe("profilo/coupon: persistenza autorevole tra pool distinti", () => {
     const options = { profiles: createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0], { environment: "test" }), now }), directory, sender, admit, coupons: createCustomerCouponGateway({ repository: createEntityOrderingRepository(pools[0]), superadminEmails: [root.email], now }), now };
     const a = createCustomerEngagementService({ ...options, repository: createPostgresEngagementRepository(pools[0], { superadminEmails: [root.email] }) });
     const b = createCustomerEngagementService({ ...options, repository: createPostgresEngagementRepository(pools[1], { superadminEmails: [root.email] }) });
-    await a.savePreferences(bob, "store-a", { email: { expected: false, value: true } });
+    await priorCompletion(pools[0], bob.id, "store-a");
+    await choose(a, bob, "store-a", { email: { expected: false, value: true } });
     const input = { requestId: "create-stable", title: "Offerta scelta dal gestore", body: "Contenuto scelto dal gestore", customerIds: [bob.id], couponId: null, scheduledAt: null };
     const first = await a.saveCampaign(root, "store-a", input);
     expect((await b.saveCampaign(root, "store-a", input)).id).toBe(first.id);
@@ -133,38 +137,32 @@ describe("profilo/coupon: persistenza autorevole tra pool distinti", () => {
     await b.dispatch("store-a", first.id); expect(sender.send).toHaveBeenCalledTimes(1);
     expect(sender.reconcile).toHaveBeenCalledTimes(1);
   });
-  it("ricontrolla relazione e permesso della correzione nascita nella transazione autorevole", async () => {
-    await pools[0].query("INSERT INTO users(id,name,email) VALUES(103,'Operatore',$1),(104,'Estraneo','outsider-profile@example.test')", [root.email]);
-    const operator: IndividualActor = { ...root, id: "103" };
-    const outsider: IndividualActor = { id: "104", name: "Estraneo", email: "outsider-profile@example.test" };
-    let enter = () => {}; let resume = () => {};
-    const entered = new Promise<void>(resolve => { enter = resolve; }); const gate = new Promise<void>(resolve => { resume = resolve; });
-    const a = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0], { environment: "test", superadminEmails: [root.email] }), now, authorizeCorrection: async () => { enter(); await gate; } });
-    const bob = { id: "102", name: "Bob", email: "bob@example.test" };
-    await a.save(bob, { birthDate: { expected: null, value: "29/02" }, birthdayStores: { expected: [], value: ["store-a"] } });
-    const correction = a.correctBirthDate(operator, "store-a", "102", { expected: "29/02", value: "28/02" });
-    await entered;
-    await createPostgresEngagementRepository(pools[1]).transact("preferences", JSON.stringify(["store-a", "102"]), { storeId: "store-a", customerId: "102", preferences: { email: true, push: false } }, document => { document.preferences.email = false; });
-    resume(); await expect(correction).rejects.toMatchObject({ code: "forbidden" });
-    expect((await createPostgresCustomerProfiles(pools[1], { environment: "test" }).read("102", bob)).birthDate).toBe("29/02");
-    const b = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[1], { environment: "test", superadminEmails: [root.email] }), now, authorizeCorrection: async () => {} });
-    await expect(b.correctBirthDate(outsider, "store-a", "101", { expected: "28/02", value: "01/03" })).rejects.toMatchObject({ code: "forbidden" });
-    await b.correctBirthDate(operator, "store-a", "101", { expected: "28/02", value: "01/03" });
-    expect((await createPostgresCustomerProfiles(pools[0], { environment: "test" }).read("101", { id: "101", name: "Alice", email: "alice@example.test" })).birthDate).toBe("01/03");
-    await pools[0].query("INSERT INTO users(id,name,email) VALUES(105,'Staff','profile-staff@example.test')");
-    const staff: IndividualActor = { id: "105", name: "Staff", email: "profile-staff@example.test" };
-    await commerce.service.invite(root, "store-a", staff.email);
-    let roleEntered = () => {}; let roleResume = () => {};
-    const observed = new Promise<void>(resolve => { roleEntered = resolve; }); const roleGate = new Promise<void>(resolve => { roleResume = resolve; });
-    const guarded = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pools[0], { environment: "test" }), now, authorizeCorrection: async () => { roleEntered(); await roleGate; } });
-    const pending = guarded.correctBirthDate(staff, "store-a", "101", { expected: "01/03", value: "02/03" });
-    await observed;
-    await createEntityOrderingRepository(pools[1]).transact(state => { state.memberships = state.memberships.filter(item => item.storeId !== "store-a" || item.email !== staff.email); }, { kind: "store", operation: "invite", storeId: "store-a", actorId: root.id, actorEmail: root.email });
-    roleResume(); await expect(pending).rejects.toMatchObject({ code: "forbidden" });
+  it("ricontrolla consenso e ruolo durante la correzione e mantiene la prova dopo la revoca", async () => {
     const alice = { id: "101", name: "Alice", email: "alice@example.test" };
-    await a.save(alice, { birthdayForPizzaOS: { expected: false, value: true }, birthdayStores: { expected: ["store-a"], value: [] } });
-    await expect(b.correctBirthDate(operator, "store-a", alice.id, { expected: "01/03", value: "02/03" })).rejects.toMatchObject({ code: "forbidden" });
-    expect(await b.get(alice)).toMatchObject({ birthDate: "01/03", birthdayStores: [], birthdayForPizzaOS: true });
+    const staff = { id: "105", name: "Staff", email: "profile-staff@example.test" };
+    const base = createPostgresEngagementRepository(pools[0], { superadminEmails: [root.email] });
+    const other = engagement(createPostgresEngagementRepository(pools[1], { superadminEmails: [root.email] }));
+    const birthday = { consent: true as const, dayMonth: "29/02" };
+    const change = { revision: 2, expected: "29/02", value: "01/03" };
+    await choose(other, alice, "store-a", { birthday: { expected: null, value: birthday } });
+    await commerce.service.invite(root, "store-a", staff.email);
+    const paused = pausedRepository(base, kind => kind === "preferences");
+    const pending = engagement(paused.repository).correctBirthDate(staff, "store-a", alice.id, change);
+    await paused.entered;
+    await createEntityOrderingRepository(pools[1]).transact(state => { state.memberships = state.memberships.filter(item => item.storeId !== "store-a" || item.email !== staff.email); }, { kind: "store", operation: "invite", storeId: "store-a", actorId: root.id, actorEmail: root.email });
+    paused.resume(); await expect(pending).rejects.toMatchObject({ code: "forbidden" });
+    expect(await other.correctBirthDate(root, "store-a", alice.id, change)).toMatchObject({ birthDate: "01/03" });
+    const revoked = pausedRepository(base, kind => kind === "preferences");
+    const attempted = engagement(revoked.repository).correctBirthDate(root, "store-a", alice.id, { revision: 3, expected: "01/03", value: "02/03" });
+    await revoked.entered;
+    await choose(other, alice, "store-a", { birthday: { expected: { ...birthday, dayMonth: "01/03" }, value: null } });
+    revoked.resume(); await expect(attempted).rejects.toMatchObject({ code: "forbidden" });
+    const proof = await base.read("preferences", JSON.stringify(["store-a", alice.id]), {});
+    expect(proof).toMatchObject({ preferences: { birthday: null }, history: [
+      { actorId: alice.id, version: 1, changes: { email: true } }, { actorId: alice.id, changes: { birthday: true } },
+      { actorId: root.id, changes: { birthday: true } }, { actorId: alice.id, changes: { birthday: false } }
+    ] });
+    expect(JSON.stringify(proof)).not.toContain("29/02");
   });
   it("revoca concorrente ferma bozza, conferma invio, compleanno e riconciliazione prima del commit", async () => {
     const staff: IndividualActor = { id: "guard-staff", email: "campaign-guard@example.test", name: "Staff" };
@@ -190,26 +188,26 @@ describe("profilo/coupon: persistenza autorevole tra pool distinti", () => {
   it("revoca del canale prima del claim impedisce l'invio senza usare la vecchia lettura", async () => {
     const bob: IndividualActor = { id: "102", name: "Bob", email: "bob@example.test" };
     const base = createPostgresEngagementRepository(pools[0], { superadminEmails: [root.email] }); const normal = engagement(base);
-    await normal.savePreferences(bob, "store-a", { email: { expected: false, value: true } });
+    await choose(normal, bob, "store-a", { email: { expected: false, value: true } });
     const draft = await normal.saveCampaign(root, "store-a", { requestId: "revoke-consent", title: "Campagna consenso", body: "Contenuto scelto dal gestore", customerIds: [bob.id], couponId: null, scheduledAt: null });
     await normal.send(root, "store-a", draft.id, draft.revision, "consent-send");
     const paused = pausedRepository(base, (_kind, guard) => guard?.customerId === bob.id && guard.channel === "email");
     const sender: CustomerCampaignSender = { available: async () => true, send: vi.fn(async () => "sent" as const), reconcile: async () => "uncertain" };
     const worker = engagement(paused.repository, sender); const pending = worker.dispatch("store-a", draft.id); await paused.entered;
-    await engagement(createPostgresEngagementRepository(pools[1], { superadminEmails: [root.email] })).savePreferences(bob, "store-a", { email: { expected: true, value: false } });
+    await choose(engagement(createPostgresEngagementRepository(pools[1], { superadminEmails: [root.email] })), bob, "store-a", { email: { expected: true, value: false } });
     paused.resume(); await pending;
     expect(sender.send).not.toHaveBeenCalled(); expect((await normal.preview(root, "store-a", draft.id))[0]?.status).toBe("skipped");
   });
   it("revoca dopo claim non blocca il provider e conserva l'esito dell'invio già ammesso", async () => {
     const bob: IndividualActor = { id: "102", name: "Bob", email: "bob@example.test" };
     const base = createPostgresEngagementRepository(pools[0], { superadminEmails: [root.email] }); const normal = engagement(base);
-    await normal.savePreferences(bob, "store-a", { email: { expected: false, value: true } });
+    await choose(normal, bob, "store-a", { email: { expected: false, value: true } });
     const draft = await normal.saveCampaign(root, "store-a", { requestId: "admitted-consent", title: "Campagna ammessa", body: "Contenuto scelto dal gestore", customerIds: [bob.id], couponId: null, scheduledAt: null });
     await normal.send(root, "store-a", draft.id, draft.revision, "admitted-send");
     let enter = () => {}; let resume = () => {}; const entered = new Promise<void>(resolve => { enter = resolve; }); const gate = new Promise<void>(resolve => { resume = resolve; });
     const sender: CustomerCampaignSender = { available: async () => true, send: vi.fn(async () => { enter(); await gate; return "sent" as const; }), reconcile: async () => "uncertain" };
     const pending = engagement(base, sender).dispatch("store-a", draft.id); await entered;
-    await engagement(createPostgresEngagementRepository(pools[1], { superadminEmails: [root.email] })).savePreferences(bob, "store-a", { email: { expected: true, value: false } });
+    await choose(engagement(createPostgresEngagementRepository(pools[1], { superadminEmails: [root.email] })), bob, "store-a", { email: { expected: true, value: false } });
     resume(); await pending;
     expect(sender.send).toHaveBeenCalledTimes(1); expect((await normal.preview(root, "store-a", draft.id))[0]?.status).toBe("sent");
   });

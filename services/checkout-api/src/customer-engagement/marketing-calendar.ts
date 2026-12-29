@@ -45,3 +45,12 @@ export function marketingAtLocalDate(date: string, timeZone: string, time: strin
   }
   return first === null ? null : new Date(first).toISOString();
 }
+/** Same calendar anniversary as PostgreSQL + interval '12 months' in UTC. */
+export function withinProfilingPeriod(completedAt: string, now: Date): boolean {
+  const end = new Date(completedAt);
+  if (!Number.isFinite(end.getTime()) || end > now) return false;
+  const month = end.getUTCMonth();
+  end.setUTCFullYear(end.getUTCFullYear() + 1);
+  if (end.getUTCMonth() !== month) end.setUTCDate(0);
+  return now < end;
+}

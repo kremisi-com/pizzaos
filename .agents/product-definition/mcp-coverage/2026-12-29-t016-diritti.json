@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Diritti del cliente e gestione delle eccezioni",
+      "coverage": "panel",
+      "tools": [],
+      "reason": "Accesso ed esportazione personale, conferma distruttiva e gestione dei casi complessi richiedono le sessioni dedicate del profilo e del SuperAdmin. Nessuna delega tramite MCP.",
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "7c2db6e487f260a026e18aeb3f3aaeaa76f202638baad9bf80357287479c8aea"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "edd88d0f552349e5e0c886ba792771828a2c448d49b85bfea488b23592189f4e"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/privacy-queue.tsx",
+          "digest": "156f94c28939a2d4d2030f26f60941a13ac5b8a96ccc63733e6c032c1c1786f3"
+        },
+        {
+          "path": "apps/client/src/composition/api/customer-profile-api.ts",
+          "digest": "35ee847f43f6e117bd080f9744912f6a6536391b6582959bbb2ce7b393b386ea"
+        },
+        {
+          "path": "apps/client/src/composition/food-profile-shell.tsx",
+          "digest": "309d98703850593d4d3a567b9c67e95bd9786bbcd4800303b207fb68782c36c6"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/index.ts",
+          "digest": "6374ac11b11dfbe45b147629146c9fa956c94e38b0c93adeeeb88c664bf44f7c"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/privacy-panel.tsx",
+          "digest": "142678563f3f321db9eea5e120d16ffb41d1548ffd10bcc8162c9b478caef682"
+        },
+        {
+          "path": "packages/domain/src/customer-privacy.ts",
+          "digest": "18a89a23bf5869043899ab4d0fa7f7c1764592d3a0e1ed3e9addc3c1d2ea40db"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "53b4c68fe2013c7dbc1e5fef3a0054c8ff853672a4cf0788714bf07f9b941d58"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/customer-coupons.ts",
+          "digest": "973e8a614046e2ca4ac31af59e224e2b77853646e50c60d01599e65991f2a6ec"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/repository.ts",
+          "digest": "47442c04063b1b14add067fa43aae922323831395ef9549311e63f8a42e4aa9c"
+        },
+        {
+          "path": "services/checkout-api/src/customer-memberships/service.ts",
+          "digest": "e6f510a65d86769bdbd308d9e31b470b823fea7f88d9aa8956ead8b6c42f65b4"
+        },
+        {
+          "path": "services/checkout-api/src/customer-privacy/export.ts",
+          "digest": "c7dba1a28a5db2f51d59b9fc8b0e9360cc8a7696b58f9448f2f81edf3e6a0b53"
+        },
+        {
+          "path": "services/checkout-api/src/customer-privacy/index.ts",
+          "digest": "1e09eb1c4aa84262c78285b9679dcd95b78b12dc83cf16dc816f6835de99ee6c"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "88a100dbebdd87124e19ba60111e11560396b87441de2fc71030fc9eef2e179d"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "cf18fdbf72a5a3aa6233d25411661a877b17adcc52e842eb3e4b34b848036c99"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "cbaf653dc608c7018a3fd5a30aa9f94cba54045102a5e7dea8312d4de7b2a38f"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "621e86450e4e07d681c829bead8b39922f7a06eb002cbc35a15088316fc9130f"
+        },
+        {
+          "path": "services/checkout-api/src/promotions/index.ts",
+          "digest": "3222dadfebe22002542dc84a6da7ff2cbd1304afdf01b66944f088abe63a568a"
+        },
+        {
+          "path": "services/checkout-api/src/retention/accounts.ts",
+          "digest": "759c571d52853f4251668938fce77361dc39ea85e36087425d317468a9297f51"
+        },
+        {
+          "path": "services/checkout-api/src/retention/index.ts",
+          "digest": "dd50441f206098f607ddd15488b9042d0cf0e494d5af03b40a540ef1ae59931f"
+        },
+        {
+          "path": "services/checkout-api/src/retention/privacy.ts",
+          "digest": "281c95b1b625eec56b47db5bb6e571ac90d7c4d82a0456afe1792c6115b4715e"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "38cb6c0986041c193cda5b3532df0cafe9b59c526cbf450d5449b32801550128"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "6d381ed1a749b172260e277430fd9dea326dfbc4c52a4af0476b6f2fb63b9fe6"
+        }
+      ]
+    }
+  ]
+}

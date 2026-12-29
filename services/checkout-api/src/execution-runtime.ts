@@ -12,6 +12,7 @@ import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
 import { isOrderingTestDatabase } from "./entity-ordering-repository";
 import { createStripeOrderingPayments } from "./stripe-payments";
 import { createGroupOrderingService } from "./group/group-service";
+import { createCustomerDocuments } from "./customer-documents";
 import { createOperationalEmailServices, readOperationalEmailConfiguration } from "./operational-emails";
 import { readRuntimeConfiguration } from "./runtime-config";
 import { createGeoapifyStoreGeocoder } from "./store-address";
@@ -26,7 +27,6 @@ import { loadMenuImageContext } from "./image-generation-context";
 import { createCustomerMembershipService, createStripeMembershipProvider } from "./customer-memberships";
 import { createCustomerProfileService, createPostgresCustomerProfiles } from "./customer-profile";
 import { createCustomerDirectory, createCustomerCouponGateway, createCustomerCampaignSender, createCustomerEngagementAdmission, createCustomerEngagementService, createCustomerOfMonthGateway, createPostgresEngagementRepository, registerCustomerEngagementExecutor } from "./customer-engagement";
-import { OrderingError } from "./ordering-service";
 import { createDeliveryTipService } from "./delivery-tips/service";
 import { createStripeTipProvider } from "./delivery-tips/stripe";
 import { createRestaurantTipAccountResolver } from "./delivery-tips/restaurant-account";
@@ -80,7 +80,8 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     const pushConfiguration = readOrderPushConfiguration(env);
     const storeImages = createPostgresMenuImages(pool);
     const routesApiKey = env.GOOGLE_ROUTES_API_KEY?.trim();
-    const operational = createOperationalEmailServices({ repository, payments,
+    const customerDocuments = createCustomerDocuments(pool);
+    const operational = createOperationalEmailServices({ repository, payments, customerDocuments,
       storeImages,
       superadminEmails: config.superadminEmails, reservationMs: config.reservationMs, email, diagnostics: reporting, activateOrderCalendar: true,
       demoImportSecret: config.authSecret, environment: sandboxEnabled ? "test" : undefined,
@@ -103,14 +104,9 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
       googleClientId: config.googleClientId, googleClientSecret: config.googleClientSecret,
       smtpUrl: config.smtpUrl, emailFrom: config.emailFrom, demoPassword: config.demoPassword, demoHandoff: config.demoHandoff, diagnostics: reporting, onSessionEnded: sessionId => push.deactivateSession(sessionId) });
     const push = createOrderPushService({ repository: operational.repository, configuration: pushConfiguration, sender: createWebPushSender(pushConfiguration), isSessionActive: auth.isSessionActive, diagnostics: reporting });
-    const memberships = createCustomerMembershipService({ repository: operational.repository, provider: guardMembershipProvider(createStripeMembershipProvider(stripe), integrations), superadminEmails: config.superadminEmails });
+    const memberships = createCustomerMembershipService({ requireRegisteredCustomer: true, repository: operational.repository, provider: guardMembershipProvider(createStripeMembershipProvider(stripe), integrations), superadminEmails: config.superadminEmails });
     const directory = createCustomerDirectory(pool, service);
-    const profiles = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pool, { environment: config.environment, emailAccessEnabled: Boolean(config.smtpUrl && config.emailFrom), superadminEmails: config.superadminEmails, phoneVerificationChannels }),
-      onBirthDateChanged: customerId => engagement.customerProfileChanged(customerId),
-      authorizeCorrection: async (actor, storeId, customerId) => {
-        await directory.authorize(actor, storeId);
-        if (!(await directory.customers(storeId)).some(customer => customer.id === customerId)) throw new OrderingError("forbidden", "Cliente non collegato alla sede.");
-      } });
+    const profiles = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pool, { environment: config.environment, emailAccessEnabled: Boolean(config.smtpUrl && config.emailFrom), phoneVerificationChannels }) });
     const engagementRepository = createPostgresEngagementRepository(pool, { superadminEmails: config.superadminEmails, orderingDomain: config.orderingDomain });
     const marketingSender = createCustomerCampaignSender({ pool, repository: engagementRepository, env, isSessionActive: auth.isSessionActive,
       allowEmailRecipient: recipient => integrations.allowed("marketing_email", recipient) });
@@ -119,7 +115,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
       monthlyAwards: createCustomerOfMonthGateway(repository),
       sender: marketingSender, admit: createCustomerEngagementAdmission() });
     registerCustomerEngagementExecutor(engagement);
-    return { demoStores,pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,tips,integrations,verifications,phoneVerificationChannels,emails:operational.emails,
+    return { customerDocuments,demoStores,pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,tips,integrations,verifications,phoneVerificationChannels,emails:operational.emails,
       async close() {
         try { marketingSender.close(); await email.sender?.close?.(); }
         finally { await Promise.all([pool.end(), integrationPool.end()]); }

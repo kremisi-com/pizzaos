@@ -9,3 +9,5 @@ Questo modulo possiede iscrizioni Web Push, journal transazionale e dispatch all
 Contratti indipendenti in `../order-push.contract.test.ts`; test HTTP, sessioni/logout e adapter in `../order-push.{http,auth,sender}.test.ts`. I provider sono iniettati: nessun invio remoto dai test. Le prove locali non attestano consegna cloud o su dispositivi fisici.
 
 Le iscrizioni /v1/pilot/rider/push sono vincolate al rider attivo della sede e separate dalle campagne cliente. La coda verifica assegnazione, sessione e generazione dell’iscrizione prima di inviare l’avviso generico.
+
+Il parametro purpose=marketing identifica una registrazione separata per le [offerte della sede](../../../../.agents/product-definition/flows/customer-marketing-preferences.md). Il client invia anche expectedCustomerId nelle mutazioni. Il servizio lo confronta con la sessione prima della scrittura. Il journal ordini esclude queste registrazioni. La registrazione non concede consensi.

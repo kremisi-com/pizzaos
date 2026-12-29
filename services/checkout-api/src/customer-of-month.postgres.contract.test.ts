@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { choose, priorCompletion } from "./customer-engagement/preferences.test-fixture";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Pool } from "pg";
@@ -52,6 +53,7 @@ async function fixture(customers: IndividualActor[] = [customer, otherCustomer],
 
   const repositories = pools.map(pool => createEntityOrderingRepository(pool, createCustomerOfMonthOrderingHooks()));
   const commerce = await orderingFixture(repositories[0]);
+  for (const person of customers) await priorCompletion(pools[0], person.id, storeId);
   const now = commerce.options.now;
   const sender = {
     available: vi.fn<CustomerCampaignSender["available"]>(async () => true),
@@ -97,7 +99,7 @@ async function fixture(customers: IndividualActor[] = [customer, otherCustomer],
     });
   };
   const agree = (person: IndividualActor, channel: "email" | "push" = "email") =>
-    service.savePreferences(person, storeId, { [channel]: { expected: false, value: true } });
+    choose(service, person, storeId, { profiling: { expected: false, value: true }, [channel]: { expected: false, value: true } });
   const results = () => second.customerOfMonthResults(operator, storeId);
   const setTime = (date: string) => commerce.advance(Date.parse(date) - now().getTime());
   const slots = [...store().slots];
@@ -113,10 +115,26 @@ async function fixture(customers: IndividualActor[] = [customer, otherCustomer],
     slotId, lines: [{ productId, quantity, optionIds: [], notes: "" }], ...(benefits ? { benefits } : {})
   });
   const complete = async (person: IndividualActor, purchase = selected()) => commerce.complete((await commerce.submit(purchase, "cash", person)).order);
-  return { worker, service, second, sender, commerce, template, configure, agree, results, setTime, openSlot, selected, complete };
+  const coupons = createCustomerCouponGateway({ repository: repositories[1], superadminEmails: [root.email], now });
+  return { worker, service, second, sender, commerce, template, configure, agree, results, setTime, openSlot, selected, complete, coupons };
 }
 
 describe("Cliente del mese: worker e persistenza PostgreSQL", () => {
+  it("limita lo storico utilizzabile per inattività al cliente consenziente e ai dodici mesi", async () => {
+    const f = await fixture([customer, otherCustomer]);
+    await f.agree(customer);
+    await f.complete(customer);
+    await f.complete(otherCustomer);
+    const orders = await f.coupons.lastCompleted?.(storeId);
+    expect(orders).toEqual([expect.objectContaining({ customerId: customer.id })]);
+    const end = new Date(orders![0].completedAt);
+    end.setUTCFullYear(end.getUTCFullYear() + 1);
+    f.setTime(new Date(end.getTime() - 1).toISOString());
+    expect(await f.coupons.lastCompleted?.(storeId)).toEqual(orders);
+    f.setTime(end.toISOString());
+    expect(await f.coupons.lastCompleted?.(storeId)).toEqual([]);
+  });
+
   it("ordina prima per punti, poi per ordini e assegna una sola volta tra due pool e dopo riavvio", async () => {
     const noConsent = actor(103, "senza-consenso");
     const unavailable = actor(104, "senza-canale");
@@ -162,7 +180,7 @@ describe("Cliente del mese: worker e persistenza PostgreSQL", () => {
     const assigned = (await f.commerce.promotions.configuration(operator, storeId)).coupons.find(item => item.id === benefit[0].id);
     expect(assigned).toMatchObject({ globalLimit: 1, perCustomerLimit: 1 });
 
-    await f.second.savePreferences(customer, storeId, { email: { expected: true, value: false } });
+    await choose(f.second, customer, storeId, { email: { expected: true, value: false } });
     await f.commerce.promotions.saveCoupon(operator, storeId, { ...f.template, active: false });
     f.setTime("2030-02-02T09:00:00Z");
     const restarted = f.worker(1);
@@ -328,7 +346,7 @@ describe("Cliente del mese: worker e persistenza PostgreSQL", () => {
     await f.complete(customer);
     f.setTime(februaryDeadline);
     f.sender.send.mockImplementationOnce(async () => {
-      await f.second.savePreferences(customer, storeId, { push: { expected: true, value: false } });
+      await choose(f.second, customer, storeId, { push: { expected: true, value: false } });
       return "rejected";
     });
     await f.service.runCustomerOfMonth(storeId);
@@ -352,7 +370,7 @@ describe("Cliente del mese: worker e persistenza PostgreSQL", () => {
     expect(original).toMatchObject({ channel: "email", key: expect.any(String) });
 
     f.setTime("2030-02-01T09:10:00Z");
-    await f.second.savePreferences(customer, storeId, { email: { expected: true, value: false } });
+    await choose(f.second, customer, storeId, { email: { expected: true, value: false } });
     await f.worker(1).runCustomerOfMonth(storeId);
     expect(f.sender.send).toHaveBeenCalledTimes(1);
 

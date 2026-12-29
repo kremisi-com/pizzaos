@@ -345,7 +345,7 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   expect(send).toHaveBeenCalledTimes(2);
   expect(creates).toHaveLength(0);
   expect(await port.store(superadmin, storeId)).toMatchObject({
-    publication: { status: "blocked", blockers: ["address", "menu"] },
+    publication: { status: "blocked", blockers: ["address", "menu", "agreements"] },
     invoices: [{ id: "in_first", issuedAt: new Date((now - 3600) * 1000).toISOString() }]
   });
   await onboarding.billingWebhook(stripeEvent("invoice.updated", draftInvoice));
@@ -446,7 +446,7 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   expect(changedCard).toMatchObject({ brand: "mastercard", last4: "4444", expMonth: 9, expYear: 2031 });
   if (!changedCard) throw new Error("Carta di rinnovo aggiornata assente.");
   expect(changedCard.revision).not.toEqual(profile.card.revision);
-  await expect(port.publish(superadmin, storeId, "la-pizzeria")).rejects.toMatchObject({ code: "revision_conflict" });
+  await expect(port.publish(superadmin, storeId, "la-pizzeria", { receiptId: "missing", checkedRegister: true })).rejects.toMatchObject({ code: "revision_conflict" });
   await expect(port.connect(collaborator, storeId, "new")).rejects.toMatchObject({ code: "forbidden" });
 
   await expect(port.connect(owner, storeId, "new")).rejects.toThrow("Invalid");
@@ -519,7 +519,7 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   await onboarding.billingWebhook(stripeEvent("invoice.payment_failed", renewalInvoice, now - 20));
   expect(await port.store(owner, storeId)).toMatchObject({ billingStatus: "grace", graceEndsAt: new Date((now - 60 + 7 * 86400) * 1000).toISOString() });
   expect(await port.store(superadmin, storeId)).toMatchObject({
-    publication: { status: "blocked", blockers: ["billing", "address", "menu"] },
+    publication: { status: "blocked", blockers: ["billing", "address", "menu", "agreements"] },
     invoices: expect.arrayContaining([
       expect.objectContaining({ id: "in_renewal", issuedAt: new Date((now - 60) * 1000).toISOString() })
     ])

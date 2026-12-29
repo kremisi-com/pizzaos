@@ -37,12 +37,13 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "customer-of-month"; operation: "award"; storeId: string; period: MonthlyEvaluation; customerId?: string }
   | { kind: "classification"; operation: "read" | "write"; storeId: string; targetCustomerId?: string }
   | { kind: "store-offers"; operation: "read" | "write" | "activate"; storeId: string; activationId?: string; groupId?: string; offerAwardList?: true }
+  | { kind: "identity"; operation: "withdrawal-stores"; customerId: string; assignedStore?: string }
   | { kind: "identity"; operation: "session"; superadmin?: boolean }
   | { kind: "preferences"; operation: "read" | "save"; customerId: string }
-  | { kind: "customer-membership"; operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund"; storeId: string; customerId?: string }
+  | { kind: "customer-membership"; requireRegisteredCustomer?: boolean; operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund"; storeId: string; customerId?: string }
   | { kind: "site"; operation: "lookup"; subdomain: string }
   | { kind: "stores"; operation: "catalogs" | "boundaries"; storeIds?: readonly string[] }
-  | { kind: "store"; operation: "catalog" | "menu-read" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-published" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "image" | "image-upload" | "invite" | "site-visibility" | "duplicate"; sourceStoreId?: string; storeId: string; ingredientId?: string; sandboxActivation?: true; restaurantOnboarding?: "provision" | "publish" }
+  | { kind: "store"; operation: "catalog" | "menu-read" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-published" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "image" | "image-upload" | "invite" | "site-visibility" | "duplicate"; sourceStoreId?: string; storeId: string; ingredientId?: string; sandboxActivation?: true; restaurantOnboarding?: "provision" | "publish"; agreementApproval?: import("@pizzaos/domain").AgreementApproval }
   | { kind: "pricing"; operation: "quote" | "preflight" | "cart-prices"; orderId?: string; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "checkout"; operation: "lookup" | "reserve"; orderId?: string; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "order"; operation: "read" | "authorize" | "notes" | "transition" | "reconcile" | "addition-quote" | "addition" | "refund"; orderId: string; additionId?: string; action?: string; dispatchRiderIds?: readonly string[]; providerIds?: readonly string[] }
@@ -51,7 +52,7 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "group-context"; operation: "context" | "assert-individual" | "create" | "join" | "transfer" | "leave" | "link"; storeId: string; groupId?: string; networkKey?: string; creationKey?: string }
   | { kind: "group"; operation: "tenant" | "read" | "edit" | "rename" | "join" | "transfer" | "leave" | "cancel" | "close" | "quote" | "pay-share" | "checkout" | "recover" | "refund" | "settlement" | "reconcile" | "prices"; groupId: string; orderId?: string; paymentId?: string; paymentRequestKey?: string; networkKey?: string; providerIds?: readonly string[] }
   | { kind: "groups"; operation: "operations"; storeId: string }
-  | { kind: "promotions"; operation: "configuration" | "save-program" | "save-coupon" | "wallet" | "completions" | "automatic-coupon"; storeId: string; customerId?: string; couponId?: string; couponCode?: string; marketingChannel?: "email" | "push"; birthday?: string }
+  | { kind: "promotions"; operation: "configuration" | "save-program" | "save-coupon" | "wallet" | "completions" | "automatic-coupon"; storeId: string; customerId?: string; couponId?: string; couponCode?: string; marketingChannel?: "email" | "push"; profiling?: boolean; birthday?: string }
   | { kind: "email"; operation: "claim" | "finalize" | "status"; orderId: string; recipientHash: string; messageId?: string }
   | { kind: "email-list"; operation: "overview"; storeId: string }
   | { kind: "push"; operation: "configuration" | "subscribe" | "unsubscribe" | "deactivate-session" | "claim" | "finalize"; storeId?: string; customerId?: string; sessionId?: string; origin?: string; endpointHash?: string; subscriptionId?: string; messageId?: string }
@@ -89,6 +90,7 @@ export interface OrderingCouponUsage {
   personalConsumed: number;
 }
 export interface OrderingBenefitContext {
+  erasurePending?: boolean;
   storeId: string;
   customerId?: string;
   couponUsage: Readonly<Record<string, OrderingCouponUsage>>;
@@ -116,6 +118,7 @@ export interface RestaurantOrderAccess {
 }
 /** Materialized local facts. Callers must never infer absence outside the loaded sets. */
 export interface OrderingContext {
+  registrationPending?: boolean;
   storeCopyImages?: { sourceId: string; targetId: string }[];
   staffingOwner?: boolean;
   monthlyAward?: MonthlyOrderingContext;

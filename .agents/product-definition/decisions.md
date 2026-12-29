@@ -141,7 +141,7 @@ Andrea approva le tre opzioni **Appena possibile**, **Scegli orario**, **Orario 
 | D13 | Gli insight AI sono rinviati a versioni successive. | DECISO | Risposta utente 2026-09-29 |
 | D14 | Prima versione con analitiche semplici; BI e MLOps sono prospettiva futura, non da costruire ora. Metriche e definizioni confermate successivamente in D22/D59/D60. | DECISO | Risposta utente 2026-09-29; conferma metriche 2026-11-05 |
 | D15 | Due mesi per nuova sede senza carta su Essential o Grow. Complete in lista d’attesa. CMS, catalogo e test gestiti nel super admin. | DECISO | La revisione della landing supera il rinvio del 2026-09-29. [Decisioni e perimetro](../design/2026-12-17-landing-cms/design.md) |
-| D16 | Non sono ancora state svolte analisi privacy/normative/operative; saranno affrontate più avanti. Il lavoro che le rende necessarie resta bloccato fino alla decisione. | RINVIATO | Risposta utente 2026-09-29 |
+| D16 | Per il pilota valgono le [26 decisioni T016](#t016--pilota-reale). Verificare le condizioni di esercizio del flusso F24. | PARZIALE | Andrea, T016 |
 | D33 | Pagamento carta: incasso al momento dell'invio dell'ordine; se il ristorante annulla/rifiuta, avvio del rimborso. Lo stato del rimborso deve essere tracciato e comunicato senza promettere accredito immediato. | DECISO | Risposta utente 2026-09-29 |
 | D34 | Il timeout è calcolato dal momento di invio in base alla distanza dall'orario richiesto: ASAP o entro 30 minuti = scadenza in 5 minuti; oltre 30 e fino a 90 minuti = 10 minuti; oltre 90 minuti = 15 minuti. Alla scadenza senza risposta, ordine annullato e rimborso avviato automaticamente. | DECISO | Risposta utente 2026-09-29 |
 | D35 | Se il cliente non risponde alla proposta per un articolo indisponibile, il ristoratore può solo attendere o annullare l'intero ordine e avviare il rimborso; non può accettare il resto con rimborso parziale in assenza di risposta. | DECISO | Risposta utente 2026-09-29 |
@@ -286,7 +286,7 @@ La scelta del 20 novembre di sospendere il worker e attendere il reset gratuito 
 
 ## Decisioni che richiedono una ricerca o conferma esterna
 
-- D31 — Obblighi legali/fiscali e gestione privacy per il mercato iniziale. RINVIATO con D16; non progettare come risolti.
+- D31 — Obblighi legali/fiscali e gestione privacy per il mercato iniziale. Per il pilota si applicano [T016](#t016--pilota-reale) e le verifiche ancora aperte in F24.
 - D32 — Pratiche correnti dei prodotti concorrenti: usare solo come input comparativo, mai come decisioni automatiche per PizzaOS. DA VALIDARE.
 
 ## Fonti e assunzioni da non confondere
@@ -610,7 +610,7 @@ Andrea approva la verifica della personalizzazione rifiutata e la correzione del
 
 ## Conferma dei dati personali cliente — 5 dicembre 2026
 
-Andrea conferma nome, telefono e prima data di nascita salvati insieme tramite «Conferma nuovi dati», senza autosalvataggio al blur. Email e nascita già impostata sono bloccate; la presentazione deve distinguere i campi modificabili. Approva la caption: «Ogni compleanno ricevi un buono regalo, se la promozione compleanno è attiva in questa sede e hai acconsentito alle comunicazioni promozionali». Aggiorna il salvataggio dei dati personali approvato il 4 dicembre; regole, permessi e gestione dei conflitti restano nel [flusso proprietario](flows/customer-profile.md).
+Andrea conferma nome, telefono e prima data di nascita salvati insieme tramite «Conferma nuovi dati», senza autosalvataggio al blur. Email e nascita già impostata sono bloccate; la presentazione deve distinguere i campi modificabili. Per il pilota [T016](#t016--pilota-reale) sostituisce la precedente indicazione sul compleanno e richiede anche il consenso specifico della sede. Testo storico approvato: «Ogni compleanno ricevi un buono regalo, se la promozione compleanno è attiva in questa sede e hai acconsentito alle comunicazioni promozionali». Aggiorna il salvataggio dei dati personali approvato il 4 dicembre; regole, permessi e gestione dei conflitti restano nel [flusso proprietario](flows/customer-profile.md).
 
 
 ## Pillole delle intolleranze nel client — 5 dicembre 2026
@@ -683,3 +683,38 @@ durante il servizio. La sede riapre dopo verifica tecnica e riconciliazione.
 Confermare con la sede prima dell'esercizio reale.
 Prima di stabilire gli obiettivi di recupero misurare i tempi disponibili.
 Nel pilota limitare le email operative ai destinatari di prova autorizzati.
+
+## T016 · Pilota reale
+
+Decisioni di Andrea per La Pizza Speciale. Precisano D16 e D31 e prevalgono, per il pilota, sulle indicazioni precedenti relative a promozioni e compleanno. Lo stato di adozione, le prove necessarie e le verifiche di esercizio sono distinte nel [flusso F24](flows/pilot-obligations.md). I numeri seguenti sono locali a T016.
+
+1. PizzaOS centralizza le richieste per i trattamenti propri e risponde per conto della pizzeria seguendo le sue istruzioni.
+2. Il cliente può agire dal profilo oppure scrivere a privacy@pizzaos.app anche senza accesso.
+3. Dal primo giorno la pizzeria può inviare promozioni via email e push con scelte facoltative distinte e revocabili.
+4. L'analisi degli acquisti a fini di profilazione richiede una scelta separata dal canale di invio.
+5. Le offerte di compleanno sono disponibili dal primo giorno con scelta dedicata e solo giorno e mese, nella stessa schermata.
+6. La proposta segue il completamento del primo ordine. Il profilo permette di modificare le preferenze.
+7. Ogni sede riparte con tutte le opzioni deselezionate, senza ereditare le scelte di altre pizzerie.
+8. Il marketing proprio di PizzaOS resta disattivato. Per attivarlo in futuro occorrerà un consenso distinto.
+9. Le richieste ordinarie sono automatizzate. Andrea interviene sui casi particolari o complessi.
+10. Il cliente può chiedere in autonomia la cancellazione dell'account oppure dei dati presso una sola pizzeria, salvi gli obblighi di conservazione.
+11. La cancellazione comporta la decadenza di punti fedeltà e coupon promozionali inutilizzati nell'ambito scelto, con avviso e conferma esplicita, nel rispetto dei diritti applicabili.
+12. Il perimetro del primo giorno include l'acquisto di abbonamenti e card prepagate della sede.
+13. Alla cancellazione interrompere il rinnovo automatico e consentire l'utilizzo del periodo pagato fino alla scadenza con i soli dati necessari.
+14. Per le card esistenti restano fruibili tutti gli utilizzi pagati fino all'esaurimento o alla scadenza prevista, conservando solo i dati necessari. Nessun portafoglio in euro.
+15. La pizzeria conserva il proprio sistema per documenti commerciali e fatture. PizzaOS fornisce i dati dell'ordine.
+16. Durante il pilota consegnano soltanto dipendenti o collaboratori gestiti direttamente dalla pizzeria.
+17. Dal primo giorno ChatGPT può preparare il carrello previa autorizzazione esplicita e revocabile del cliente. Conferma e pagamento avvengono sul sito della sede.
+18. Nessuna importazione di dati personali da XMenu. Ciascun cliente si registra e sceglie in autonomia.
+19. Solo titolare o legale rappresentante accetta i documenti della sede. Registrare identità, data, ora e versione dei documenti.
+20. Verifica manuale tramite visura all'approvazione della sede nel SuperAdmin, senza bloccare l'onboarding e senza OTP aggiuntivo.
+21. Richiedere la nuova accettazione delle modifiche sostanziali alle condizioni della sede prima dell'entrata in vigore.
+22. Se manca alla scadenza, segnalare al SuperAdmin per valutazione manuale e mantenere il servizio operativo, senza attribuire una firma.
+23. Preavviso contrattuale di 30 giorni per la sede, fatti salvi i termini applicabili.
+24. Alla registrazione del cliente distinguere accettazione dei termini e presa visione dell'informativa. Le scelte promozionali restano facoltative e separate.
+25. Al checkout mostrare chiaramente il collegamento all'informativa della singola sede senza checkbox aggiuntiva.
+26. Per modifiche sostanziali ai termini cliente chiedere la nuova accettazione prima del primo nuovo ordine. Preservare storico, ordini in corso, profilo e funzioni privacy.
+
+Andrea rinvia la revisione legale professionale a una fase successiva di crescita. Il suo rinvio, da solo, non impedisce la chiusura di T016. Restano da verificare gli obblighi concreti del pilota.
+
+Integrazione approvata da Andrea durante l’attuazione di T016. Per card e abbonamenti includere la richiesta di recesso online, con conferma e ricevuta. La pizzeria valuta gli effetti economici. Tenere distinti il recesso, la disdetta del rinnovo e la cancellazione dei dati.

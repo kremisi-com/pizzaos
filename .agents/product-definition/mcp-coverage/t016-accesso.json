@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Registrazione e rinnovo delle dichiarazioni personali PizzaOS",
+      "reason": "Solo il cliente sul sito può accettare i termini e dichiarare la lettura. Il consenso OAuth non sostituisce le prove e nessun assistente può scriverle.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/client/src/composition/api/individual-api.ts",
+          "digest": "2b4790735a8cdf8f64f7592439f258299e89724501659659250d9f6015d65183"
+        },
+        {
+          "path": "apps/client/src/composition/food-profile-shell.tsx",
+          "digest": "1e82bcb711fcfcf68428fb5794d077b82aa306bab53c815868807d45ae916039"
+        },
+        {
+          "path": "apps/client/src/composition/ordering-data/resources.ts",
+          "digest": "1db109b02063cbab14f6bf2a1adb96e5171a74c625ca4d51fe13d6b59e7f62e1"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/group-checkout.tsx",
+          "digest": "b588152b612cd4da75c055aecd227d9269b2a36aa9379ce6d484a2a67e6cfcac"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
+          "digest": "642da46289c580673bfba503a8d7c09cbba888e92139fac71309f9876104c62e"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/contact-completion-screen.tsx",
+          "digest": "86ff5f4360b5abb2fe075f2a4ad209cdaaece4a0ec7b415e6eff2aed604b3cd3"
+        },
+        {
+          "path": "apps/client/src/features/identity/components/sign-in-screen.tsx",
+          "digest": "75fa35ac27457f17a3fae0dd869f2af8172f9a7eff4394ce666cf3e410634b0e"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-checkout.tsx",
+          "digest": "0e22b195df9b7a5cfc078282ef5369d7e9eede6be270c99d751894e0eeefdfa8"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "1c2e2e214d5e87ad8206c7dd6c127ce6af5dfc76c2e46cfa32cbc235dfacc861"
+        },
+        {
+          "path": "apps/client/src/features/privacy/document-form.tsx",
+          "digest": "40fb75fe2e05a4f889674dec64ba8c23c6e44875125376e3802476461573eb04"
+        },
+        {
+          "path": "apps/client/src/features/privacy/index.tsx",
+          "digest": "a333f66d11b078225a44a1be8f6c9013f68d6f81c908ab5465173d26e9d0badc"
+        },
+        {
+          "path": "apps/client/src/features/privacy/privacy.module.css",
+          "digest": "f3ccf584756ece55ad490b7179dbd67d72e42ed9eb66afcb381aa06596f4aa74"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "82840de838b7137afcbd4bc4169d55ec83243fe0707f2307a6c056d93fbe89c6"
+        },
+        {
+          "path": "services/checkout-api/src/auth-runtime.ts",
+          "digest": "43979464b4e6b7350ac3e34c8051a83d6e2bbc202661b6e7819c469fb0d17ab9"
+        },
+        {
+          "path": "services/checkout-api/src/customer-documents.ts",
+          "digest": "0341efc7d511a723bbbf8252f8996580943fa5461631268a07817aaaf2047ad1"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "00128fb7a969f4ee5dd1e6157b2cfab04bc02ec406d643b7006100c252da5003"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "d47625cfc5e27b05a249de5e8cf0edb7a2746e2fa0e1ef25233ffb47b80b1950"
+        },
+        {
+          "path": "services/checkout-api/src/diagnostics.ts",
+          "digest": "0114775e0d7efff823c3504dfefa7b05d2d7927ca9b0049224dd40add4b3a5f7"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "ce1781d873aceeaaefc242aeeeeaabd6d84d00c986edde24b2cec9a5b3fed648"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-service.ts",
+          "digest": "99dee8b49059c0d44bac0ac48d1334923a28b88ab2a2ca3962773794f6ff7020"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "95a2862285c9c856a5e4cb30a1555fdf6825479477f9d5b4c3a158d55f34ed26"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "bfdea2cfab62e7ed1d58b4942597267a6c51ffb1859faa300b8b48199666a89b"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "212f2e9533241375544aefbb3c3573a156c25cb4bdc45ac682b1bce74317120e"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "b4f987025ef036e494bc240090170b9034ac0440803a1b9664d63e0c5f3a9226"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "10c1e51f5da5c8f4470f18555b78c731e81ac88f8bfa072d22ec107a18314f08"
+        }
+      ]
+    },
+    {
+      "feature": "Informative e autorizzazione prima di un nuovo ordine assistito",
+      "reason": "ChatGPT può preparare il carrello autorizzato per il sito della sede. Il flusso distinto Muse indica i documenti al preventivo e verifica i requisiti sul nuovo ordine senza esporre dichiarazioni personali.",
+      "coverage": "exposed",
+      "tools": [
+        "prepare_cart",
+        "quote_order",
+        "confirm_order"
+      ],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/mcp/customer/registry.ts",
+          "digest": "d7cecfd4e5a5c2b5d6c7a08bc735768833427d786e1155d27db6337c5cefa32f"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/transaction-contract.ts",
+          "digest": "ac904e47b0b23230a0b6b416392c74014fdb9e335cd0c17c0e568be1f8108f93"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/customer/transactions.ts",
+          "digest": "46c8ad1a7938fdb2e3bef55055425cae2579d6649076982e8edd5e5e07568232"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "0a14003f8632de04bce451f48648886129219592fe74272b10ceac4af0cedc19"
+        }
+      ]
+    }
+  ]
+}

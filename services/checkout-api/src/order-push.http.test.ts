@@ -34,6 +34,21 @@ async function fixture() {
 function headers(value = origin) { return { origin: value, "x-pizzaos-origin": value, "x-pizzaos-proxy-secret": "test-proxy" }; }
 
 describe("order push HTTP boundary", () => {
+  it("separates promotion subscriptions from order subscriptions on the same endpoint", async () => {
+    const app = await fixture();
+    const url = "/v1/pilot/push?storeId=roma&endpoint=" + encodeURIComponent(subscription.endpoint);
+    const added = await app.inject({ method: "POST", url: "/v1/pilot/push/subscriptions?purpose=marketing", headers: headers(), payload: { storeId: "roma", subscription, expectedCustomerId: buyer.id } });
+    expect(added.statusCode).toBe(204);
+    for (const [action, detail] of [["subscriptions", { subscription }], ["unsubscribe", { endpoint: subscription.endpoint }]] as const) {
+      const wrongAccount = await app.inject({ method: "POST", url: "/v1/pilot/push/" + action + "?purpose=marketing",
+        headers: headers(), payload: { storeId: "roma", expectedCustomerId: "previous", ...detail } });
+      expect(wrongAccount.statusCode).toBe(403);
+    }
+    expect((await app.inject({ url, headers: headers() })).json().subscribed).toBe(false);
+    expect((await app.inject({ url: url + "&purpose=marketing", headers: headers() })).json().subscribed).toBe(true);
+    expect((await app.inject({ url: url.replace("roma", "napoli") + "&purpose=marketing", headers: headers() })).json().subscribed).toBe(false);
+  });
+
   it("registers and recognizes only the current endpoint with no-store responses", async () => {
     const app = await fixture();
     const added = await app.inject({ method: "POST", url: "/v1/pilot/push/subscriptions", headers: headers(), payload: { storeId: "roma", subscription } });

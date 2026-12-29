@@ -1,4 +1,4 @@
-import type { CustomerEngagementApi, CustomerMembershipApi, CustomerProfileApi } from "@pizzaos/domain";
+import type { CustomerPrivacyApi, CustomerEngagementApi, CustomerMembershipApi, CustomerProfileApi } from "@pizzaos/domain";
 
 export class CustomerProfileError extends Error {
   constructor(readonly code: string, message: string, readonly uncertain = false) { super(message); }
@@ -19,6 +19,12 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
   try { return await response.json() as T; }
   catch { throw new CustomerProfileError("invalid_response", "Risposta non disponibile. Verifica lo stato e riprova.", method !== "GET"); }
 }
+export function createCustomerPrivacyApi(): CustomerPrivacyApi {
+  return {
+    read: id => request("customer-privacy?expectedCustomerId=" + encodeURIComponent(id)),
+    submit: input => request("customer-privacy", "POST", input)
+  };
+}
 export function createCustomerProfileApi(): CustomerProfileApi {
   return { get: () => request("customer-profile"), save: input => request("customer-profile", "PATCH", input) };
 }
@@ -33,9 +39,12 @@ export function createCustomerEngagementApi(): CustomerEngagementApi {
 export function createCustomerMembershipApi(): CustomerMembershipApi {
   const path = (id: string, resource: string) => `stores/${encodeURIComponent(id)}/${resource}`;
   return {
-    plans: id => request(path(id, "customer-plans")), current: id => request(path(id, "customer-membership")),
-    purchase: (id, planId, requestId) => request(path(id, "customer-membership/purchase"), "POST", { planId, requestId }),
-    reconcile: (id, membershipId) => request(path(id, `customer-membership/${encodeURIComponent(membershipId)}/reconcile`), "POST", {}),
-    cancelRenewal: (id, membershipId, requestId) => request(path(id, `customer-membership/${encodeURIComponent(membershipId)}/cancel`), "POST", { requestId })
+    withdrawalStores: () => request("customer-withdrawal-stores"),
+    withdrawals: id => request(path(id, "customer-withdrawals")),
+    withdraw: (id, membershipId, input) => request(path(id, `customer-membership/${encodeURIComponent(membershipId)}/withdraw`), "POST", input),
+    plans: id => request(path(id, "customer-plans")), current: (id, expectedActorId) => request(path(id, "customer-membership") + "?expectedActorId=" + encodeURIComponent(expectedActorId)),
+    purchase: (id, planId, requestId, expectedActorId) => request(path(id, "customer-membership/purchase"), "POST", { planId, requestId, expectedActorId }),
+    reconcile: (id, membershipId, expectedActorId) => request(path(id, `customer-membership/${encodeURIComponent(membershipId)}/reconcile`), "POST", { expectedActorId }),
+    cancelRenewal: (id, membershipId, requestId, expectedActorId) => request(path(id, `customer-membership/${encodeURIComponent(membershipId)}/cancel`), "POST", { requestId, expectedActorId })
   };
 }

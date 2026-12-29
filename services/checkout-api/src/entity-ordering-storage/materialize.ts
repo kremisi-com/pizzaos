@@ -1,3 +1,5 @@
+import { OrderingError } from "../ordering-error";
+import { marketingNoticeVersion } from "@pizzaos/domain";
 import { createHash } from "node:crypto";
 import type { OrderingSql } from "./sql";
 import { createDefaultWeeklyOrderSchedule, type IndividualStore } from "@pizzaos/domain";
@@ -136,8 +138,18 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   const reading = phase === "read";
   if ("storeId" in selection && selection.storeId) storeIds.add(selection.storeId);
   if (selection.kind === "store" && selection.operation === "duplicate" && selection.sourceStoreId) storeIds.add(selection.sourceStoreId);
-  if (selection.kind === "promotions" && ["completions", "automatic-coupon"].includes(selection.operation)) {
-    for (const id of await ids("SELECT id FROM ordering_entity_order_index WHERE store_id=$1 AND status='completed'" + (selection.customerId ? " AND customer_id=$2" : ""), selection.customerId ? [selection.storeId, selection.customerId] : [selection.storeId], "marketing-completions")) orderIds.add(id);
+  const profiling = selection.kind === "promotions" && (selection.operation === "completions" || selection.operation === "automatic-coupon" && selection.profiling);
+  if (profiling) {
+    for (const id of await ids(`SELECT o.id FROM ordering_entity_order_index o
+      JOIN ordering_entity_records entry ON entry.namespace='ordering-analytics-entries' AND entry.order_id=o.id
+      JOIN customer_engagement_documents d ON d.kind='preferences' AND d.document->>'storeId'=o.store_id
+        AND d.document->>'customerId'=o.customer_id AND d.document->'version'=to_jsonb($2::integer)
+        AND d.document#>'{preferences,profiling}'='true'::jsonb
+      WHERE o.store_id=$1 AND o.status='completed' AND ($3::text IS NULL OR o.customer_id=$3)
+        AND (entry.document#>>'{value,occurredAt}')::timestamptz <= $4::timestamptz
+        AND ((entry.document#>>'{value,occurredAt}')::timestamptz AT TIME ZONE 'UTC') + interval '12 months'
+          > ($4::timestamptz AT TIME ZONE 'UTC')`,
+      [selection.storeId, marketingNoticeVersion, selection.customerId ?? null, selection.at], "marketing-completions")) orderIds.add(id);
   }
   if ("orderId" in selection && selection.orderId && selection.kind !== "email") orderIds.add(selection.orderId);
   if (reading && selection.kind === "group" && selection.operation === "tenant") {
@@ -185,6 +197,11 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     }
   }
   if (selection.kind === "preferences") await loadMap("foodPreferences", selection.customerId);
+  else if (selection.kind === "identity" && selection.operation === "withdrawal-stores") {
+    if (!reading || !selection.customerId) throw orderingSelectionError();
+    if (selection.assignedStore) await loadMap("customerMemberships", customerMembershipKey(selection.customerId, selection.assignedStore));
+    else await loadRows("ordering-customerMemberships", "customer_id=$2", [selection.customerId]);
+  }
   else if (selection.kind === "identity") {
     if (selection.superadmin && reading) await projectStores(["id", "siteVisibility"]);
     else if (selection.superadmin) await loadRows("ordering-stores");
@@ -462,14 +479,20 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
       else { current.personalReserved = row.reserved; current.personalConsumed = row.consumed; }
     }
     const wallets: Record<string, { balancePoints: number; heldPoints: number }> = {};
+    let erasurePending = false;
     if (customerId) {
-      const wallet = (await connection.query<{ balance_points: string; held_points: string }>("SELECT balance_points,held_points FROM ordering_entity_wallet_totals WHERE store_id=$1 AND customer_id=$2", [storeId, customerId])).rows;
+      const wallet = (await connection.query<{ balance_points: string; held_points: string; erasing: boolean }>(`SELECT w.balance_points,w.held_points,
+        EXISTS(SELECT FROM customer_privacy_requests WHERE user_id::text=$2 AND kind='erase'
+          AND status<>'done' AND (store_id IS NULL OR store_id=$1)) erasing
+        FROM (SELECT 1) x LEFT JOIN ordering_entity_wallet_totals w ON w.store_id=$1 AND w.customer_id=$2`, [storeId, customerId])).rows;
+      erasurePending = wallet[0]?.erasing === true;
       observeBatch(hooks, "read", "wallet-totals", wallet.length);
-      wallets[customerId] = { balancePoints: Number(wallet[0]?.balance_points ?? 0), heldPoints: Number(wallet[0]?.held_points ?? 0) };
+      wallets[customerId] = { balancePoints: Number((erasurePending ? wallet[0]?.held_points : wallet[0]?.balance_points) ?? 0), heldPoints: Number(wallet[0]?.held_points ?? 0) };
     }
-    benefitsByStore[storeId] = { storeId, customerId, couponUsage, wallets };
+    benefitsByStore[storeId] = { storeId, customerId, couponUsage, wallets, ...(erasurePending ? { erasurePending } : {}) };
     if (selection.kind === "promotions" && selection.operation === "wallet" && customerId) await loadRows("ordering-promotions-movements", "store_id=$2 AND customer_id=$3", [storeId, customerId]);
-    if (selection.kind === "analytics" || selection.kind === "promotions" && ["completions", "automatic-coupon"].includes(selection.operation)) await loadRows("ordering-analytics-entries", "store_id=$2", [storeId]);
+    if (selection.kind === "analytics") await loadRows("ordering-analytics-entries", "store_id=$2", [storeId]);
+    if (profiling) await loadRows("ordering-analytics-entries", "store_id=$2 AND order_id=ANY($3::text[])", [storeId, [...orderIds]]);
     if (selection.kind === "email-list") {
       await loadRows("ordering-operationalEmails-messages", "store_id=$2", [storeId]);
       await loadRows("ordering-operationalEmails-revisions", "store_id=$2", [storeId]);
@@ -531,7 +554,18 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     ) AS linked`, [selection.storeId, selection.targetCustomerId]);
     classificationCustomerLinked = rows[0]?.linked === true;
   }
-  const context: OrderingContext = { selection, classificationCustomerLinked, loadedOrderIds, loadedGroupIds, createdOrderIds: new Set((selection.creates ?? []).filter(item => item.collection === "orders").map(item => item.id)), createdGroupIds: new Set((selection.creates ?? []).filter(item => item.collection === "groups").map(item => item.id)),
+  let registrationPending = false;
+  if (selection.kind === "customer-membership" && selection.operation === "purchase" && selection.requireRegisteredCustomer) {
+    // Registration is completed once. Later updates govern new food orders independently.
+    const { rows } = await connection.query<{ pending: boolean }>(
+      `SELECT u.adult_declared_at IS NULL OR (u.customer_registration_started AND
+        (SELECT count(DISTINCT action) FROM customer_document_evidence WHERE user_id=u.id) < 2) AS pending
+       FROM users u WHERE u.id=$1 AND lower(u.email)=lower($2) ${phase === "locked" ? "FOR SHARE OF u" : ""}`,
+      [selection.customerId, selection.actorEmail]);
+    if (!rows[0]) throw new OrderingError("unauthorized", "Accedi di nuovo per continuare.");
+    registrationPending = rows[0].pending;
+  }
+  const context: OrderingContext = { selection, registrationPending, classificationCustomerLinked, loadedOrderIds, loadedGroupIds, createdOrderIds: new Set((selection.creates ?? []).filter(item => item.collection === "orders").map(item => item.id)), createdGroupIds: new Set((selection.creates ?? []).filter(item => item.collection === "groups").map(item => item.id)),
     ...(storeIds.size === 1 ? { availability: availabilityByStore[[...storeIds][0]], benefits: benefitsByStore[[...storeIds][0]] } : {}), availabilityByStore, benefitsByStore,
     activeGroupIds, pendingCheckoutOrderIds, pendingIndividualCheckoutOrderIds, queues };
   Object.defineProperty(state, "__context", { value: context, enumerable: false });

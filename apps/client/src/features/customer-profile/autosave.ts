@@ -12,7 +12,7 @@ export function equivalent(left: unknown, right: unknown): boolean {
 }
 
 /** One account/resource editor. Original preconditions survive remote reads and uncertain writes. */
-export function createFieldEditor<T extends object>(read: () => Promise<T>, write: (input: FieldMutation<T>) => Promise<T>) {
+export function createFieldEditor<T extends object>(read: () => Promise<T>, write: (input: FieldMutation<T>, baseline: T) => Promise<T>) {
   let snapshot: FieldEditorSnapshot<T> = { value: null, status: "loading", error: "" };
   let baseline: T | null = null;
   let queued: FieldMutation<T> = {};
@@ -37,7 +37,7 @@ export function createFieldEditor<T extends object>(read: () => Promise<T>, writ
     if (!alive || running || !baseline || active || snapshot.status === "conflict" || snapshot.status === "failed" || snapshot.status === "uncertain") return;
     const input = queued; if (!keys(input).length) return;
     queued = {}; active = input; running = true; update({ status: "saving", error: "" });
-    try { const next = await write(input); if (alive) confirmed(input, next); }
+    try { const next = await write(input, baseline); if (alive) confirmed(input, next); }
     catch (error) {
       if (alive) {
         const code = error && typeof error === "object" && "code" in error ? error.code : "";
@@ -84,6 +84,12 @@ export function createFieldEditor<T extends object>(read: () => Promise<T>, writ
       update({});
       void flush();
     },
+    /** A first response explicitly confirms the entire form, including unchecked fields. */
+    confirmAll<K extends keyof T>(...fields: K[]) {
+      if (!baseline || !snapshot.value || active || running) return;
+      for (const key of fields) queued[key] = { expected: baseline[key], value: snapshot.value[key] };
+      void flush();
+    },
     async retry() {
       if (!alive || running) return;
       if (!baseline) { await load(); return; }
@@ -93,9 +99,12 @@ export function createFieldEditor<T extends object>(read: () => Promise<T>, writ
         const next = await read(); if (!alive) return;
         if (keys(input).every(key => equivalent(next[key], input[key]?.value))) confirmed(input, next);
         else if (keys(input).every(key => equivalent(next[key], input[key]?.expected))) {
-          const result = await write(input); if (alive) confirmed(input, result);
+          const result = await write(input, baseline); if (alive) confirmed(input, result);
         } else update({ status: "conflict", error: "Il dato è cambiato da un’altra sessione. La tua modifica è conservata." });
-      } catch (error) { if (alive) update({ status: "uncertain", error: error instanceof Error ? error.message : "Non è stato possibile verificare il salvataggio." }); }
+      } catch (error) {
+        const conflict = error && typeof error === "object" && "code" in error && error.code === "revision_conflict";
+        if (alive) update({ status: conflict ? "conflict" : "uncertain", error: error instanceof Error ? error.message : "Non è stato possibile verificare il salvataggio." });
+      }
       finally { running = false; if (alive && !active) void flush(); }
     },
     async discardConflict() {

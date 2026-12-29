@@ -1,0 +1,8 @@
+# Verifica locale del recesso
+
+Base fe2e0ae97e42727647440d014e7b46efe316ad8d, rischio critico. Nessuna pubblicazione o chiamata a provider reali. Node locale 25.2.1, diverso dal 24 previsto dal servizio.
+
+- Review preliminare indipendente sulle aspettative, review indipendente e specialistica in sola lettura. Risolti e riesaminati i casi di rinnovo in attesa, pagamento iniziale abbandonato, offerte omonime, cambio sessione e riservatezza delle sedi nascoste. L'editor mantiene la bozza anche al ripristino del catalogo. Il test copre il focus con una diversa sede selezionata al ripristino. Test HTTP di assegnazione sede attraverso il controllo del sottodominio.
+- Vitest mirato su sei file, 69 test passati nella seconda esecuzione con PostgreSQL 18 locale isolato dopo timeout iniziale di pulizia. Rieseguite le suite di accettazione servizio con il caso HTTP aggiunto (17 superati) e di recesso client con focus (6 superati). Lint sui file TS/TSX modificati, typecheck di domain, client, admin e checkout-api, controllo architettura e copertura MCP.
+- Playwright Chromium locale con fixture individual-service aggregata temporaneamente via esbuild dopo timeout di avvio tsx, porte 4350–4353. Profilo a 390 px con download e rilettura, controllo operatore ed effetti economici separati. Prova aggiuntiva desktop con card simulata, apertura avviso in Marketing e controllo del testo. Nessuna prova fisica o di rilascio. Il test admin nel repository usa il DOM simulato.
+- Build complete, suite globale del pilota, integrazione e verifiche online fuori dalla verifica mirata di questo lotto. La conservazione in caso di cancellazione richiede coordinamento con il lotto dedicato. Il profilo centrale è il percorso per sedi nascoste.

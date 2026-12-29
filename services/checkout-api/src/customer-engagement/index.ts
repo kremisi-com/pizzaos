@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerCampaignChannel, CustomerCampaignDelivery, CustomerCampaignInput, CustomerCommunicationMutation, CustomerCommunicationPreferences, CustomerDirectoryEntry, IndividualActor } from "@pizzaos/domain";
+import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerCampaignChannel, CustomerCampaignDelivery, CustomerCampaignInput, CustomerDirectoryEntry, IndividualActor } from "@pizzaos/domain";
 import { OrderingError } from "../ordering-service";
 import type { CampaignPromotionTarget, CustomerEngagementOptions, CustomerEngagementService } from "./contract";
 import { EngagementConsentChangedError } from "./repository";
@@ -22,7 +22,7 @@ export { createCustomerCampaignSender } from "./sender";
 export { createCustomerEngagementAdmission } from "./admission";
 export { registerCustomerEngagementExecutor } from "./registry";
 
-interface PreferencesDocument { storeId: string; customerId: string; preferences: CustomerCommunicationPreferences; }
+import { applyChoices, currentDocument, emptyPreferences, snapshot } from "./preferences";
 interface Delivery extends CustomerCampaignDelivery { attempted: ("email" | "push")[]; key: string | null; leaseUntil: string | null; assigned: boolean; }
 interface CampaignDocument { storeId: string; campaign: CustomerCampaign | null; operator: IndividualActor | null; requestId: string | null; deliveries: Delivery[]; creationHash?: string; window?: { startsAt: string; endsAt: string }; birthdaySendTime?: string; birthdayDaysBefore?: number; promotion?: CampaignPromotionTarget; }
 interface BirthdayDocument { storeId: string; configuration: CustomerBirthdayCampaign; operator: IndividualActor | null; schedulerAdmitted?: boolean; }
@@ -30,7 +30,6 @@ function fail(code: "invalid_input" | "revision_conflict" | "unauthorized" | "fo
 const object = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === "object" && !Array.isArray(value));
 const authenticated = (actor: IndividualActor | null): IndividualActor => { if (!actor) fail("unauthorized", "Accedi per continuare."); return actor; };
 const preferenceKey = (storeId: string, customerId: string) => JSON.stringify([storeId, customerId]);
-const emptyPreferences = (storeId: string, customerId: string): PreferencesDocument => ({ storeId, customerId, preferences: { email: false, push: false } });
 const emptyCampaign = (storeId: string): CampaignDocument => ({ storeId, campaign: null, operator: null, requestId: null, deliveries: [] });
 const emptyBirthday = (storeId: string): BirthdayDocument => ({ storeId, operator: null, configuration: { revision: 0, enabled: false, title: "", body: "", couponId: null, daysBefore: 0, daysAfter: 0 } });
 function exact(value: unknown, required: string[], optional: string[] = []): asserts value is Record<string, unknown> { if (!object(value) || required.some(key => !Object.hasOwn(value, key)) || Object.keys(value).some(key => !required.includes(key) && !optional.includes(key))) fail("invalid_input", "Controlla i dati della campagna."); }
@@ -47,14 +46,6 @@ function campaignInput(value: unknown): asserts value is CustomerCampaignInput {
   if (typeof value.title !== "string" || !value.title.trim() || value.title.length > 120 || typeof value.body !== "string" || !value.body.trim() || value.body.length > 2000 || value.couponId !== null && typeof value.couponId !== "string" || value.scheduledAt !== null && (typeof value.scheduledAt !== "string" || !Number.isFinite(Date.parse(value.scheduledAt)))) fail("invalid_input", "Controlla titolo, testo e data della campagna.");
   if (value.customerIds !== null && (!Array.isArray(value.customerIds) || value.customerIds.length > 10000 || value.customerIds.some(id => typeof id !== "string" || !id) || new Set(value.customerIds).size !== value.customerIds.length)) fail("invalid_input", "Seleziona destinatari validi.");
   if ((value.id === undefined) !== (value.revision === undefined) || value.revision !== undefined && (!Number.isSafeInteger(value.revision) || Number(value.revision) < 0)) fail("invalid_input", "Revisione non valida.");
-}
-function communicationInput(value: unknown): CustomerCommunicationMutation {
-  exact(value, [], ["email", "push"]); if (!Object.keys(value).length) fail("invalid_input", "Seleziona una preferenza.");
-  for (const key of ["email", "push"] as const) {
-    const field = value[key]; if (field === undefined) continue; exact(field, ["expected", "value"]);
-    if (typeof field.expected !== "boolean" || typeof field.value !== "boolean") fail("invalid_input", "Preferenza non valida.");
-  }
-  return value as CustomerCommunicationMutation;
 }
 function delivery(customerId: string): Delivery { return { customerId, channel: null, status: "pending", attempted: [], key: null, leaseUntil: null, assigned: false }; }
 const publicDelivery = ({ customerId, channel, status, reason }: Delivery): CustomerCampaignDelivery => ({ customerId, channel, status, ...(reason ? { reason } : {}) });
@@ -81,11 +72,17 @@ export function createCustomerEngagementService(options: CustomerEngagementOptio
   const { repository, profiles, directory, coupons, sender } = options; const now = options.now ?? (() => new Date());
   async function preferences(customer: IndividualActor, storeId: string) {
     identifier(storeId); await directory.store(storeId);
-    return (await repository.read("preferences", preferenceKey(storeId, customer.id), emptyPreferences(storeId, customer.id))).preferences;
+    return currentDocument(await repository.read("preferences", preferenceKey(storeId, customer.id), emptyPreferences(storeId, customer.id))).preferences;
   }
   async function operator(actor: IndividualActor | null, storeId: string) { const customer = authenticated(actor); await directory.authorize(customer, storeId); return customer; }
   async function linked(customerId: string, storeId: string) { if (!(await directory.customers(storeId)).some(item => item.id === customerId)) fail("forbidden", "Il cliente non appartiene a questa sede."); }
-  async function entry(customer: IndividualActor, storeId: string): Promise<CustomerDirectoryEntry> { const profile = await profiles.get(customer); return { id: customer.id, name: profile.name, email: profile.email, phone: profile.phone, birthDate: profile.birthdayStores?.includes(storeId) ? profile.birthDate : null, communications: await preferences(customer, storeId) }; }
+  async function entry(customer: IndividualActor, storeId: string): Promise<CustomerDirectoryEntry> {
+    const profile = await profiles.get(customer);
+    const document = currentDocument(await repository.read("preferences", preferenceKey(storeId, customer.id), emptyPreferences(storeId, customer.id)));
+    const { email, push, birthday } = document.preferences;
+    const birthdayRevision = document.history.reduce((revision, event, index) => event.changes.birthday === undefined ? revision : index + 1, 0);
+    return { id: customer.id, name: profile.name, email: profile.email, phone: profile.phone, birthdayRevision, birthDate: birthday?.dayMonth ?? null, communications: { email, push } };
+  }
   async function recipients(storeId: string, campaign: CustomerCampaign): Promise<IndividualActor[]> {
     const list = await directory.customers(storeId);
     if (campaign.customerIds?.some(id => !list.some(customer => customer.id === id))) fail("forbidden", "Un destinatario non appartiene a questa sede.");
@@ -141,11 +138,11 @@ export function createCustomerEngagementService(options: CustomerEngagementOptio
         if (target?.status === "pending" && target.key === item?.key) target.status = status;
       });
     }
-    const birthDate = document.birthdaySendTime ? (await profiles.get(customer)).birthDate : null;
+    const birthDate = document.birthdaySendTime ? (await preferences(customer, storeId)).birthday?.dayMonth : null;
     const birthdayAllowed = async () => {
       if (!document.birthdaySendTime) return true;
-      const profile = await profiles.get(customer);
-      return birthDate && profile.birthDate === birthDate && profile.birthdayStores?.includes(storeId) && await inBirthdayWindow(document, birthDate);
+      const choices = await preferences(customer, storeId);
+      return birthDate && choices.birthday?.dayMonth === birthDate && await inBirthdayWindow(document, birthDate);
     };
     if (!await birthdayAllowed()) { await skip("skipped"); return; }
     if (!next) { await skip(item.attempted.length ? "failed" : "skipped"); return; }
@@ -239,23 +236,35 @@ export function createCustomerEngagementService(options: CustomerEngagementOptio
     reviewRequest: (actor, storeId) => reviews.configuration(actor, storeId),
     saveReviewRequest: (actor, storeId, input) => reviews.saveConfiguration(actor, storeId, input),
     runReviewRequest: (storeId, requestId) => reviews.dispatch(storeId, requestId),
-    preferences: async (actor, storeId) => preferences(authenticated(actor), storeId),
-    async savePreferences(actor: IndividualActor | null, storeId: string, raw: CustomerCommunicationMutation) {
-      const customer = authenticated(actor); await directory.store(storeId);
-      const input = communicationInput(raw);
-      const saved = await repository.transact("preferences", preferenceKey(storeId, customer.id), emptyPreferences(storeId, customer.id), document => {
-        for (const key of ["email", "push"] as const) if (input[key]) {
-          if (document.preferences[key] !== input[key].expected && document.preferences[key] !== input[key].value) fail("revision_conflict", "La preferenza è cambiata altrove.");
-          document.preferences[key] = input[key].value;
-        }
-        return structuredClone(document.preferences);
-      });
-      if (saved.email || saved.push) await service.runBirthdays(storeId);
+    async preferences(actor, storeId) {
+      const customer = authenticated(actor);
+      identifier(storeId); await directory.store(storeId);
+      const row = currentDocument(await repository.read("preferences", preferenceKey(storeId, customer.id), emptyPreferences(storeId, customer.id)));
+      return snapshot(row, row.preferences.answered || !!await repository.completed?.(storeId, customer.id));
+    },
+    async savePreferences(actor, storeId, input) {
+      const customer = authenticated(actor);
+      identifier(storeId); await directory.store(storeId);
+      const saved = await repository.transact("preferences", preferenceKey(storeId, customer.id), emptyPreferences(storeId, customer.id),
+        document => applyChoices(document, input, customer.id, now()), { storeId, customerId: customer.id, requireCompletion: true });
+      if (saved.birthday && (saved.email || saved.push)) await service.runBirthdays(storeId);
       return saved;
     },
     async coupons(actor, storeId) { const customer = authenticated(actor); await directory.store(storeId); await service.runBirthdays(storeId); return coupons.list(customer, storeId); },
     async customers(actor, storeId) { await operator(actor, storeId); return Promise.all((await directory.customers(storeId)).map(customer => entry(customer, storeId))); },
-    async correctBirthDate(actor, storeId, customerId, input) { const admin = await operator(actor, storeId); await linked(customerId, storeId); await profiles.correctBirthDate(admin, storeId, customerId, input); const customer = await directory.customer(customerId); if (!customer) fail("not_found", "Cliente non trovato."); return entry(customer, storeId); },
+    async correctBirthDate(actor, storeId, customerId, input) {
+      const admin = await operator(actor, storeId);
+      await linked(customerId, storeId);
+      exact(input, ["expected", "value", "revision"]);
+      const customer = await directory.customer(customerId);
+      if (!customer) fail("not_found", "Cliente non trovato.");
+      const date = (value: string | null) => value === null ? null : { consent: true as const, dayMonth: value };
+      await repository.transact("preferences", preferenceKey(storeId, customerId), emptyPreferences(storeId, customerId), document =>
+        applyChoices(document, { customerId, storeId, version: document.version, revision: input.revision,
+          birthday: { expected: date(input.expected), value: date(input.value) } }, admin.id, now(), true), { storeId, operator: admin });
+      await service.runBirthdays(storeId);
+      return entry(customer, storeId);
+    },
     async assignCoupon(actor, storeId, couponId, customerId, requestId) { const admin = await operator(actor, storeId); identifier(requestId); identifier(couponId); identifier(customerId); await linked(customerId, storeId); await coupons.assign(admin, storeId, couponId, customerId, requestId); },
     async campaigns(actor, storeId) { await operator(actor, storeId); return (await repository.find<CampaignDocument>("campaign", { storeId })).filter(item => item.campaign).map(item => structuredClone(item.campaign as CustomerCampaign)); },
     async saveCampaign(actor, storeId, input) {
@@ -359,8 +368,8 @@ export function createCustomerEngagementService(options: CustomerEngagementOptio
       const automation = await readAutomationConfiguration(repository, storeId);
       for (const customer of await directory.customers(storeId)) {
         const preference = await preferences(customer, storeId); if (!preference.email && !preference.push) continue;
-        const profile = await profiles.get(customer); if (!profile.birthDate || !profile.birthdayStores?.includes(storeId)) continue;
-        const dayMonth = profile.birthDate.split("/").reverse().join("-");
+        const birthDate = preference.birthday?.dayMonth; if (!birthDate) continue;
+        const dayMonth = birthDate.split("/").reverse().join("-");
         for (const year of [currentYear - 1, currentYear, currentYear + 1]) {
           const monthDay = dayMonth === "02-29" && new Date(Date.UTC(year, 1, 29)).getUTCMonth() !== 1 ? "02-28" : dayMonth;
           const birthday = Date.parse(`${year}-${monthDay}T00:00:00Z`);
@@ -375,15 +384,14 @@ export function createCustomerEngagementService(options: CustomerEngagementOptio
             row.birthdaySendTime = automation.birthdaySendTime; row.birthdayDaysBefore = config.daysBefore;
             row.operator = document.operator; row.requestId = id; row.window = { startsAt: localMidnight(startDate, timeZone), endsAt: localMidnight(afterDate, timeZone) }; row.deliveries = [delivery(customer.id)];
             await options.admit(storeId, id, scheduledAt);
-          }, { storeId, operator: document.operator, customerId: customer.id, channel: "any", birthday: profile.birthDate, configurations: [{ kind: "birthday", value: config }, { kind: "automation-config", value: automation, initial: defaultAutomationConfiguration() }] }); }
+          }, { storeId, operator: document.operator, customerId: customer.id, channel: "any", birthday: birthDate, configurations: [{ kind: "birthday", value: config }, { kind: "automation-config", value: automation, initial: defaultAutomationConfiguration() }] }); }
           catch (error) { if (error instanceof EngagementConsentChangedError || error && typeof error === "object" && "code" in error && error.code === "revision_conflict") continue; throw error; }
           const created = await readCampaign(storeId, id);
           if (created.deliveries.some(item => !item.assigned)) {
-            const current = await profiles.get(customer);
             const allowed = await preferences(customer, storeId);
-            if (!await inBirthdayWindow(created, profile.birthDate) || current.birthDate !== profile.birthDate || !current.birthdayStores?.includes(storeId) || !(allowed.email || allowed.push)) continue;
+            if (!await inBirthdayWindow(created, birthDate) || allowed.birthday?.dayMonth !== birthDate || !(allowed.email || allowed.push)) continue;
             try {
-              await coupons.assign(created.operator!, storeId, created.campaign!.couponId!, customer.id, `campaign:${id}:${customer.id}`, created.window, profile.birthDate);
+              await coupons.assign(created.operator!, storeId, created.campaign!.couponId!, customer.id, `campaign:${id}:${customer.id}`, created.window, birthDate);
             } catch (error) {
               if (error instanceof EngagementConsentChangedError) continue;
               throw error;
@@ -402,10 +410,6 @@ export function createCustomerEngagementService(options: CustomerEngagementOptio
       const today = localDate(now(), timeZone);
       const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
       return localMidnight(tomorrow, timeZone);
-    },
-    async customerProfileChanged(customerId) {
-      const enrolled = (await repository.find<PreferencesDocument>("preferences", { customerId })).filter(item => item.preferences.email || item.preferences.push);
-      for (const storeId of new Set(enrolled.map(item => item.storeId))) await service.runBirthdays(storeId);
     }
   };
   return service;

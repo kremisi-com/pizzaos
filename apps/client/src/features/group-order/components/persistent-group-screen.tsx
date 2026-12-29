@@ -1,6 +1,6 @@
 "use client";
 
-import { PrivacyLinks } from "@/features/privacy";
+import { PrivacyLinks, useOrderDocuments } from "@/features/privacy";
 import { OrderNoteLabel, OrderNoteInput } from "@pizzaos/ui";
 import {planningFailure} from "@pizzaos/domain";
 import { PizzaLoading } from "@/features/loading";
@@ -210,6 +210,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const [fulfillment, setFulfillment] = useState<GroupFulfillment>(initialGroup?.fulfillment ?? initialFulfillment);
   const [preview, setPreview] = useState<{ input: typeof fulfillment; advice: import("@pizzaos/domain").IndividualQuote["planningAdvice"]; key: string }>();
   const [quote, setQuote] = useState<GroupQuote | null>(null);
+  const shareDocuments = useOrderDocuments(session, individualApi);
   const contact = useCustomerContact(contactApi, session?.actor?.id);
   const { phone } = contact;
   const [preferredMethod, setMethod] = useState<"cash" | "card">("cash");
@@ -394,7 +395,13 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
     if (busyRef.current || !contextReadyRef.current) return;
     busyRef.current = true; setBusy(true); setError(""); setErrorRecovery(null); setOutsideDeliveryArea(false);
     try { await work(); }
-    catch (failure) { setOutsideDeliveryArea(Boolean(failure && typeof failure === "object" && "code" in failure && failure.code === "outside_delivery_area")); if (failure && typeof failure === "object" && "code" in failure && failure.code === "revision_conflict") transitionAttempt.current = null; setError(errorText(failure)); setErrorRecovery(checkoutRecovery(failure)); invalidateQuote(); if (activeId) await refresh().catch(() => {}); }
+    catch (failure) {
+      if (failure && typeof failure === "object" && "code" in failure && failure.code === "documents_required") await loadIdentity();
+      setOutsideDeliveryArea(Boolean(failure && typeof failure === "object" && "code" in failure && failure.code === "outside_delivery_area"));
+      if (failure && typeof failure === "object" && "code" in failure && failure.code === "revision_conflict") transitionAttempt.current = null;
+      setError(errorText(failure)); setErrorRecovery(checkoutRecovery(failure)); invalidateQuote();
+      if (activeId) await refresh().catch(() => {});
+    }
     finally {
       busyRef.current = false; setBusy(false);
       if (quoteQueued.current && identityMounted.current) {
@@ -751,6 +758,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
               : session?.actor ? <>{host && <button type="button" className={styles.secondary} disabled={busy || pricesBlocked} onClick={beginSharePayment}>Paga la mia quota</button>}</>
                 : session && host ? <a href={signIn}>Accedi per pagare la tua quota</a> : null}
           </>}
+          {showShareFields && sharePaymentAction === "pay" && shareDocuments}
           {showShareFields && <div ref={sharePaymentRef} tabIndex={-1} className={changedSharePayment ? styles.notice : styles.stripe}>
             {changedSharePayment && <p role="status">Il prezzo aggiornato della tua quota è <strong>{money(changedSharePayment.payment.amountCents)}</strong>. Conferma questo importo per pagare.</p>}
             {sharePaymentAction === "pay" && acceptsSatispay &&
@@ -759,12 +767,12 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
               }}><option value="card">Carta</option><option value="satispay">Satispay</option></select>}
             {store?.simulatedCard && !shareNeedsRecovery && !changedSharePayment ? <>
               <p>Pagamento carta simulato: non inserire dati di carte. Non verrà effettuato alcun addebito.</p>
-              <button type="button" disabled={busy || pending || pricesBlocked} onClick={() => void runSharePayment("pay", () => payShare("declined"))}>Simula rifiuto</button>
+              <button type="button" disabled={!!shareDocuments || busy || pending || pricesBlocked} onClick={() => void runSharePayment("pay", () => payShare("declined"))}>Simula rifiuto</button>
               <button type="button" disabled={busy} onClick={() => setShowSharePayment(false)}>Annulla</button>
             </> : <IndividualStripeFields wallet={changedSharePayment ? changedSharePayment.payment.wallet : shareNeedsRecovery ? ownPayment?.wallet : shareWallet} onReady={onCardReady} stripeAccount={changedSharePayment?.stripeAccount ?? ownPayment?.stripeAccount ?? store?.checkoutCard ?? undefined} />}
             {host && (sharePaymentAction === "changed" && sharePriceChange ? <button type="button" disabled={busy || !cardReady} onClick={() => void runSharePayment("changed", confirmChangedShare)}>Conferma pagamento quota · {money(sharePriceChange.payment.amountCents)}</button>
               : sharePaymentAction === "recover" && ownPayment ? <button type="button" disabled={busy || ownPayment.status === "requires_action" && !cardReady} onClick={() => void runSharePayment("recover", () => reconcileShare(ownPayment))}>{ownPayment.wallet ? "Riprendi pagamento" : "Recupera pagamento quota"}</button>
-                : sharePaymentAction === "pay" && <button type="button" disabled={busy || pricesBlocked || !store?.simulatedCard && !cardReady} onClick={() => void runSharePayment("pay", () => payShare(store?.simulatedCard ? "paid" : undefined))}>{store?.simulatedCard ? "Simula pagamento" : "Conferma pagamento quota"}</button>)}
+                : sharePaymentAction === "pay" && <button type="button" disabled={!!shareDocuments || busy || pricesBlocked || !store?.simulatedCard && !cardReady} onClick={() => void runSharePayment("pay", () => payShare(store?.simulatedCard ? "paid" : undefined))}>{store?.simulatedCard ? "Simula pagamento" : "Conferma pagamento quota"}</button>)}
           </div>}
         </section>}
         <section className={styles.stack} aria-label="Le scelte del gruppo">{group.participants.filter(person => person.id !== own?.id).map(person => <details className={styles.person} key={person.id}>
@@ -797,7 +805,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
             : ownLocked && !sharePaymentInFlight ? <a href="/ordina#il-menu">Sfoglia il menu →</a>
               : shareCardUnavailable || !session || sessionLoading || sessionError ? <button type="button" disabled>Paga la mia quota</button>
                 : !session.actor ? <a href={signIn}>Accedi per pagare la tua quota</a>
-                  : showSharePayment ? <button type="button" disabled={busy || pending || pricesBlocked || !store?.simulatedCard && !cardReady} onClick={() => void runSharePayment("pay", () => payShare(store?.simulatedCard ? "paid" : undefined))}>{store?.simulatedCard ? "Simula pagamento" : "Conferma pagamento quota"}</button>
+                  : showSharePayment ? <button type="button" disabled={!!shareDocuments || busy || pending || pricesBlocked || !store?.simulatedCard && !cardReady} onClick={() => void runSharePayment("pay", () => payShare(store?.simulatedCard ? "paid" : undefined))}>{store?.simulatedCard ? "Simula pagamento" : "Conferma pagamento quota"}</button>
                   : <button type="button" disabled={busy || pending || pricesBlocked || !open || amount === null || amount < 50} onClick={beginSharePayment}>Paga la mia quota</button>}
         </OrderActionDock>}
       </>}

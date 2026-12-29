@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { processPrivacy } from "./privacy";
 import { accounts, notify, type Options } from "./accounts";
 import { expireCoordinates } from "./coordinates";
 import { expireGroups } from "./records";
@@ -29,8 +30,9 @@ export async function maintain(pool: Pool, options: Options) {
       }
       const stats = options.request ? {} : { ...await expireLogs(db, apply), groups: await expireGroups(db, apply),
         coordinates: await expireCoordinates(db, apply), coupons: await expireCoupons(db, apply), ...await expireOrders(db, apply) };
+      const privacy = apply && !options.request ? await processPrivacy(db, options.superadmins) : 0;
       const { counts, notices } = await accounts(db, options);
-      if (apply && control.rows[0].rollback_open && (counts.accounts || Object.values(stats).some(Boolean))) {
+      if (apply && control.rows[0].rollback_open && (privacy || counts.accounts || Object.values(stats).some(Boolean))) {
         await db.query("INSERT INTO ordering_entity_write_receipts DEFAULT VALUES");
       }
       await db.query("COMMIT");

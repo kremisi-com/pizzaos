@@ -73,7 +73,7 @@ function journal(state: OrderingState, before: Map<string, IndividualOrder>, sub
     }
     for (const addition of order.settlement ? [] : order.additions ?? []) refund(addition, old.additions?.find(item => item.id === addition.id), addition.deltaCents, addition.id);
     for (const subscriber of subscribers) {
-      if (subscriber.riderId || !subscriber.active || subscriber.customerId !== order.customerId || subscriber.storeId !== order.storeId) continue;
+      if (subscriber.marketing || subscriber.riderId || !subscriber.active || subscriber.customerId !== order.customerId || subscriber.storeId !== order.storeId) continue;
       // Logout/unsubscribe in the same mutation must win over events recorded earlier in that mutation.
       if (!state.orderPush?.subscriptions.some(item => item.id === subscriber.id && item.active)) continue;
       for (const event of events) {
@@ -133,17 +133,17 @@ export function createOrderPushService(options: OrderPushOptions) {
     return actor;
   }
   return {
-    async configuration(context: PushContext, storeId: string, endpoint?: string): Promise<OrderPushConfiguration> {
+    async configuration(context: PushContext, storeId: string, endpoint?: string, marketing = false): Promise<OrderPushConfiguration> {
       const actor = await active(context);
       return repository.transact(state => {
         storeExists(state, storeId);
         const riderId = membership(state, context, storeId);
         return { enabled: !!options.configuration, publicKey: options.configuration?.publicKey ?? null,
-          subscribed: !!endpoint && !!options.configuration && !!state.orderPush?.subscriptions.some(item => item.riderId === riderId && item.active && item.customerId === actor.id && item.sessionId === context.sessionId
+          subscribed: !!endpoint && !!options.configuration && !!state.orderPush?.subscriptions.some(item => !!item.marketing === marketing && item.riderId === riderId && item.active && item.customerId === actor.id && item.sessionId === context.sessionId
             && item.origin === context.origin && item.storeId === storeId && item.subscription.endpoint === endpoint) };
       }, selectionAt({ kind: "push", operation: "configuration", storeId, customerId: actor.id, actorId: actor.id, actorEmail: actor.email, sessionId: context.sessionId, origin: context.origin, endpointHash: endpoint ? digest(endpoint) : undefined }, now));
     },
-    async subscribe(context: PushContext, storeId: string, subscription: PushSubscriptionData): Promise<{ id: string }> {
+    async subscribe(context: PushContext, storeId: string, subscription: PushSubscriptionData, marketing = false): Promise<{ id: string }> {
       const actor = await active(context); validatePushSubscription(subscription);
       if (!options.configuration) throw new OrderingError("service_unavailable", "Notifiche temporaneamente non disponibili.");
       // Check old session outside the ordering lock; authorization is checked again by the sender before every delivery.
@@ -156,21 +156,21 @@ export function createOrderPushService(options: OrderPushOptions) {
           if (!conflicts.some(item => item.id === conflict.id && item.sessionId === conflict.sessionId)) throw new OrderingError("forbidden", "Questo dispositivo è già collegato a un altro account.");
           conflict.active = false;
         }
-        const found = data.subscriptions.find(item => item.riderId === riderId && item.customerId === actor.id && item.origin === context.origin && item.storeId === storeId && item.subscription.endpoint === subscription.endpoint);
+        const found = data.subscriptions.find(item => !!item.marketing === marketing && item.riderId === riderId && item.customerId === actor.id && item.origin === context.origin && item.storeId === storeId && item.subscription.endpoint === subscription.endpoint);
         if (found) {
           if (!found.active || found.sessionId !== context.sessionId) for (const message of data.messages) if (message.subscriptionId === found.id && message.status === "pending") message.status = "skipped";
           if (riderId && (!found.active || found.sessionId !== context.sessionId)) found.generation = randomUUID();
           found.active = true; found.sessionId = context.sessionId; found.subscription = structuredClone(subscription); return { id: found.id }; }
         const id = randomUUID();
-        data.subscriptions.push({ id, ...(riderId ? { riderId, generation: randomUUID() } : {}), customerId: actor.id, storeId, origin: context.origin, sessionId: context.sessionId, subscription: structuredClone(subscription), active: true, createdAt: now().toISOString() });
+        data.subscriptions.push({ id, ...(marketing ? { marketing: true as const } : {}), ...(riderId ? { riderId, generation: randomUUID() } : {}), customerId: actor.id, storeId, origin: context.origin, sessionId: context.sessionId, subscription: structuredClone(subscription), active: true, createdAt: now().toISOString() });
         return { id };
       }, selectionAt({ kind: "push", operation: "subscribe", storeId, customerId: actor.id, actorId: actor.id, actorEmail: actor.email, sessionId: context.sessionId, origin: context.origin, endpointHash: digest(subscription.endpoint) }, now));
     },
-    async unsubscribe(context: PushContext, storeId: string, endpoint: string): Promise<void> {
+    async unsubscribe(context: PushContext, storeId: string, endpoint: string, marketing = false): Promise<void> {
       const actor = await active(context);
       await repository.transact(state => {
         storeExists(state, storeId);
-        for (const item of state.orderPush?.subscriptions ?? []) if (item.customerId === actor.id && item.sessionId === context.sessionId && item.origin === context.origin && item.storeId === storeId && item.subscription.endpoint === endpoint) item.active = false;
+        for (const item of state.orderPush?.subscriptions ?? []) if (!!item.marketing === marketing && item.customerId === actor.id && item.sessionId === context.sessionId && item.origin === context.origin && item.storeId === storeId && item.subscription.endpoint === endpoint) item.active = false;
         for (const message of state.orderPush?.messages ?? []) if (message.status === "pending" && !state.orderPush?.subscriptions.some(item => item.id === message.subscriptionId && item.active)) message.status = "skipped";
       }, selectionAt({ kind: "push", operation: "unsubscribe", storeId, customerId: actor.id, actorId: actor.id, actorEmail: actor.email, sessionId: context.sessionId, origin: context.origin, endpointHash: digest(endpoint) }, now));
     },

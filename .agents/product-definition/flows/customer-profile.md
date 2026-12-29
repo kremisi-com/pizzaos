@@ -10,9 +10,9 @@ Per il collaudo, **Accesso e account** contiene «posizione rider simulata». Lo
 
 `/ordina/profilo` presenta riepiloghi di saldo e abbonamento e sei sezioni indipendenti, espandibili contemporaneamente: Dati personali, Fedeltà e vantaggi, Abbonamento, Notifiche e comunicazioni, Dati di fatturazione, Accesso e account. Sede conservata dal checkout; sul dominio assegnato è limitata dal servizio. Ospite invitato ad accedere, senza letture private.
 
-Nome e telefono sono modificabili; il compleanno è facoltativo e modificabile. Email e modalità di accesso sono consultabili. I campi modificabili hanno icona matita e fondo chiaro; quelli consultabili hanno lucchetto e fondo attenuato. «Conferma nuovi dati» valida il form e invia insieme soltanto nome, telefono, compleanno e autorizzazioni cambiati, con le rispettive precondizioni originali, attraverso CustomerProfileApi.save. Il blur non salva.
+Nome e telefono sono modificabili. Il compleanno è facoltativo e riguarda una sola pizzeria. Email e modalità di accesso sono consultabili. I campi modificabili hanno icona matita e fondo chiaro; quelli consultabili hanno lucchetto e fondo attenuato. «Conferma nuovi dati» valida il form e invia insieme soltanto nome e telefono cambiati, con le rispettive precondizioni originali, attraverso CustomerProfileApi.save. Il blur non salva.
 
-Il campo Compleanno (GG/MM) non contiene l’anno. Consensi separati per PizzaOS e per ciascuna pizzeria, distinti dal marketing. La revoca finale elimina la data. Cancellarla esplicitamente revoca le autorizzazioni con precondizione, senza sovrascrivere una nuova scelta concorrente. Non si presume alcun consenso dai valori storici.
+Il compleanno si gestisce in **Notifiche e comunicazioni**. Le vecchie informazioni globali sono escluse dal contratto profilo e dagli usi promozionali. [Scelte per sede](customer-marketing-preferences.md).
 
 Errori o conflitti conservano le bozze e usano Riprova per la riconciliazione; modifiche successive confermate durante una scrittura entrano in coda, quelle non confermate restano bozze. Un campo indipendente aggiornato altrove non viene riscritto; un conflitto su uno dei campi inviati rifiuta l’intera conferma, senza salvataggi parziali.
 
@@ -44,6 +44,8 @@ L'assegnazione autorizzata crea un coupon riservato al destinatario con condizio
 
 ## Card e abbonamenti della sede
 
+Per il pilota valgono le [decisioni T016](../decisions.md#t016--pilota-reale). Il nuovo acquisto è vincolato all’identità visualizzata. Se cambia la sessione ricaricare il profilo. Il writer verifica nella stessa transazione account, dichiarazione di maggiore età e completamento della prima registrazione. Non tratta un accesso esclusivamente amministrativo come un accesso cliente. Restano distinti recupero di un pagamento esistente, disdetta, [recesso con ricevuta](customer-withdrawals.md) e [cancellazione dei dati](customer-privacy-rights.md).
+
 Admin configura bozze con nome, prezzo, mesi, rinnovo sì/no, sconto percentuale (basis point) o fisso (centesimi), prodotti ammessi e limite ordini opzionale per periodo. Nessun minimo/tetto supplementare. Pubblicazione esplicita; le modifiche a una bozza non cambiano l'offerta pubblicata né le condizioni acquistate, conservate anche ai rinnovi. Un piano attivo/pending per cliente/sede; cambio dopo scadenza, nessun upgrade/conguaglio.
 
 Acquisto separato carta Stripe; non usa coupon/punti e non matura punti. Benefici solo dopo pagamento confermato. ClientSecret effimero e carta soltanto Elements. Periodo in mesi dalla decorrenza confermata, fine mese limitata al giorno disponibile. Disdetta interrompe il rinnovo alla fine del periodo pagato. Mancato rinnovo sospende alla scadenza; recupero pagamento conserva la membership. Il primo acquisto pendente si recupera con la stessa richiesta: non esiste un comando di abbandono/sostituzione di un tentativo incerto.
@@ -57,6 +59,8 @@ Sconto automatico sui prodotti ammessi, consegna esclusa: piano → coupon perce
 Quote non riserva. Checkout impegna utilizzo e relativi benefici atomicamente con ordine/scorte/slot nelle entità autorevoli. Submission consuma; annullamento/fallimento definitivo restituisce una volta. Rimborso monetario su ordine conservato non restituisce utilizzi. Ultimo utilizzo conteso da due checkout consente un solo impegno. Provider fuori dai lock, marker/idempotenza prima degli effetti, webhook verificati per firma/ambiente e job durevoli per rinnovi/recuperi. Risposte tardive non annullano una disdetta o rimborso più recente.
 
 ## Comunicazioni e campagne
+
+[Consensi, revoche e prova per sede](customer-marketing-preferences.md).
 
 Gestione push operative per dispositivo riusa attivazione, permessi negati, compatibilità e istruzioni iOS del [flusso push](order-push.md). Preferenze promozionali email/push inizialmente disattivate, indipendenti per cliente/sede e canale. WhatsApp rinviato: futuro telefono account verificato e priorità WhatsApp/email/push, oggi email/push. Nessun SMS.
 

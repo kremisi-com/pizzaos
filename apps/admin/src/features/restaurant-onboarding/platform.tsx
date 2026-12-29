@@ -1,5 +1,9 @@
 "use client";
 
+import type { AgreementApproval } from "@pizzaos/domain";
+import { AgreementProof, AgreementUpdates, type NoticeAction } from "./agreements";
+import agreementsLayout from "./agreements.module.css";
+import { PrivacyRequests } from "./privacy-queue";
 import { ExecutionPanel, type ExecutionControl } from "./execution";
 import { PcPowerPanel, type PowerControl } from "./pc-power";
 import { SentryPanel, type SentryControl } from "./sentry";
@@ -20,6 +24,7 @@ import consoleStyles from "./platform.module.css";
 
 export interface PlatformActions extends CommercialActions, CopyActions, TransferActions {
   inviteStripe(storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
+  privacy?: import("@pizzaos/domain").PrivacyQueue;
   execution?: ExecutionControl;
   power?: PowerControl;
   sentry?: SentryControl;
@@ -29,7 +34,8 @@ export interface PlatformActions extends CommercialActions, CopyActions, Transfe
   siteVisibility(storeId: string, change: RestaurantSiteVisibilityChange): Promise<RestaurantSiteVisibility>;
   platform(from: string, to: string, signal?: AbortSignal): Promise<RestaurantPlatformOverview>;
   renewal(storeId: string, expected: boolean, enabled: boolean): Promise<RestaurantStoreOverview>;
-  publish(storeId: string, subdomain: string): Promise<RestaurantStoreOverview>;
+  agreementNotice?: NoticeAction;
+  publish(storeId: string, subdomain: string, approval: AgreementApproval): Promise<RestaurantStoreOverview>;
   existingGrowCheckout(storeId: string): Promise<{ url: string }>;
 }
 
@@ -65,6 +71,7 @@ function publicationLabel(row: RestaurantStoreOverview) {
 }
 
 const publicationLabels = {
+  agreements: "Accordi della pizzeria da confermare.",
   first_payment: "Primo pagamento da confermare.",
   store_not_provisioned: "Creazione della sede in attesa.",
   billing: "Canone da regolarizzare.",
@@ -77,7 +84,7 @@ const publicationLabels = {
 type Change =
   | { kind: "renewal"; expected: boolean; enabled: boolean }
   | ({ kind: "site" } & RestaurantSiteVisibilityChange)
-  | { kind: "publish"; subdomain: string };
+  | { kind: "publish"; subdomain: string; approval: AgreementApproval };
 
 type Feedback = { message: string; error: boolean; previousAttempt?: string | null };
 type PendingCheck = { key: string; change: Change; message: string; canConfirm: boolean; confirmedRevision?: string };
@@ -85,7 +92,8 @@ type PendingCheck = { key: string; change: Change; message: string; canConfirm: 
 function matchesChange(row: RestaurantStoreOverview | undefined, change: Change) {
   if (change.kind === "site") return row?.siteVisibility?.hidden === change.hidden
     && row.siteVisibility.revision !== change.expectedRevision;
-  return change.kind === "publish" ? Boolean(row?.publishedAt && row.subdomain === change.subdomain)
+  return change.kind === "publish" ? Boolean(row?.publishedAt && row.subdomain === change.subdomain
+    && row.agreements?.receipt?.id === change.approval.receiptId && row.agreements.receipt.checkedAt)
     : row?.renews === change.enabled;
 }
 
@@ -159,7 +167,7 @@ function usePlatformState(api: PlatformActions, actorId: string) {
     setBusy(true);
     setFeedback(previous => ({ ...previous, [key]: { message: "", error: false } }));
     try {
-      const saved = await (change.kind === "publish" ? api.publish(storeId, change.subdomain)
+      const saved = await (change.kind === "publish" ? api.publish(storeId, change.subdomain, change.approval)
         : change.kind === "site" ? api.siteVisibility(storeId, { hidden: change.hidden, expectedRevision: change.expectedRevision })
         : api.renewal(storeId, change.expected, change.enabled));
       if (alive.current) {
@@ -336,6 +344,7 @@ function RestaurantsTable({ rows, selected, environment, demos = [], demo }: {
           <Link id={`platform-restaurant-${rowKey(row)}`} className={styles.textButton} href={restaurantHref(row)}
             aria-current={current ? "true" : undefined}>{row.name}</Link>
           {row.email && <small>{row.email}</small>}
+          {row.agreements?.reviewRequired && <strong>Accordi da valutare</strong>}
           {row.siteVisibility?.hidden && <small>Sito oscurato</small>}
         </th>
         {environment && <td><EnvironmentBadge environment={environment} /></td>}
@@ -409,6 +418,18 @@ function RestaurantDetail({ detail, environment }: { detail: RestaurantStoreOver
       <div><dt>Stripe ordini</dt><dd>{detail.connectStatus ? stripeLabels[detail.connectStatus] : "—"}</dd></div>
       {detail.graceEndsAt && <div><dt>Fine tolleranza</dt><dd>{formatDate(detail.graceEndsAt)}</dd></div>}
     </dl>
+    {detail.agreements && detail.storeId && <div className={agreementsLayout.content}>
+      <h3>Accordi della pizzeria</h3>
+      {detail.agreements.reviewRequired && <p role="alert">Accettazione mancante alla decorrenza. Valuta manualmente la situazione della sede.</p>}
+      {detail.agreements.missedDeadlines?.map(item => <p key={item.version}>
+        Versione {item.version} · Scadenza {new Date(item.effectiveAt).toLocaleString("it-IT")} · {item.acceptedAt
+          ? "Accettazione tardiva del " + new Date(item.acceptedAt).toLocaleString("it-IT") : "Nessuna accettazione"}
+      </p>)}
+      {detail.agreements.effectiveAt && <p>Decorrenza prevista il {new Date(detail.agreements.effectiveAt).toLocaleString("it-IT")}.</p>}
+      {detail.agreements.version && <small>Versione {detail.agreements.version}</small>}
+      {detail.agreements.receipt && <AgreementProof receipt={detail.agreements.receipt} />}
+      <Link className={styles.textButton} href={`/operazioni/accordi?${new URLSearchParams({ sede: detail.storeId })}`}>Consulta documenti e conferme</Link>
+    </div>}
     {detail.publication?.status === "blocked" && <ul aria-label="Requisiti di pubblicazione" className={consoleStyles.blockers}>
       {detail.publication.blockers.map(blocker => <li key={blocker}>{publicationLabels[blocker]}</li>)}
     </ul>}
@@ -459,10 +480,16 @@ function RestaurantDetail({ detail, environment }: { detail: RestaurantStoreOver
           <Button type="button" variant="secondary" disabled={busy} onClick={() => setConfirmation(null)}>Annulla</Button>
         </div>
     )}
-    {detail.canPublish && !detail.publishedAt && <form className={styles.filters} onSubmit={event => {
+    {detail.canPublish && !detail.publishedAt && detail.agreements?.receipt &&
+      <form className={styles.filters} key={detail.agreements.receipt.id} onSubmit={event => {
       event.preventDefault();
-      void mutate(detail, { kind: "publish", subdomain });
+      const receiptId = detail.agreements?.receipt?.id;
+      if (!receiptId || !new FormData(event.currentTarget).has("register")) return;
+      void mutate(detail, { kind: "publish", subdomain, approval: { receiptId, checkedRegister: true } });
     }}>
+      <div><label className={agreementsLayout.check}><input name="register" type="checkbox" required disabled={disabled} />
+        Ho verificato sulla visura che {detail.agreements.receipt.fullName} può rappresentare la pizzeria.
+      </label></div>
       <label>Sottodominio ordini<input value={subdomain} onChange={event => {
         const value = event.target.value.toLowerCase();
         setDrafts(previous => ({ ...previous, [key]: value }));
@@ -478,7 +505,7 @@ function RestaurantDetail({ detail, environment }: { detail: RestaurantStoreOver
 }
 
 function Restaurants({ view, selected, demo }: { view: RestaurantPlatformOverview; selected: string; demo?: string }) {
-  const { actorId, transferDrafts } = usePlatform();
+  const { actorId, transferDrafts, api, refresh } = usePlatform();
   const [environment, filterEnvironment] = useState("");
   const demos = view.environment === "production"
     ? view.commercialStores?.filter((row): row is Demo => row.environment === "sandbox") ?? [] : [];
@@ -511,6 +538,7 @@ function Restaurants({ view, selected, demo }: { view: RestaurantPlatformOvervie
 
   return <div className={detail || demoDetail ? consoleStyles.split : undefined}>
     <section className={consoleStyles.card} aria-label="Pizzerie">
+      {api.agreementNotice && <AgreementUpdates action={api.agreementNotice} refresh={refresh} />}
       <div className={`${styles.filters} ${consoleStyles.filterGrid}`}>
         <label>Cerca<input ref={search} type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
         {view.environment === "production" && <label>Ambiente<select value={environment} onChange={event => filterEnvironment(event.target.value)}>
@@ -615,6 +643,7 @@ export function RestaurantPlatformScreen({ section, selected = "", demo, integra
         {view && !readError && <Metrics view={view} dashboard={section === "dashboard"} />}
       </section>}
       {section === "dashboard" && <AiUsageCard />}
+      {view && !readError && section === "dashboard" && api.privacy && <PrivacyRequests control={api.privacy} />}
       {view && !readError && section === "dashboard" && <section className={consoleStyles.card}>
         <div className={consoleStyles.toolbar}><h2>Pizzerie</h2><Link href={navigation.restaurants.href}>Pizzerie →</Link></div>
         <RestaurantsTable rows={view.restaurants.slice(0, 5)} />

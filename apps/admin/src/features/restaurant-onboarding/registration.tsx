@@ -190,6 +190,8 @@ export function RestaurantRegistrationScreen({ api }: { api: RegistrationActions
             : <p role="status">Pagamento confermato. Puoi preparare {registration?.details.restaurantName} e collegare Stripe per gli ordini.</p>}
           {registration?.storeId && <a className={styles.primaryLink}
             href={`/operazioni/integrazioni?${new URLSearchParams({ sede: registration.storeId })}`}>Continua con Stripe</a>}
+          {registration.storeId && <a className={styles.textButton}
+            href={`/operazioni/accordi?${new URLSearchParams({ sede: registration.storeId })}`}>Consulta gli accordi della pizzeria</a>}
           {view?.offer && <Button type="button" variant="secondary" onClick={() => {
             setDetails({ ...registration.details, restaurantName: "", address: "" });
             setAdditional(true);

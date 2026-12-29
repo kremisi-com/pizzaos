@@ -38,7 +38,7 @@ describe("marketing operativo: autosalvataggio e conferme", () => {
     const defaults = await f.api.automation("store-a");
     const next = deferred<CustomerMarketingAutomationConfiguration>();
     vi.mocked(f.api.automation).mockImplementation(async storeId => storeId === "store-b" ? next.promise : { ...defaults, inactivityTitle: "Titolo sede A" });
-    const plansApi: CustomerPlansAdminApi = { plans: vi.fn(async () => []), savePlan: vi.fn(), publish: vi.fn(), memberships: vi.fn(async () => []), refund: vi.fn() };
+    const plansApi: CustomerPlansAdminApi = { plans: vi.fn(async () => []), savePlan: vi.fn(), publish: vi.fn(), withdrawalNotices: vi.fn(async () => []), memberships: vi.fn(async () => []), refund: vi.fn() };
     const promotionsApi: PromotionsApi = { configuration: vi.fn(async () => ({ program: { enabled: false, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 0 }, coupons: [], usage: [] })), saveProgram: vi.fn(), saveCoupon: vi.fn(), wallet: vi.fn() };
     const view = renderDom(<CustomerMarketingPanel api={f.api} plansApi={plansApi} promotionsApi={promotionsApi} storeId="store-a" products={[]} />);
     await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("Titolo recupero inattività").value).toBe("Titolo sede A"));
@@ -148,7 +148,7 @@ describe("marketing operativo: autosalvataggio e conferme", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const api: CustomerPlansAdminApi = {
       plans: vi.fn(async () => [plan]), savePlan: vi.fn(async (_store, input) => ({ ...plan, ...input, revision: 5, published: false })),
-      publish: vi.fn(async () => ({ ...plan, name: "Piano aggiornato", revision: 6, published: true })), memberships: vi.fn(async () => []), refund: vi.fn(async () => { throw new Error("Unexpected refund"); })
+      publish: vi.fn(async () => ({ ...plan, name: "Piano aggiornato", revision: 6, published: true })), withdrawalNotices: vi.fn(async () => []), memberships: vi.fn(async () => []), refund: vi.fn(async () => { throw new Error("Unexpected refund"); })
     };
     renderDom(<CustomerPlanEditor api={api} storeId="store-a" initial={plan} products={[]} onSaved={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Nome piano"), { target: { value: "Piano aggiornato" } });
@@ -185,7 +185,7 @@ describe("marketing operativo: autosalvataggio e conferme", () => {
 
   it("la directory corregge la nascita con precondizione originale e non ripropone coupon personali come template", async () => {
     const f = fixture(); vi.spyOn(window, "confirm").mockReturnValue(true);
-    const customer: CustomerDirectoryEntry = { id: "alice", name: "Alice", email: "alice@example.test", phone: "3331111111", birthDate: "28/02", communications: { email: true, push: false } };
+    const customer: CustomerDirectoryEntry = { id: "alice", name: "Alice", email: "alice@example.test", phone: "3331111111", birthDate: "28/02", birthdayRevision: 3, communications: { email: true, push: false } };
     vi.mocked(f.api.customers).mockResolvedValue([customer, { ...customer, id: "bob", name: "Bob", email: "bob@example.test", birthDate: null }]);
     vi.mocked(f.api.correctBirthDate).mockResolvedValue({ ...customer, birthDate: "01/03" });
     const classification = { classification: vi.fn(async () => ({ tags: [], customers: {} })), saveClassification: vi.fn(), saveTag: vi.fn() };
@@ -199,16 +199,36 @@ describe("marketing operativo: autosalvataggio e conferme", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Gestisci Alice" }));
     const birth = screen.getByLabelText("Compleanno (GG/MM)"); fireEvent.change(birth, { target: { value: "01/03" } });
     fireEvent.click(screen.getByRole("button", { name: "Conferma correzione" }));
-    await waitFor(() => expect(f.api.correctBirthDate).toHaveBeenCalledWith("store-a", "alice", { expected: "28/02", value: "01/03" }));
+    await waitFor(() => expect(f.api.correctBirthDate).toHaveBeenCalledWith("store-a", "alice", { revision: 3, expected: "28/02", value: "01/03" }));
     await screen.findByText("01/03");
     const coupons = screen.getByLabelText<HTMLSelectElement>("Coupon da assegnare al cliente");
     expect([...coupons.options].map(option => option.value)).toEqual(["", "coupon-a"]);
   });
 
+  it("legge gli avvisi della sola sede, recupera un errore e non richiede rimborsi", async () => {
+    const f = fixture();
+    const plansApi: CustomerPlansAdminApi = { plans: vi.fn(async () => []), savePlan: vi.fn(), publish: vi.fn(),
+      withdrawalNotices: vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce([{
+        membershipId: "member", customerId: "alice", name: "Alice", transmittedAt: "2026-12-04T12:00:00Z",
+        storeId: "store-a", text: "Dichiarazione originale"
+      }]).mockResolvedValue([]), memberships: vi.fn(async () => []), refund: vi.fn() };
+    const promotionsApi: PromotionsApi = { configuration: vi.fn(async () => ({ program: { enabled: true, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 1 }, coupons: [], usage: [] })), saveProgram: vi.fn(), saveCoupon: vi.fn(), wallet: vi.fn() };
+    const panel = (storeId: string) => <CustomerMarketingPanel api={f.api} plansApi={plansApi} promotionsApi={promotionsApi} storeId={storeId} products={[]} />;
+    const ui = renderDom(panel("store-a"));
+    await screen.findByText(/Impossibile leggere i recessi/);
+    fireEvent.click(screen.getByText("Aggiorna recessi"));
+    fireEvent.click(await screen.findByText(/Alice · .*Dichiarazione di recesso/));
+    expect(screen.getByText("Dichiarazione originale")).toBeTruthy();
+    ui.rerender(panel("store-b"));
+    expect(screen.queryByText("Dichiarazione originale")).toBeNull();
+    await waitFor(() => expect(plansApi.withdrawalNotices).toHaveBeenLastCalledWith("store-b"));
+    expect(plansApi.refund).not.toHaveBeenCalled();
+  });
+
   it("riconcilia il rimborso assistito prima di ripeterlo e non annuncia una revoca anticipata", async () => {
     const f = fixture(); vi.spyOn(window, "confirm").mockReturnValue(true);
     const membership = { id: "membership-a", customerId: "alice", plan, status: "active" as const, startsAt: "2026-12-04T12:00:00Z", endsAt: "2027-01-04T12:00:00Z", cancelAtPeriodEnd: false, usedOrders: 1, heldOrders: 0 };
-    const plansApi: CustomerPlansAdminApi = { plans: vi.fn(async () => [plan]), savePlan: vi.fn(), publish: vi.fn(), memberships: vi.fn(async () => [membership]), refund: vi.fn(async () => membership) };
+    const plansApi: CustomerPlansAdminApi = { plans: vi.fn(async () => [plan]), savePlan: vi.fn(), publish: vi.fn(), withdrawalNotices: vi.fn(async () => []), memberships: vi.fn(async () => [membership]), refund: vi.fn(async () => membership) };
     const promotionsApi: PromotionsApi = { configuration: vi.fn(async () => ({ program: { enabled: true, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 1 }, coupons: [], usage: [] })), saveProgram: vi.fn(), saveCoupon: vi.fn(), wallet: vi.fn() };
     renderDom(<CustomerMarketingPanel api={f.api} plansApi={plansApi} promotionsApi={promotionsApi} storeId="store-a" products={[]} />);
     fireEvent.click(await screen.findByRole("button", { name: "Rimborsa periodo" }));
@@ -223,7 +243,7 @@ describe("marketing operativo: autosalvataggio e conferme", () => {
   it("un rimborso definitivamente fallito richiede nuova conferma e una nuova chiave", async () => {
     const f = fixture(); vi.spyOn(window, "confirm").mockReturnValue(true);
     const membership = { id: "membership-a", customerId: "alice", plan, status: "active" as const, startsAt: "2026-12-04T12:00:00Z", endsAt: "2027-01-04T12:00:00Z", cancelAtPeriodEnd: false, usedOrders: 0, heldOrders: 0 };
-    const plansApi: CustomerPlansAdminApi = { plans: vi.fn(async () => [plan]), savePlan: vi.fn(), publish: vi.fn(), memberships: vi.fn(async () => [membership]),
+    const plansApi: CustomerPlansAdminApi = { plans: vi.fn(async () => [plan]), savePlan: vi.fn(), publish: vi.fn(), withdrawalNotices: vi.fn(async () => []), memberships: vi.fn(async () => [membership]),
       refund: vi.fn().mockResolvedValueOnce({ ...membership, refundFailed: true }).mockResolvedValueOnce({ ...membership, status: "refunded", refundFailed: false }) };
     const promotionsApi: PromotionsApi = { configuration: vi.fn(async () => ({ program: { enabled: true, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 1 }, coupons: [], usage: [] })), saveProgram: vi.fn(), saveCoupon: vi.fn(), wallet: vi.fn() };
     renderDom(<CustomerMarketingPanel api={f.api} plansApi={plansApi} promotionsApi={promotionsApi} storeId="store-a" products={[]} />);

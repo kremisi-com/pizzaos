@@ -1,5 +1,7 @@
 # Piani cliente per sede
 
+Il [recesso online](../../../../.agents/product-definition/flows/customer-withdrawals.md) è una dichiarazione personale. Le route `customer-withdrawal-stores`, `stores/:id/customer-withdrawals`, `stores/:id/customer-withdrawals/admin` e `stores/:id/customer-membership/:membershipId/withdraw` sono sotto `/v1/pilot`. Per ogni acquisto una sola ricevuta canonica, disponibile anche dopo riacquisto. La proiezione degli avvisi è riservata alla sede. Nessun comando al provider.
+
 Il modulo possiede offerte, condizioni acquistate, stato dei pagamenti dei piani e diritti allo sconto. L'entry `index.ts` espone service factory, route HTTP, provider Stripe e capability economiche usate dalla composizione promozioni. Il contratto browser è `CustomerMembershipApi`/`CustomerPlansAdminApi` di `@pizzaos/domain`; non riguarda il canone PizzaOS del ristoratore.
 
 `customerPlans` e `customerMemberships` sono entità canoniche PostgreSQL separate, caricate soltanto per sede e cliente. L'offerta pubblicata resta disponibile durante le modifiche alla bozza; `publish` sostituisce esplicitamente la versione pubblica. Il primo salvataggio con `requestId` è idempotente per attore/sede/contenuto, anche dopo risposta persa. I piani acquistati conservano una copia immutabile delle condizioni e il rinnovo non legge il listino modificato.

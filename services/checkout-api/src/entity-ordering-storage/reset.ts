@@ -19,15 +19,17 @@ export interface ResetDevelopmentDataReport {
 
 const siteTables = ["pizzaos_site_events", "pizzaos_site_images", "pizzaos_site_leads", "pizzaos_site_publications", "pizzaos_site_versions"] as const;
 const agentTables = ["pizzaos_agent_execution", "pizzaos_agent_power", "pizzaos_sentry_events", "pizzaos_agent_reader", "pizzaos_agent_roadmap_versions", "pizzaos_agent_reports", "pizzaos_agent_publisher", "pizzaos_agent_runs"] as const;
-const preservedTables = [...siteTables, ...agentTables, "checkout_route_usage", "pizzaos_restaurant_billing_vat_changes", "pizzaos_restaurant_invoices", "pizzaos_restaurant_onboarding", "analytics_store_brands"] as const;
+const agreementTables = ["pizzaos_agreement_editions", "pizzaos_agreement_receipts", "pizzaos_agreement_checks"] as const;
+const preservedTables = [...siteTables, ...agentTables, ...agreementTables, "checkout_route_usage", "pizzaos_restaurant_billing_vat_changes", "pizzaos_restaurant_invoices", "pizzaos_restaurant_onboarding", "analytics_store_brands"] as const;
 const warehouseTables = ["analytics_price_proposals", "analytics_store_brands", "warehouse_export_outbox", "warehouse_source_state"] as const;
 // Exhaustive inventory: new tables require an explicit retention decision.
 const tables = [
-  ...siteTables, ...agentTables,
+  "customer_document_evidence",
+  ...siteTables, ...agentTables, ...agreementTables,
   "accounts", "checkout_route_usage", "checkout_demand", "checkout_demand_daily", "checkout_idempotency", "checkout_orders", "customer_ordering_contacts", "delivery_tips", "delivery_tracking", "individual_ordering_state",
   "ordering_entity_coupon_totals", "ordering_entity_coupon_uses", "ordering_entity_email_index", "ordering_entity_email_store_sequence",
   "ordering_entity_group_creations", "ordering_entity_group_index", "ordering_entity_group_members", "ordering_entity_group_orders",
-  "customer_retention", "ordering_entity_retention_clock", "order_note_holds", "ordering_entity_note_retention", "ordering_entity_order_index", "ordering_entity_provider_targets", "ordering_entity_push_index", "ordering_entity_queues",
+  "customer_privacy_requests", "customer_retention", "ordering_entity_retention_clock", "order_note_holds", "ordering_entity_note_retention", "ordering_entity_order_index", "ordering_entity_provider_targets", "ordering_entity_push_index", "ordering_entity_queues",
   "ordering_entity_records", "ordering_entity_resources", "ordering_entity_slot_occupations", "ordering_entity_slot_totals",
   "ordering_entity_stock_reservations", "ordering_entity_stock_totals", "ordering_entity_subscription_index", "ordering_entity_wallet_totals",
   "ordering_entity_write_receipts", "ordering_menu_images", "ordering_storage_control", "payment_attempts",
@@ -82,7 +84,9 @@ async function identity(connection: PoolClient, emails: string[]) {
   const ids = users.map(user => user.id);
   const accounts = (await connection.query<JsonDocument>('SELECT * FROM accounts WHERE "userId"=ANY($1::int[]) ORDER BY id', [ids])).rows;
   // PostgreSQL timestamps are Dates; the integrity contract hashes JSON data only.
-  return JSON.parse(JSON.stringify({ users, accounts })) as { users: JsonDocument[]; accounts: JsonDocument[] };
+  const evidence = (await connection.query<JsonDocument>(
+    'SELECT * FROM customer_document_evidence WHERE user_id=ANY($1::int[]) ORDER BY user_id,action,version', [ids])).rows;
+  return JSON.parse(JSON.stringify({ users, accounts, evidence })) as { users: JsonDocument[]; accounts: JsonDocument[]; evidence: JsonDocument[] };
 }
 async function mediaFingerprint(connection: PoolClient, storeId: string): Promise<{ count: number; hash: string }> {
   return (await connection.query<{ count: number; hash: string }>(`SELECT count(*)::int AS count,
@@ -106,6 +110,7 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
     if (options.apply) await connection.query(`LOCK TABLE ${includedTables.map(table => `"${table}"`).join(",")} IN ACCESS EXCLUSIVE MODE`);
     const control = (await connection.query<{ mode: string; writes_paused: boolean }>("SELECT mode,writes_paused FROM ordering_storage_control WHERE id=1")).rows[0];
     if ((await connection.query("SELECT 1 FROM order_note_holds UNION ALL SELECT 1 FROM customer_retention WHERE held LIMIT 1")).rowCount) fail("reset_order_dispute_active");
+    if ((await connection.query("SELECT FROM customer_privacy_requests WHERE status<>'done' LIMIT 1")).rowCount) fail("reset_privacy_request_active");
     if (control?.mode !== "entities" || control.writes_paused) fail("reset_entities_required");
     if ((await connection.query("SELECT 1 FROM runtime_jobs WHERE status IN ('pending','running') LIMIT 1")).rowCount) fail("reset_jobs_active");
     if ((await connection.query("SELECT 1 FROM pizzaos_restaurant_onboarding WHERE store_id<>$1 OR NOT provisioned LIMIT 1",
@@ -127,6 +132,7 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
     const after: Record<string, number> = Object.fromEntries(includedTables.map(table => [table, 0]));
     Object.assign(after, {
       users: identities.users.length, accounts: identities.accounts.length, ordering_menu_images: media.count,
+      customer_document_evidence: identities.evidence.length,
       individual_ordering_state: 1, ordering_storage_control: 1, ordering_entity_records: records.length,
       realtime_entity_state: 1, realtime_entity_values: projection.revisions.length, realtime_entity_grant_sources: projection.grants.length,
       realtime_revisions: unique(projection.revisions.map(row => [row.scopeKind, row.scopeId, row.topic])),
@@ -139,7 +145,7 @@ export async function resetDevelopmentData(pool: Pool, options: ResetDevelopment
       // Canonical records, resources, outboxes and all derived economic indexes are replaced atomically.
       for (const table of ["runtime_jobs", "runtime_job_dispatches", "runtime_stripe_events", "checkout_demand", "checkout_demand_daily", "payment_attempts", "checkout_idempotency", "checkout_orders",
         "customer_ordering_contacts", "delivery_tips", "delivery_tracking", "sessions", "verification_token", "pizzaos_assisted_carts", "pizzaos_mcp_oauth_records",
-        "customer_retention", "ordering_entity_retention_clock", "ordering_entity_note_retention", "ordering_entity_records", "ordering_entity_resources", "ordering_entity_write_receipts"]) {
+        "customer_privacy_requests", "customer_retention", "ordering_entity_retention_clock", "ordering_entity_note_retention", "ordering_entity_records", "ordering_entity_resources", "ordering_entity_write_receipts"]) {
         await connection.query(`DELETE FROM "${table}"`);
       }
       if (hasWarehouse) {

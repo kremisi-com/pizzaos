@@ -128,6 +128,9 @@ test("checkout reale, avanzamento, storico e riordino mantengono un solo ordine"
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`ordine-in-corso-${width}.png`), fullPage: true });
   }
+  const before = await page.request.get(clientOrigin + "/api/pilot/v1/pilot/stores/roma/customer-communications");
+  expect(await before.json()).toMatchObject({ eligible: false, answered: false });
+  await expect(page.getByRole("form", { name: /Offerte e promozioni/ })).toHaveCount(0);
   for (const action of ["accept", "prepare", "ready", "complete"]) {
     const changed = await page.request.post(`${serviceOrigin}/v1/pilot/orders/${order.id}/actions`, {
       headers: { "x-pizzaos-proxy-secret": "individual-e2e-proxy-secret-32-characters", "x-pizzaos-origin": clientOrigin, origin: clientOrigin, cookie: "pizzaos-e2e-actor=operator" }, data: { action }
@@ -138,6 +141,17 @@ test("checkout reale, avanzamento, storico e riordino mantengono un solo ordine"
   await expect(history.getByRole("button", { name: "Riordina", exact: true })).toBeVisible();
   await page.reload();
   await expect(history.getByText("Completato", { exact: true })).toBeVisible();
+  const invitation = page.getByRole("form", { name: /Offerte e promozioni/ });
+  await expect(invitation).toHaveCount(1);
+  await expect(invitation.getByRole("checkbox")).toHaveCount(4);
+  await expect(invitation.locator("input:checked")).toHaveCount(0);
+  await invitation.getByRole("button", { name: "No, grazie" }).click();
+  await expect(invitation).toHaveCount(0);
+  const reread = page.waitForResponse(response => response.request().method() === "GET" && response.url().endsWith("/customer-communications"));
+  await page.reload();
+  expect(await (await reread).json()).toMatchObject({ answered: true, email: false, push: false, profiling: false, birthday: null });
+  await expect(history.getByText("Completato", { exact: true })).toBeVisible();
+  await expect(invitation).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${clientOrigin}/ordina/ordini`);
   const card = history.getByRole("article", { name: `Ordine ${order.id}`, exact: true });

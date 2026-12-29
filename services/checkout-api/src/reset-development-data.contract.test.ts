@@ -126,6 +126,7 @@ async function setup(active = true) {
   for (const [index, email] of ['operator@example.test', 'rider@example.test', 'root@example.test', 'customer@example.test', 'other@example.test'].entries()) {
     const id = index + 1;
     await pool.query('INSERT INTO users(id,name,email) VALUES($1,$2,$3)', [id, `Identità ${id}`, email]);
+    await pool.query("INSERT INTO customer_document_evidence(user_id,action,version) VALUES($1,'terms_accepted','1')", [id]);
     await pool.query('INSERT INTO accounts("userId",type,provider,"providerAccountId",access_token) VALUES($1,\'oauth\',\'google\',$2,$3)', [id, `google-${id}`, `oauth-${id}`]);
     await pool.query('INSERT INTO sessions("userId",expires,"sessionToken") VALUES($1,now()+interval \'1 day\',$2)', [id, `session-${id}`]);
     await pool.query('INSERT INTO customer_ordering_contacts(customer_id,phone) VALUES($1,$2)', [String(id), '+390000001']);
@@ -206,6 +207,10 @@ describe('reset test: contratto PostgreSQL indipendente', () => {
     const pool = await setup();
     await pool.query(`INSERT INTO pizzaos_restaurant_onboarding(id,owner_id,owner_email,details,store_id,provisioned,paid_initial,subscription_id)
       VALUES ('reg-a','1','owner@example.test','{}','A',true,true,'sub_a')`);
+    await pool.query(`INSERT INTO pizzaos_agreement_editions(edition,digest,documents,announced_by) VALUES(1,'fixture','{}','1');
+      INSERT INTO pizzaos_agreement_receipts(id,registration_id,edition,actor_id,email,full_name,restaurant,capacity,conditions_accepted,processing_accepted,privacy_read)
+        VALUES('proof','reg-a',1,'1','owner@example.test','Titolare','A','owner',true,true,true);
+      INSERT INTO pizzaos_agreement_checks(receipt_id,checked_by) VALUES('proof','admin')`);
     await pool.query("INSERT INTO pizzaos_agent_reader(user_id,email) VALUES ('1','admin@example.test')");
     await pool.query("INSERT INTO pizzaos_agent_reports VALUES (now(),'{}')");
     await pool.query("INSERT INTO pizzaos_site_versions(revision,content,author) VALUES (1,'{}','admin')");
@@ -217,7 +222,7 @@ describe('reset test: contratto PostgreSQL indipendente', () => {
     await pool.query("INSERT INTO pizzaos_restaurant_billing_vat_changes(registration_id,request_id,next_value) VALUES ('reg-a','req-a','IT12345678901')");
     const before = await dump(pool);
     const report = await apply(pool);
-    for (const table of ["pizzaos_agent_reader", "pizzaos_agent_reports", "pizzaos_site_versions", "pizzaos_site_publications", "pizzaos_site_leads", "pizzaos_site_events", "pizzaos_site_images", "pizzaos_restaurant_onboarding", "pizzaos_restaurant_invoices", "pizzaos_restaurant_billing_vat_changes"]) {
+    for (const table of ["pizzaos_agreement_editions", "pizzaos_agreement_receipts", "pizzaos_agreement_checks", "pizzaos_agent_reader", "pizzaos_agent_reports", "pizzaos_site_versions", "pizzaos_site_publications", "pizzaos_site_leads", "pizzaos_site_events", "pizzaos_site_images", "pizzaos_restaurant_onboarding", "pizzaos_restaurant_invoices", "pizzaos_restaurant_billing_vat_changes"]) {
       expect((await dump(pool))[table]).toEqual(before[table]);
       expect(report.after[table]).toBe(1);
     }
@@ -320,6 +325,7 @@ describe('reset test: contratto PostgreSQL indipendente', () => {
     expect(Object.keys(remaining.foodPreferences ?? {})).toHaveLength(0);
     expect(Object.keys(remaining.groupReservations ?? {})).toHaveLength(0);
     expect(after.users).toEqual(before.users!.filter(row => [1, 2, 3].includes((row as { id: number }).id)));
+    expect(after.customer_document_evidence).toEqual(before.customer_document_evidence!.filter(row => [1, 2, 3].includes((row as { user_id: number }).user_id)));
     expect(after.accounts).toEqual(before.accounts!.filter(row => [1, 2, 3].includes((row as { userId: number }).userId)));
     expect(after.ordering_menu_images).toEqual(before.ordering_menu_images!.filter(row => (row as { store_id: string }).store_id === 'A'));
     for (const table of ['sessions', 'verification_token', 'pizzaos_assisted_carts', 'pizzaos_mcp_oauth_records', 'customer_ordering_contacts', 'delivery_tracking', 'runtime_jobs', 'runtime_job_dispatches',

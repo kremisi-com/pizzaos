@@ -1,3 +1,4 @@
+import { marketingNoticeVersion } from "@pizzaos/domain";
 import type { PoolClient } from "pg";
 import type { OrderingState } from "../../ordering-contract";
 import { RuntimeJobAdmissionError } from "../../jobs/admission";
@@ -23,7 +24,7 @@ function transactionRepository(connection: Pick<PoolClient, "query">): Engagemen
       if (guard?.customerId && guard.channel) {
         const preferenceId = JSON.stringify([guard.storeId, guard.customerId]);
         await connection.query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))", [`customer-engagement:preferences:${preferenceId}`]);
-        const result = await connection.query<{ allowed: boolean }>("SELECT document#>>'{preferences,email}'='true' AS allowed FROM customer_engagement_documents WHERE kind='preferences' AND id=$1", [preferenceId]);
+        const result = await connection.query<{ allowed: boolean }>("SELECT document->'version'=to_jsonb($2::integer) AND document#>'{preferences,email}'='true'::jsonb AS allowed FROM customer_engagement_documents WHERE kind='preferences' AND id=$1", [preferenceId, marketingNoticeVersion]);
         if (!result.rows[0]?.allowed) throw new EngagementConsentChangedError();
       }
       await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`customer-engagement:${kind}:${id}`]);
@@ -43,18 +44,18 @@ export function createReviewRequestOrderHook(options: { admit: ReviewRequestOpti
     if (selection?.kind === "promotions" && selection.operation === "save-coupon" && selection.birthday) {
       const preferenceId = JSON.stringify([selection.storeId, selection.customerId]);
       await connection.query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))", [`customer-engagement:preferences:${preferenceId}`]);
-      const allowed = await connection.query(`SELECT 1 FROM customer_profiles p
-        JOIN customer_engagement_documents d ON d.kind='preferences' AND d.id=$1
-        WHERE p.customer_id=$2 AND p.birth_date=$3 AND $4=ANY(p.birthday_stores)
-          AND (d.document#>>'{preferences,email}'='true' OR d.document#>>'{preferences,push}'='true') FOR SHARE OF p`,
-        [preferenceId, selection.customerId, selection.birthday, selection.storeId]);
+      const allowed = await connection.query(`SELECT 1 FROM customer_engagement_documents d
+        WHERE d.kind='preferences' AND d.id=$1 AND d.document->'version'=to_jsonb($2::integer)
+          AND d.document#>'{preferences,birthday}'=$3::jsonb
+          AND (d.document#>>'{preferences,email}'='true' OR d.document#>>'{preferences,push}'='true')`,
+        [preferenceId, marketingNoticeVersion, JSON.stringify({ consent: true, dayMonth: selection.birthday })]);
       if (!allowed.rowCount) throw new EngagementConsentChangedError();
     }
     if (selection?.kind === "promotions" && selection.operation === "automatic-coupon" && selection.customerId && selection.marketingChannel) {
       const preferenceId = JSON.stringify([selection.storeId, selection.customerId]);
       await connection.query("SELECT pg_advisory_xact_lock_shared(hashtextextended($1,0))", [`customer-engagement:preferences:${preferenceId}`]);
-      const row = (await connection.query<{ document: { preferences?: { email?: boolean; push?: boolean } } }>("SELECT document FROM customer_engagement_documents WHERE kind='preferences' AND id=$1", [preferenceId])).rows[0];
-      if (!row?.document.preferences?.[selection.marketingChannel]) throw new EngagementConsentChangedError();
+      const row = (await connection.query<{ document: { version: number; preferences?: { email?: boolean; push?: boolean; profiling?: boolean } } }>("SELECT document FROM customer_engagement_documents WHERE kind='preferences' AND id=$1", [preferenceId])).rows[0];
+      if (row?.document.version !== marketingNoticeVersion || !row.document.preferences?.[selection.marketingChannel] || selection.profiling && !row.document.preferences.profiling) throw new EngagementConsentChangedError();
     }
     const orders = Object.values(context.after.orders).filter(order => !order.operator && !order.simulatedCard && order.status === "completed" && context.before.orders[order.id] && context.before.orders[order.id].status !== "completed")
       .sort((a, b) => JSON.stringify([a.storeId, a.customerId]).localeCompare(JSON.stringify([b.storeId, b.customerId])));

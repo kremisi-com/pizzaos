@@ -45,6 +45,8 @@ export interface OrderingHttpOptions {
   suggestQuantities?: import("./quantity-suggestions").SuggestQuantities;
   suggestAllergens?: import("./allergen-suggestions").SuggestAllergens;
   customerContacts?: CustomerContactRepository;
+  customerDocuments?: import("./customer-documents").CustomerDocumentStore;
+  isCustomerOrigin?: (origin: string) => boolean;
   assistedCarts?: { read(customerId: string, storeId: string, id: string): Promise<AssistedCartPreview | null> };
 }
 
@@ -217,9 +219,26 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     if (site.hidden) return { hidden: true };
     return site;
   });
-  app.get("/v1/pilot/session", async request => {
+  function customerOrigin(request: FastifyRequest) {
+    const origin = request.headers["x-pizzaos-origin"];
+    return typeof origin === "string" && (requestSites.has(request) || (options.isCustomerOrigin?.(origin) ?? origin === options.customerOrigin));
+  }
+  app.get("/v1/pilot/session", async (request, reply) => {
+    reply.header("cache-control", "no-store");
     const actor = await authenticate(request);
-    return requestSites.has(request) ? { actor, superadmin: false, storeIds: [] } : service.session(actor);
+    const session = requestSites.has(request) ? { actor, superadmin: false, storeIds: [] } : await service.session(actor);
+    if (!actor || !options.customerDocuments || !customerOrigin(request)) return session;
+    return { ...session, documents: await options.customerDocuments.read(actor.id) };
+  });
+  app.put("/v1/pilot/customer-documents", { bodyLimit: 1024 }, async (request, reply) => {
+    reply.header("cache-control", "no-store");
+    if (!customerOrigin(request) || request.headers.origin !== request.headers["x-pizzaos-origin"]) {
+      throw new OrderingError("forbidden", "Utilizza l’accesso cliente.");
+    }
+    const actor = await authenticate(request);
+    if (!actor) throw new OrderingError("unauthorized", "Accedi per confermare i documenti.");
+    if (!options.customerDocuments) throw new OrderingError("service_unavailable", "Documenti non disponibili.");
+    return options.customerDocuments.confirm(actor.id, request.body);
   });
   if (options.assistedCarts) {
     const assistedCarts = options.assistedCarts;

@@ -66,7 +66,7 @@ Le prove economiche e l'ora SDK/UI sopra restano attribuite alla versione indica
 
 Restano storico non paginato, archiviazione/retention, capacità cloud da misurare, prove su dispositivi fisici distinti, validazione commerciale dei menu dal gestore e ricezione Web Push reale. Fonte congelata e copia recuperabile sono evidenze, non altri writer; [confini per lo storico](../design/2026-12-02-entity-persistence/HISTORY_BOUNDARY.md). [Audit storico](../design/2026-11-30-neon-realtime/audit.md) e [roadmap](roadmap.md).
 
-Prima di utenti e pagamenti reali restano D16/D31, conservazione dei dati, backup con ripristino provato, monitoraggio/alert e supporto. Sono requisiti di esercizio ancora aperti; questa attività non li dichiara risolti.
+Prima di utenti e pagamenti reali restano le [prove T016 relative a D16/D31](flows/pilot-obligations.md), conservazione dei dati, backup con ripristino provato, monitoraggio/alert e supporto. Sono requisiti di esercizio ancora aperti; questa attività non li dichiara risolti.
 
 ## Come mantenere il punto zero
 

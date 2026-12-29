@@ -28,7 +28,7 @@ test("profilo abbonamento: recupero risposta persa, sconto canonico, disdetta e 
     expect((await quote()).subtotalCents).toBe(800);
     // Keep an old read visible until the customer explicitly recovers the lost command response.
     let allowCurrentRead = false;
-    await page.route("**/stores/roma/customer-membership", async route => {
+    await page.route("**/stores/roma/customer-membership?expectedActorId=alice", async route => {
       if (!allowCurrentRead && route.request().method() === "GET") await route.fulfill({ status: 200, contentType: "application/json", body: "null" });
       else await route.continue();
     });
@@ -48,11 +48,36 @@ test("profilo abbonamento: recupero risposta persa, sconto canonico, disdetta e 
     await expect(panel.getByText("Attivo", { exact: true })).toBeVisible();
     allowCurrentRead = true;
     expect((await quote())).toMatchObject({ subtotalCents: 640, promotions: { membership: { name: "Piano configurato nel test", discountCents: 160 } } });
-    const membershipResponse = await page.request.get(`${base}/stores/roma/customer-membership`);
+    const membershipResponse = await page.request.get(`${base}/stores/roma/customer-membership?expectedActorId=alice`);
     const membership = await membershipResponse.json() as CustomerMembership;
     const list = await operator.request.get(`${base}/stores/roma/customer-memberships/admin`);
     expect((await list.json() as (CustomerMembership & { customerId: string })[]).filter(item => item.customerId === "alice")).toHaveLength(1);
     await page.reload(); await page.locator("#abbonamento > summary").click();
+    await expect(panel.getByText("Attivo", { exact: true })).toBeVisible();
+    await panel.getByRole("button", { name: "Recedere dal contratto qui" }).click();
+    await expect(panel.getByLabel("Nome e cognome")).toHaveValue(/.+/);
+    await panel.getByRole("button", { name: "Indietro", exact: true }).click();
+    const notices = `${base}/stores/roma/customer-withdrawals/admin`;
+    expect(await (await operator.request.get(notices)).json()).toEqual([]);
+    const endpoint = `${base}/stores/roma/customer-membership/${membership.id}/withdraw`;
+    const command = { expectedActorId: "alice", name: "Alice", channel: "profile", confirm: true };
+    for (const data of [{ ...command, confirm: false }, { ...command, customerId: "alice" }, { ...command, channel: null }]) {
+      expect((await page.request.post(endpoint, { headers: { origin }, data })).status()).toBe(400);
+    }
+    await panel.getByRole("button", { name: "Recedere dal contratto qui" }).click();
+    const download = page.waitForEvent("download");
+    await panel.getByRole("button", { name: "Conferma recesso" }).click();
+    await expect(panel.getByText("Dichiarazione di recesso ricevuta", { exact: true })).toBeVisible();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("ricevuta-recesso.txt");
+    const receipt = await (await file.createReadStream()).toArray();
+    const content = Buffer.concat(receipt).toString("utf8");
+    expect(content).toContain(membership.id);
+    expect(content).toContain("dichiaro di recedere");
+    expect(await (await operator.request.get(notices)).json()).toEqual([expect.objectContaining({ text: content, customerId: "alice" })]);
+    expect((await page.request.get(notices)).status()).toBe(403);
+    await page.reload(); await page.locator("#abbonamento > summary").click();
+    await expect(panel.getByRole("link", { name: "Scarica ricevuta di recesso" })).toBeVisible();
     await expect(panel.getByText("Attivo", { exact: true })).toBeVisible();
     page.once("dialog", dialog => { void dialog.accept(); });
     await panel.getByRole("button", { name: "Disdici rinnovo", exact: true }).click();
@@ -65,6 +90,10 @@ test("profilo abbonamento: recupero risposta persa, sconto canonico, disdetta e 
     expect((await quote()).subtotalCents).toBe(800);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: "test-results/checkout-profile/membership-profile-390.png", fullPage: true });
+    await context.addCookies([{ name: "pizzaos-e2e-actor", value: "bob", url: origin }]);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(panel.getByText("Account cambiato. Ricarica il profilo.")).toBeVisible();
+    await expect(panel.getByText("Rimborsato", { exact: true })).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally { await operator.close(); }
 });

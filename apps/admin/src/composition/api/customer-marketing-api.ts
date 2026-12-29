@@ -55,6 +55,7 @@ export function createCustomerPlansAdminApi(): CustomerPlansAdminApi {
     plans: store => request(store, "customer-plans/admin"),
     savePlan: (store, input) => request(store, "customer-plans/admin", "PUT", input),
     publish: (store, plan, revision) => request(store, `customer-plans/${id(plan)}/publish`, "POST", { revision }),
+    withdrawalNotices: store => request(store, "customer-withdrawals/admin"),
     memberships: store => request(store, "customer-memberships/admin"),
     refund: (store, membership, requestId) => request(store, `customer-memberships/${id(membership)}/refund`, "POST", { requestId })
   };

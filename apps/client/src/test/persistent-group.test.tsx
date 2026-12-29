@@ -72,6 +72,22 @@ describe("carrello condiviso persistente", () => {
     await waitFor(() => expect(api.replaceLines).toHaveBeenCalledWith("group", expect.objectContaining({ expectedPrices: [800] })));
   });
 
+  it("richiede la presa visione PizzaOS al titolare prima del nuovo ordine di gruppo", async () => {
+    const { api, individualApi } = ports();
+    const documents = { termsVersion: "1", privacyVersion: "2", registration: false, termsAccepted: true, privacyRead: false };
+    const session = await individualApi.session();
+    individualApi.session = async () => ({ ...session, documents });
+    individualApi.confirmDocuments = vi.fn(async () => ({ ...documents, privacyRead: true }));
+    render(<PersistentGroupScreen contactApi={savedCustomerContact} api={api} individualApi={individualApi} groupId="group" view="checkout" />);
+    const check = await screen.findByRole("checkbox", { name: /Ho preso visione/ });
+    const confirm = await screen.findByRole<HTMLButtonElement>("button", { name: "Conferma e invia ordine" });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(check);
+    fireEvent.click(screen.getByRole("button", { name: "Conferma documenti" }));
+    await waitFor(() => expect(confirm.disabled).toBe(false));
+    expect(api.checkout).not.toHaveBeenCalled();
+  });
+
   it("aggiorna il timer del gruppo da una rilettura senza fascia o comandi di proroga", async () => {
     const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
     const extendedAt = new Date(Date.parse(expiresAt) + 5 * 60_000).toISOString();

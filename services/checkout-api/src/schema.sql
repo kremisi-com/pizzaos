@@ -121,11 +121,27 @@ create table if not exists verification_token (
 );
 -- Start the inactivity clock conservatively for accounts without reliable history.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS adult_declared_at timestamptz;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS customer_registration_started boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS customer_document_evidence (
+  user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  action text NOT NULL CHECK (action IN ('terms_accepted', 'privacy_read')),
+  version text NOT NULL,
+  recorded_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+  PRIMARY KEY (user_id, action, version)
+);
 CREATE TABLE IF NOT EXISTS customer_retention (
   user_id integer PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   active_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   warning_id uuid, warned_at timestamptz, held boolean NOT NULL DEFAULT false
 );
+CREATE TABLE IF NOT EXISTS customer_privacy_requests (
+  id uuid PRIMARY KEY, user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  store_id text, kind text NOT NULL CHECK (kind IN ('erase','assistance')),
+  status text NOT NULL CHECK (status IN ('queued','waiting','review','done')),
+  reason text, created_at timestamptz NOT NULL DEFAULT now(), checked_at timestamptz,
+  aliases uuid[] NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS customer_privacy_owner ON customer_privacy_requests(user_id,store_id,status);
 INSERT INTO customer_retention(user_id) SELECT id FROM users ON CONFLICT DO NOTHING;
 CREATE OR REPLACE FUNCTION record_customer_activity() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
@@ -326,6 +342,33 @@ DO $$ BEGIN
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS pizzaos_registration_legacy_owner ON pizzaos_restaurant_onboarding(owner_id) WHERE commercial IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS pizzaos_trial_location ON pizzaos_restaurant_onboarding(trial_location) WHERE trial_location IS NOT NULL;
+CREATE TABLE IF NOT EXISTS pizzaos_agreement_editions (
+  edition integer PRIMARY KEY,
+  digest text NOT NULL,
+  documents jsonb NOT NULL,
+  announced_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  announced_by text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pizzaos_agreement_receipts (
+  id text PRIMARY KEY,
+  registration_id text NOT NULL REFERENCES pizzaos_restaurant_onboarding(id),
+  edition integer NOT NULL REFERENCES pizzaos_agreement_editions(edition),
+  actor_id text NOT NULL,
+  email text NOT NULL,
+  full_name text NOT NULL,
+  restaurant text NOT NULL,
+  capacity text NOT NULL CHECK (capacity IN ('owner','representative')),
+  conditions_accepted boolean NOT NULL CHECK (conditions_accepted),
+  processing_accepted boolean NOT NULL CHECK (processing_accepted),
+  privacy_read boolean NOT NULL CHECK (privacy_read),
+  accepted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  UNIQUE(registration_id,edition,actor_id)
+);
+CREATE TABLE IF NOT EXISTS pizzaos_agreement_checks (
+  receipt_id text PRIMARY KEY REFERENCES pizzaos_agreement_receipts(id),
+  checked_by text NOT NULL,
+  checked_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
 CREATE TABLE IF NOT EXISTS pizzaos_restaurant_invoices (
   id text PRIMARY KEY,
   registration_id text NOT NULL REFERENCES pizzaos_restaurant_onboarding(id),

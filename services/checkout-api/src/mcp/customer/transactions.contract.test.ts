@@ -22,7 +22,8 @@ afterEach(async () => { vi.useRealTimers(); for (const dispose of close.splice(0
 async function setup(mode: "pickup" | "delivery" = "pickup") {
   vi.setSystemTime(new Date("2030-01-01T12:00:00Z"));
   const payments = new TestPayments();
-  const service = createOrderingService({ repository: memoryRepository(), payments, superadminEmails: [root.email],
+  const documents = { termsVersion: "1", privacyVersion: "1", registration: false, termsAccepted: true, privacyRead: true };
+  const service = createOrderingService({ customerDocuments: { read: async () => documents }, repository: memoryRepository(), payments, superadminEmails: [root.email],
     now: () => new Date("2030-01-01T12:00:00Z") });
   const saved = await service.saveStore(root, { ...store(storeId), orderingSubdomain: "sede-a" });
   const workspace = await service.menu.workspace(root, storeId);
@@ -56,7 +57,7 @@ async function setup(mode: "pickup" | "delivery" = "pickup") {
     const client = await open({ ...customer, museScopes: scopes });
     return (name: string, args: Record<string, unknown>) => client.callTool({ name, arguments: args });
   }
-  return { payments, service, contacts, transactions, connect, open, saved };
+  return { payments, service, contacts, transactions, connect, open, saved, documents };
 }
 
 it("mostra i tredici strumenti in discovery e mantiene il profilo Dot autenticato", async () => {
@@ -67,6 +68,30 @@ it("mostra i tredici strumenti in discovery e mantiene il profilo Dot autenticat
   expect(discovery).toHaveLength(13);
   expect(await names({ ...customer, museScopes: customerScopes })).toEqual(discovery);
   expect(await names(customer)).toEqual(["get_menu", "prepare_cart", "search_stores"]);
+});
+
+it("ChatGPT prepara soltanto il carrello e la conferma Muse non accetta documenti", async () => {
+  const { open, connect, documents, payments, service } = await setup();
+  const dot = await open(customer);
+  const muse = await connect(customerScopes);
+  const result = await muse("quote_order", { ...ref, slotId, method: "cash" });
+  const quote = schemas.quote_order.output.parse(result.structuredContent);
+  expect(quote.privacyUrl).toBe("https://client.example.test/privacy/pizzaos.pdf");
+  expect(quote.storePrivacyUrl).toBeUndefined();
+  const input = { ...ref, quoteId: quote.quoteId, totalCents: 800, method: "cash", confirm: true };
+  expect((await dot.callTool({ name: "confirm_order", arguments: input })).isError).toBe(true);
+  documents.termsAccepted = false;
+  expect((await muse("confirm_order", input)).structuredContent).toMatchObject({ code: "documents_required" });
+  expect((await muse("confirm_order", { ...input, termsAccepted: true })).isError).toBe(true);
+  expect(documents.termsAccepted).toBe(false);
+  expect(await service.orders(customer)).toHaveLength(0);
+  expect(payments.creates).toHaveLength(0);
+  documents.termsAccepted = true;
+  const order = schemas.confirm_order.output.parse((await muse("confirm_order", input)).structuredContent);
+  documents.privacyRead = false;
+  expect((await muse("confirm_order", input)).structuredContent).toMatchObject({ orderId: order.orderId });
+  expect((await muse("get_checkout_status", ref)).structuredContent).toMatchObject({ found: true });
+  expect(await service.orders(customer)).toHaveLength(1);
 });
 
 it("limita la concessione ai permessi richiesti senza duplicati", () => {

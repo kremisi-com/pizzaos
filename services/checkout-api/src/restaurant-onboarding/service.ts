@@ -1,3 +1,4 @@
+import { agreementSummaries, restaurantAgreements } from "./agreements";
 import { transferDemo, type TransferAdapter } from "./demo-transfer";
 import { simulateCards } from "../restaurant-order-access";
 import { inviteToConnect, invitationView } from "./connect-invitation";
@@ -69,6 +70,7 @@ function registrationDetails(input: RestaurantRegistrationInput): RestaurantRegi
 }
 
 export function createRestaurantOnboarding(options: {
+  adminOrigin?: string;
   releaseTarget?: ReleaseTarget;
   transfers?: TransferAdapter;
   demoStores?: ReadonlySet<string>;
@@ -102,13 +104,13 @@ export function createRestaurantOnboarding(options: {
     return { ...row, customer_id: row.customer_id };
   }
   function overview(row: RegistrationRow | undefined, store: IndividualStore | undefined, canManage: boolean,
-    invoices: RestaurantInvoice[], now: Date, superadminView: boolean): RestaurantStoreOverview {
+    invoices: RestaurantInvoice[], now: Date, superadminView: boolean, agreements?: RestaurantStoreOverview["agreements"]): RestaurantStoreOverview {
     const terms = row?.commercial;
     const manual = row && terms && terms.method !== "stripe";
     const status = manual ? commercialStatus(row, now)
       : row?.first_failure_at && row.billing_allowed_until && row.paid_initial ? row.billing_allowed_until > now ? "grace" : "suspended"
       : row ? billingStatus(billingState(row), now) : null;
-    const publication = restaurantPublication(row, store, options.orderingDomain, now);
+    const publication = restaurantPublication(row, store, options.orderingDomain, now, agreements);
     return {
       ...(store && simulateCards(options.demoStores, store.id, row) ? { simulatedCard: true } : {}),
       storeId: store?.id ?? null, registrationId: row?.id ?? null,
@@ -125,6 +127,7 @@ export function createRestaurantOnboarding(options: {
       graceEndsAt: canManage && (row?.first_failure_at || status === "grace" || status === "suspended") ? iso(row?.billing_allowed_until) : null,
       publishedAt: iso(row?.published_at), subdomain: store?.orderingSubdomain ?? null, canManage,
       canPublish: publication.status === "ready",
+      ...(canManage && agreements ? { agreements } : {}),
       ...(superadminView && row && store && configuration ? { connectInvitation: invitationView(row) } : {}),
       ...(superadminView ? { publication, canStartExistingGrowCheckout: Boolean(configuration
         && row?.adopting_existing_store && row.provisioned && !row.paid_initial) } : {}),
@@ -138,12 +141,15 @@ export function createRestaurantOnboarding(options: {
     const canManage = Boolean(session.superadmin || row?.owner_id === actor.id);
     const invoices = row && canManage ? (await listInvoices(pool, row.id)).map(value => value.document) : [];
     return {
-      ...overview(row, store, canManage, invoices, new Date(), session.superadmin),
+      ...overview(row, store, canManage, invoices, new Date(), session.superadmin,
+        row && (await agreementSummaries(pool, actor, storeId)).get(storeId)),
       canManageBilling: Boolean(configuration && row?.provisioned && row.paid_initial
         && row.customer_id && row.subscription_id && row.owner_id === actor.id)
     };
   }
   const port: RestaurantOnboardingPort = {
+    ...restaurantAgreements(pool, options.adminOrigin ?? configuration?.adminOrigin, superadmin, isSuper,
+      async (actor, storeId) => (await ordering.session(actor)).storeIds.includes(storeId)),
     async transfer(actor, demoId, input) {
       superadmin(actor);
       return transferDemo(transfers, actor.id, demoId, input);
@@ -256,11 +262,11 @@ export function createRestaurantOnboarding(options: {
       superadmin(actor);
       const now = new Date();
       const { from, to } = rangeOf(range, now);
-      const [registrations, stores, documents, visibility] = await Promise.all([
+      const [registrations, stores, documents, visibility, agreements] = await Promise.all([
         pool.query<RegistrationRow>("SELECT * FROM pizzaos_restaurant_onboarding ORDER BY created_at DESC"),
         ordering.stores(actor), listInvoices(pool),
         readOrdering(repository, state => new Map(Object.values(state.stores).map(store => [store.id, store.siteVisibility ?? initialVisibility])),
-          { kind: "identity", operation: "session", actorId: actor.id, superadmin: true })
+          { kind: "identity", operation: "session", actorId: actor.id, superadmin: true }), agreementSummaries(pool, actor)
       ]);
       const invoices = new Map<string, RestaurantInvoice[]>();
       let collectedCents = 0;
@@ -277,7 +283,7 @@ export function createRestaurantOnboarding(options: {
       const restaurants = registrations.rows.map(row => {
         const store = row.provisioned ? storeById.get(row.store_id) : undefined;
         storeById.delete(row.store_id);
-        return overview(row, store, true, invoices.get(row.id) ?? [], now, true);
+        return overview(row, store, true, invoices.get(row.id) ?? [], now, true, agreements.get(row.store_id));
       });
       for (const store of storeById.values()) restaurants.push(overview(undefined, store, true, [], now, true));
       const renewThrough = new Date(now.getTime() + 30 * 86400000);
@@ -360,7 +366,7 @@ export function createRestaurantOnboarding(options: {
       await billing.renewal(storeId, input, isSuper(actor) ? undefined : actor.id);
       return storeView(actor, storeId);
     },
-    async publish(actor, storeId, subdomain) {
+    async publish(actor, storeId, subdomain, agreementApproval) {
       superadmin(actor);
       if (!options.orderingDomain || !isOrderingSubdomain(subdomain)) throw new OrderingError("invalid_input", "Sottodominio non valido o non disponibile.");
       try {
@@ -371,7 +377,7 @@ export function createRestaurantOnboarding(options: {
           if (store.orderingSubdomain) throw new OrderingError("revision_conflict", "La sede ha già un sottodominio.");
           store.orderingSubdomain = subdomain;
           store.acceptingOrders = false;
-        }, { kind: "store", operation: "save", storeId, actorId: actor.id, actorEmail: actor.email, restaurantOnboarding: "publish" });
+        }, { kind: "store", operation: "save", storeId, actorId: actor.id, actorEmail: actor.email, restaurantOnboarding: "publish", agreementApproval });
       } catch (error) {
         if (error && typeof error === "object" && "code" in error && error.code === "23505") {
           throw new OrderingError("revision_conflict", "Il sottodominio è già in uso.");

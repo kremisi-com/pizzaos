@@ -1,0 +1,10 @@
+.content { overflow-wrap: anywhere; margin-block: 16px; }
+.content summary { cursor: pointer; font-weight: 650; padding-block: 12px; }
+.fields, .documents { display: grid; min-width: 0; gap: 16px; margin: 0; border: 0; padding: 0; }
+.fields > button { justify-self: start; }
+.fields select { display: block; margin-top: 8px; padding: 10px; font: inherit; max-width: 100%; }
+.document { padding: 0 16px 16px; border: 1px solid var(--pizzaos-color-border); border-radius: 12px; }
+.document iframe { display: block; width: 100%; height: 55vh; border: 0; background: white; }
+.document label, .check { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; cursor: pointer; }
+.document input, .check input { flex: 0 0 18px; width: 18px; height: 18px; margin: 2px 0; }
+.document small { display: block; margin-block: 12px; }

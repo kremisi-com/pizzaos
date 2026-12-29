@@ -1,5 +1,7 @@
 "use client";
 
+import { createCustomerEngagementApi } from "./api/customer-profile-api";
+import { ProfileCommunications } from "../features/customer-profile";
 import type { GroupOrderingApi, IndividualApi, IndividualOrder } from "@pizzaos/domain";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Button } from "@pizzaos/ui";
@@ -81,12 +83,15 @@ function ExistingOrderPayment({ api, order, onChanged }: { api: IndividualApi; o
 
 export function CustomerOrdersShell({ followOnly = false }: { followOnly?: boolean }) {
   const api = useMemo(() => createIndividualApi(), []);
+  const engagement = useMemo(() => createCustomerEngagementApi(), []);
   const pushApi = useMemo(() => createOrderPushApi(), []);
   const trackingApi = useMemo(() => createCustomerDeliveryTrackingApi(), []);
   const tipApi = useMemo(() => createCustomerTipApi(), []);
   const groups = useMemo(() => createGroupOrderingApi(), []);
   const updates = useCustomerOrderUpdates();
   return <OperationalOrdersScreen api={api} pushApi={followOnly ? undefined : pushApi} trackingApi={trackingApi} tipApi={tipApi} {...updates}
+    renderPreferences={followOnly ? undefined : (customerId, store) => <ProfileCommunications createMarketingPush={createOrderPushApi} key={JSON.stringify([customerId, store.id])}
+      invitation customerId={customerId} api={engagement} storeId={store.id} storeName={store.name} refreshVersion={updates.refreshVersion} />}
     onReorder={followOnly ? undefined : order => reorderCustomerOrder(api, localStorage, order, groups)}
     renderPaymentRecovery={followOnly ? (order, onChanged) => <ExistingOrderPayment api={api} order={order} onChanged={onChanged} /> : undefined}
     renderAdditions={followOnly ? undefined : order => <CustomerOrderAdditions api={api} groups={groups} order={order} />} />;

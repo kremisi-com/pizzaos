@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { CustomerAccountProfile, CustomerCampaign, CustomerClassificationWorkspace, CustomerMarketingAutomationConfiguration, CustomerPlan, IndividualCart, PromotionConfiguration } from "@pizzaos/domain";
+import type { StoreMarketingPreferences, CustomerCampaign, CustomerClassificationWorkspace, CustomerMarketingAutomationConfiguration, CustomerPlan, IndividualCart, PromotionConfiguration } from "@pizzaos/domain";
 
 const origin = process.env.PIZZAOS_E2E_ADMIN_URL ?? "http://127.0.0.1:4052";
 const endpoint = (path: string) => `${origin}/api/pilot/v1/pilot${path}`;
@@ -13,12 +13,10 @@ test("marketing operativo: clienti, coupon, campagne, compleanno e pubblicazione
   page.setDefaultTimeout(20_000);
   page.on("dialog", dialog => { void dialog.accept(); });
   try {
-    const profileResponse = await customer.request.get(endpoint("/customer-profile"));
-    expect(profileResponse.ok()).toBe(true);
-    const profile = await profileResponse.json() as CustomerAccountProfile;
-    const birthResponse = await customer.request.patch(endpoint("/customer-profile"), { headers: { origin }, data: { birthDate: { expected: profile.birthDate, value: "28/02" }, birthdayStores: { expected: profile.birthdayStores ?? [], value: ["roma"] } } });
-    expect(birthResponse.ok(), `${birthResponse.status()} ${await birthResponse.text()}`).toBe(true);
-    const preferencesResponse = await customer.request.patch(endpoint("/stores/roma/customer-communications"), { headers: { origin }, data: { email: { expected: false, value: true } } });
+    const preferencesResponse = await customer.request.patch(endpoint("/stores/roma/customer-communications"), { headers: { origin }, data: {
+      version: 1, revision: 0, customerId: "alice", storeId: "roma",
+      birthday: { expected: null, value: { consent: true, dayMonth: "28/02" } }, email: { expected: false, value: true }
+    } });
     expect(preferencesResponse.ok(), `${preferencesResponse.status()} ${await preferencesResponse.text()}`).toBe(true);
     const cart: IndividualCart = { storeId: "roma", mode: "pickup", slotId: null, notes: "", lines: [{ productId: "pizza", quantity: 1, notes: "", optionIds: [] }] };
     const quote = await customer.request.post(endpoint("/quote"), { headers: { origin }, data: { cart } });
@@ -120,7 +118,7 @@ test("marketing operativo: clienti, coupon, campagne, compleanno e pubblicazione
     }).toMatchObject({ blacklist: true, goldenlist: true, tagIds: [expect.any(String)] });
     await page.getByLabel("Compleanno (GG/MM)", { exact: true }).fill("01/03");
     await page.getByRole("button", { name: "Conferma correzione", exact: true }).click();
-    await expect.poll(async () => ((await (await customer.request.get(endpoint("/customer-profile"))).json()) as CustomerAccountProfile).birthDate).toBe("01/03");
+    await expect.poll(async () => ((await (await customer.request.get(endpoint("/stores/roma/customer-communications"))).json()) as StoreMarketingPreferences).birthday?.dayMonth).toBe("01/03");
     await page.getByLabel("Coupon da assegnare al cliente", { exact: true }).selectOption(coupon!.id);
     await page.getByRole("button", { name: "Assegna coupon", exact: true }).click();
     await expect.poll(async () => {

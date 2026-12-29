@@ -48,7 +48,7 @@ it("conserva tag e regole per sede in transazioni concorrenti e aggiorna la dire
   await pools[0].query("INSERT INTO users(id,name,email) VALUES($1,$2,$3)", [alice.id, alice.name, alice.email]);
   const preferences = createPostgresEngagementRepository(pools[0]);
   const key = JSON.stringify(["store-a", alice.id]);
-  const initial = { storeId: "store-a", customerId: alice.id, preferences: { email: false, push: false } };
+  const initial = { storeId: "store-a", customerId: alice.id, version: 1, preferences: { email: false, push: false } };
   await preferences.transact("preferences", key, initial, row => { row.preferences.email = true; });
   const a = first.customerClassification!;
   const b = second.customerClassification!;

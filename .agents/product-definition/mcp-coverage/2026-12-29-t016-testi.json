@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "T016 · Termini e informative clienti",
+      "coverage": "deferred",
+      "tools": [],
+      "reason": "Lettura pubblica di contenuti statici nel client. Nessuna raccolta di accettazioni, nessuna nuova operazione o autorizzazione via assistente.",
+      "changes": [
+        {
+          "path": "apps/client/app/termini/page.tsx",
+          "digest": "ced8cf79b8bba60a2b7d75f0a0d03963cb8d8b8cc87b596b471cdd82352112a0"
+        }
+      ]
+    }
+  ]
+}

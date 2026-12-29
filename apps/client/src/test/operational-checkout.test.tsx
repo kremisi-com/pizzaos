@@ -101,6 +101,40 @@ describe("checkout operativo con verifica implicita", () => {
   beforeEach(() => { cleanupDom(); window.localStorage.clear(); vi.clearAllMocks(); });
   afterEach(() => cleanupDom());
 
+  it("rinnova solo i termini prima di un nuovo ordine, senza invio implicito", async () => {
+    const fake = checkoutFixture();
+    const documents = { termsVersion: "2", privacyVersion: "1", registration: false, termsAccepted: false, privacyRead: true };
+    const session = await fake.api.session();
+    fake.api.session = async () => ({ ...session, documents });
+    fake.api.confirmDocuments = vi.fn(async () => ({ ...documents, termsAccepted: true }));
+    await openCheckout(fake);
+    await domScreen.findAllByText("Totale", { exact: true });
+    expect(confirmButton().disabled).toBe(true);
+    expect(domScreen.queryByRole("checkbox", { name: /Ho preso visione/ })).toBeNull();
+    domFireEvent.click(domScreen.getByRole("checkbox", { name: /Accetto/ }));
+    domFireEvent.click(domScreen.getByRole("button", { name: "Conferma documenti" }));
+    await ready();
+    expect(fake.api.confirmDocuments).toHaveBeenCalledWith({ expectedCustomerId: "cliente", termsVersion: "2",
+      privacyVersion: "1", termsAccepted: true });
+    expect(fake.checkout).not.toHaveBeenCalled();
+    domFireEvent.click(confirmButton());
+    await domWaitFor(() => expect(fake.checkout).toHaveBeenCalledTimes(1));
+  });
+
+  it("rilegge la versione dopo un cambio sostanziale tra verifica e invio", async () => {
+    const fake = checkoutFixture();
+    const session = await fake.api.session();
+    fake.api.session = vi.fn().mockResolvedValueOnce(session).mockResolvedValue({ ...session,
+      documents: { termsVersion: "2", privacyVersion: "1", registration: false, termsAccepted: false, privacyRead: true } });
+    fake.checkout.mockRejectedValueOnce(Object.assign(new Error("Conferma i documenti."), { code: "documents_required" }));
+    await openCheckout(fake); await ready();
+    domFireEvent.click(confirmButton());
+    expect(await domScreen.findByRole("checkbox", { name: /Accetto/ })).toHaveProperty("checked", false);
+    expect(confirmButton().disabled).toBe(true);
+    expect(fake.checkout).toHaveBeenCalledTimes(1);
+    expect(domScreen.queryByRole("button", { name: /Recupera tentativo/ })).toBeNull();
+  });
+
   it("mostra l’informativa della sede per il carrello del pilota", async () => {
     const fake = checkoutFixture();
     fake.state.catalog.id = "verifica-online";

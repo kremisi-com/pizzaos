@@ -74,7 +74,7 @@ async function setup(published = true, adoption = false, cashAllowed?: boolean) 
       legacy.menu = { id: "menu-legacy", name: "Menu", sections: [{ id: "pizzas", name: "Pizze", productIds: ["pizza"] }] };
     }
     const snapshot: OrderingState = {
-      stores: { managed, legacy }, orders: {}, memberships: adoption ? [{ storeId: legacy.id, email: legacyOwner.email }] : [],
+      stores: { managed, legacy }, orders: {}, memberships: adoption ? [{ storeId: legacy.id, email: legacyOwner.email }] : [{ storeId: managed.id, email: "owner@example.test" }],
       idempotency: {}, events: [], cursor: 0
     };
     await writer.query("INSERT INTO individual_ordering_state(id,snapshot) VALUES(1,$1)", [JSON.stringify(snapshot)]);
@@ -114,7 +114,96 @@ async function setup(published = true, adoption = false, cashAllowed?: boolean) 
   } catch (error) { await close(); throw error; }
 }
 
+async function accepted(pool: Pool) {
+  await pool.query(`INSERT INTO pizzaos_agreement_editions(edition,digest,documents,announced_by)
+    VALUES(1,'fixture','{}','owner')`);
+  await pool.query(`INSERT INTO pizzaos_agreement_receipts(id,registration_id,edition,actor_id,email,full_name,restaurant,capacity,conditions_accepted,processing_accepted,privacy_read)
+    VALUES('receipt','reg',1,'owner','owner@example.test','Mario Rossi','Pizzeria','owner',true,true,true)`);
+  return { receiptId: "receipt", checkedRegister: true } as const;
+}
+
 describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout: 45000 }, () => {
+  it("verifica i documenti, conserva le conferme e segnala la scadenza senza oscurare la sede", async () => {
+    const fixture = await setup(false);
+    const owner = customer("owner");
+    let content = "Originale";
+    const documents = vi.spyOn(globalThis, "fetch").mockImplementation(async path => {
+      expect(String(path)).toMatch(/^https:\/\/admin\.example\.test\/accordi\/(trattamento|condizioni|privacy)\.html$/);
+      return new Response(`<html>${path} ${content}</html>`, { headers: { "content-type": "text/html" } });
+    });
+    try {
+      const open = (pool: Pool) => createRestaurantOnboarding({
+        pool, stripe: fixture.stripe as unknown as Stripe, repository: fixture.repository(pool), ordering: fixture.runtime(pool),
+        superadminEmails: [operator.email], orderingDomain: "example.test", adminOrigin: "https://admin.example.test"
+      }).port;
+      const port = open(fixture.writer);
+      const other = open(fixture.other);
+      const page = await port.agreements(owner, "managed");
+      expect(page.summary).toMatchObject({ canSign: true, receipt: null });
+      expect(page.current.documents.condizioni.html).toContain("Originale");
+      const input = { expected: page.expected, capacity: "representative", conditions: true, processing: true, privacyRead: true } as const;
+      await expect(port.agreements(legacyOwner, "managed")).rejects.toMatchObject({ code: "forbidden" });
+      await expect(port.agreementNotice(owner)).rejects.toMatchObject({ code: "forbidden" });
+      for (const actor of [operator, legacyOwner, { ...owner, id: "another" }, { ...owner, email: operator.email }]) {
+        await expect(port.acceptAgreements(actor, "managed", input)).rejects.toMatchObject({ code: "forbidden" });
+      }
+      content = "Cambiato";
+      await expect(port.acceptAgreements(owner, "managed", input)).rejects.toMatchObject({ code: "revision_conflict" });
+      expect((await fixture.writer.query("SELECT * FROM pizzaos_agreement_editions")).rowCount).toBe(0);
+      content = "Originale";
+      const [a, b] = await Promise.all([port.acceptAgreements(owner, "managed", input), other.acceptAgreements(owner, "managed", input)]);
+      const proof = a.summary.receipt!;
+      expect(proof).toMatchObject({ fullName: "Mario Rossi", restaurant: "Pizzeria", email: owner.email, capacity: "representative" });
+      expect(b.summary.receipt).toEqual(proof);
+      expect(b.history).toHaveLength(1);
+      await expect(port.acceptAgreements(owner, "managed", { ...input, capacity: "owner" })).rejects.toMatchObject({ code: "revision_conflict" });
+      const approval = { receiptId: proof.id, checkedRegister: true } as const;
+      await fixture.writer.query("UPDATE pizzaos_restaurant_onboarding SET owner_id='other'");
+      await expect(port.publish(operator, "managed", "forno", approval)).rejects.toMatchObject({ code: "revision_conflict" });
+      await fixture.writer.query("UPDATE pizzaos_restaurant_onboarding SET owner_id='owner'");
+      const published = await port.publish(operator, "managed", "forno", approval);
+      expect(published.agreements?.receipt?.checkedAt).toBeTruthy();
+      content = "Modifica";
+      const preview = await port.agreementNotice(operator);
+      content = "Altra modifica";
+      await expect(port.agreementNotice(operator, preview)).rejects.toMatchObject({ code: "revision_conflict" });
+      content = "Modifica";
+      await port.agreementNotice(operator, preview);
+      await other.agreementNotice(operator, preview);
+      const updated = await port.agreements(owner, "managed");
+      expect(updated.current.documents.condizioni.html).toContain("Modifica");
+      expect(updated.history[0].edition.documents.condizioni.html).toContain("Originale");
+      expect(updated.summary).toMatchObject({ receipt: null, reviewRequired: false });
+      expect(Date.parse(updated.summary.effectiveAt!) - Date.parse(updated.summary.announcedAt!)).toBe(30 * 86400000);
+      await expect(other.acceptAgreements(owner, "managed", input)).rejects.toMatchObject({ code: "revision_conflict" });
+      content = "Successiva";
+      await expect(port.agreementNotice(operator, await port.agreementNotice(operator))).rejects.toMatchObject({ code: "revision_conflict" });
+      // Only the isolated fixture owner can simulate passage of time.
+      await fixture.writer.query("UPDATE pizzaos_restaurant_onboarding SET published_at=clock_timestamp()-interval '740 hours'");
+      await fixture.writer.query("UPDATE pizzaos_agreement_editions SET announced_at=clock_timestamp()-interval '721 hours' WHERE edition=2");
+      expect((await port.platform(operator, {})).restaurants.find(row => row.storeId === "managed")).toMatchObject({
+        publication: { status: "published" }, agreements: { reviewRequired: true, receipt: null }
+      });
+      expect(await findOrderingSite({ domain: "example.test", origins: [], repository: fixture.repository(fixture.other) }, "forno"))
+        .toMatchObject({ storeId: "managed" });
+      const late = await other.acceptAgreements(owner, "managed", { ...input, expected: updated.expected });
+      expect(late.summary.reviewRequired).toBe(true);
+      await port.agreementNotice(operator, await port.agreementNotice(operator));
+      const third = await port.store(operator, "managed");
+      expect(third.agreements).toMatchObject({ reviewRequired: true, receipt: null,
+        missedDeadlines: [{ version: updated.current.version, acceptedAt: expect.any(String) }] });
+      expect(Date.parse(late.summary.receipt!.acceptedAt)).toBeGreaterThan(Date.parse(late.summary.effectiveAt!));
+      await fixture.writer.query("UPDATE pizzaos_restaurant_onboarding SET owner_id='another'");
+      expect((await port.store(operator, "managed")).agreements?.missedDeadlines).toEqual(third.agreements?.missedDeadlines);
+      await fixture.writer.query("UPDATE pizzaos_restaurant_onboarding SET published_at=clock_timestamp()-interval '700 hours'");
+      expect((await port.store(operator, "managed")).agreements?.reviewRequired).toBe(false);
+      await fixture.writer.query("UPDATE pizzaos_restaurant_onboarding SET published_at=NULL");
+      expect((await port.store(operator, "managed")).agreements?.reviewRequired).toBe(false);
+      expect(late.history).toHaveLength(2);
+      expect(late.history[1].receipt.acceptedAt).toBe(proof.acceptedAt);
+    } finally { documents.mockRestore(); await fixture.close(); }
+  });
+
   it.each(["pagamento", "Connect"])("adotta la sede esistente con %s confermato per primo e mantiene gli ordini precedenti", async first => {
     const fixture = await setup(true, true);
     try {
@@ -270,6 +359,11 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
       }).port;
       const platform = open(fixture.writer, domain);
       const secondPlatform = open(fixture.other, domain);
+      const stale = { receiptId: "unverified", checkedRegister: true } as const;
+      expect((await platform.store(operator, "managed")).publication).toEqual({ status: "blocked", blockers: ["agreements"] });
+      await expect(platform.publish(operator, "managed", "forno", stale)).rejects.toMatchObject({ code: "revision_conflict" });
+      const approval = await accepted(fixture.writer);
+      await expect(platform.publish(operator, "managed", "forno", stale)).rejects.toMatchObject({ code: "revision_conflict" });
       const withoutDomain = open(fixture.other);
       const publicSites = { domain, origins: [adminOrigin], repository: fixture.repository(fixture.other) };
       const storeProfile = await fixture.runtime(fixture.writer).catalog("managed", operator);
@@ -299,7 +393,7 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
       ]));
 
       await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=false, connect_status='restricted' WHERE store_id='managed'");
-      await expect(platform.publish(operator, "managed", "forno-scaduto")).rejects.toMatchObject({ code: "revision_conflict" });
+      await expect(platform.publish(operator, "managed", "forno-scaduto", approval)).rejects.toMatchObject({ code: "revision_conflict" });
       expect(await findOrderingSite(publicSites, "forno-scaduto")).toBeNull();
       expect(await platform.store(operator, "managed")).toMatchObject({
         publishedAt: null, subdomain: null, canPublish: false, publication: { status: "blocked", blockers: ["stripe"] }
@@ -308,17 +402,19 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
       expect(await platform.store(operator, "managed")).toMatchObject({
         billingStatus: "ending", canPublish: true, publication: { status: "ready", blockers: [] }
       });
-      await expect(platform.publish(operator, "managed", "forno-occupato")).rejects.toMatchObject({ code: "revision_conflict" });
+      await expect(platform.publish(operator, "managed", "forno-occupato", approval)).rejects.toMatchObject({ code: "revision_conflict" });
       expect(await platform.store(operator, "managed")).toMatchObject({ publishedAt: null, subdomain: null, canPublish: true });
 
       const outcomes = await Promise.allSettled([
-        platform.publish(operator, "managed", "forno-uno"),
-        secondPlatform.publish(operator, "managed", "forno-due")
+        platform.publish(operator, "managed", "forno-uno", approval),
+        secondPlatform.publish(operator, "managed", "forno-due", approval)
       ]);
       const fulfilled = outcomes.filter(outcome => outcome.status === "fulfilled");
       expect(fulfilled).toHaveLength(1);
       expect(outcomes.filter(outcome => outcome.status === "rejected")).toHaveLength(1);
       const publication = fulfilled[0].value;
+      expect((await fixture.writer.query("SELECT receipt_id,checked_by FROM pizzaos_agreement_checks")).rows)
+        .toEqual([{ receipt_id: approval.receiptId, checked_by: operator.id }]);
       expect(publication).toMatchObject({
         storeId: "managed", publishedAt: expect.any(String), canPublish: false, publication: { status: "published", blockers: [] }
       });
@@ -347,10 +443,11 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
         ordering: service, superadminEmails: [operator.email], orderingDomain: "pizzaos.example.test"
       }).port;
       const alice = customer("alice");
-      const publish = () => platform.publish(operator, "managed", "forno");
+      const approval = await accepted(fixture.writer);
+      const publish = () => platform.publish(operator, "managed", "forno", approval);
       await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=false, connect_account_id=NULL, connect_status='not_connected'");
       expect(await platform.store(operator, "managed")).toMatchObject({ canPublish: true });
-      await expect(platform.publish(alice, "managed", "forno")).rejects.toMatchObject({ code: "forbidden" });
+      await expect(platform.publish(alice, "managed", "forno", approval)).rejects.toMatchObject({ code: "forbidden" });
       for (const end of [null, new Date(now.getTime() - 1)]) {
         await fixture.other.query("UPDATE pizzaos_restaurant_onboarding SET period_ends_at=$1", [end]);
         expect(await platform.store(operator, "managed")).toMatchObject({

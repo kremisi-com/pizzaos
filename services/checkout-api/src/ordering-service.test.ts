@@ -117,6 +117,28 @@ async function fixture(configuration = store()) {
   return { service, repository, payments, options, input, submit, setTime: (minutes: number) => { time = origin + minutes * 60_000; } };
 }
 
+it("rejects a new checkout before reserving or charging but keeps existing attempts accessible", async () => {
+  const f = await fixture();
+  const input = await f.input(cart(), "documents", "card");
+  let accepted = false;
+  const service = createOrderingService({ ...f.options, customerDocuments: {
+    read: async id => ({ termsVersion: "2", privacyVersion: "1", registration: false,
+      termsAccepted: id !== alice.id || accepted, privacyRead: true })
+  } });
+  const before = await f.repository.snapshot();
+  await expect(service.checkout(alice, input)).rejects.toMatchObject({ code: "documents_required" });
+  expect(await f.repository.snapshot()).toEqual(before);
+  expect(f.payments.createCalls).toHaveLength(0);
+  accepted = true;
+  const { order } = await service.checkout(alice, input);
+  accepted = false;
+  expect((await service.orders(alice)).map(item => item.id)).toContain(order.id);
+  expect((await service.checkout(alice, input)).order.id).toBe(order.id);
+  expect((await service.reconcile(alice, order.id)).order.id).toBe(order.id);
+  await expect(service.checkout(alice, { ...input, idempotencyKey: "new" })).rejects.toMatchObject({ code: "documents_required" });
+  expect(f.payments.createCalls).toHaveLength(1);
+});
+
 describe("authoritative catalog and quotation", () => {
   it("allows recovery of an existing order but no new use of a delivery point after expiry", async () => {
     const f = await fixture();

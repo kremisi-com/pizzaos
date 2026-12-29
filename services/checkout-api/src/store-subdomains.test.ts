@@ -20,6 +20,13 @@ vi.mock("pg", async importOriginal => {
           const expires = new Date(Date.now() + 29.5 * 24 * 60 * 60 * 1000);
           return { rowCount: 1, rows: [{ sessionToken, userId: sessionToken, expires }] };
         }
+        if (sql.startsWith("SELECT u.customer_registration_started")) {
+          const user = [owner, operator].find(actor => actor.id === args[0]);
+          return { rows: user ? [
+            { started: false, action: "terms_accepted", version: "1" },
+            { started: false, action: "privacy_read", version: "1" }
+          ] : [] };
+        }
         if (sql.startsWith("select * from users")) {
           const user = [owner, operator].find(actor => actor.id === args[0]);
           return user ? { rowCount: 1, rows: [{ ...user, adult_declared_at: new Date() }] } : { rowCount: 0, rows: [] };
@@ -113,6 +120,18 @@ async function fixture() {
 }
 
 describe("sottodomini di ordinazione per sede", () => {
+  it("espone i diritti dell'account e della sede corrente senza aprire richieste per altre sedi", async () => {
+    const { app, save } = await fixture();
+    expect((await save({ ...roma, orderingSubdomain: "lapizzaspeciale" })).statusCode).toBe(200);
+    const url = base + "/customer-privacy";
+    expect((await app.inject({ url: url + "?expectedCustomerId=1", headers: headers(siteOrigin) })).statusCode).toBe(401);
+    const submit = (storeId: string | null) => app.inject({ url, method: "POST", headers: headers(siteOrigin),
+      payload: { kind: "assistance", storeId, expectedCustomerId: "1", requestId: "89afe011-fbad-43e3-bf46-92469455a568" } });
+    expect((await submit(null)).statusCode).toBe(401);
+    expect((await submit("roma")).statusCode).toBe(401);
+    expect((await submit("napoli")).statusCode).toBe(404);
+  });
+
   it("espone i premi personali soltanto nella sede del sottodominio e dopo accesso", async () => {
     const { app, save } = await fixture();
     expect((await save({ ...roma, orderingSubdomain: "lapizzaspeciale" })).statusCode).toBe(200);

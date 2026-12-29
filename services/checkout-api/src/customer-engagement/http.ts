@@ -1,4 +1,4 @@
-import type { CustomerBirthdayCampaign, CustomerCampaignInput, CustomerCommunicationMutation, CustomerFieldChange, CustomerOfMonthMutation, IndividualActor } from "@pizzaos/domain";
+import type { CustomerBirthdayCampaign, CustomerCampaignInput, StoreMarketingCommand, CustomerFieldChange, CustomerOfMonthMutation, IndividualActor } from "@pizzaos/domain";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { CustomerEngagementService } from "./contract";
 import { OrderingError } from "../ordering-service";
@@ -19,10 +19,10 @@ export function registerCustomerEngagementRoutes(app: FastifyInstance, options: 
       else if (request.body !== undefined) exact(request.body, []);
     });
     routes.get<{ Params: { id: string } }>(`${base}/customer-communications`, async request => engagement.preferences(await options.authenticate(request), request.params.id));
-    routes.patch<{ Params: { id: string }; Body: CustomerCommunicationMutation }>(`${base}/customer-communications`, async request => engagement.savePreferences(await options.authenticate(request), request.params.id, request.body));
+    routes.patch<{ Params: { id: string }; Body: StoreMarketingCommand }>(`${base}/customer-communications`, async request => engagement.savePreferences(await options.authenticate(request), request.params.id, request.body));
     routes.get<{ Params: { id: string } }>(`${base}/customer-coupons`, async request => engagement.coupons(await options.authenticate(request), request.params.id));
     routes.get<{ Params: { id: string } }>(`${base}/customers`, async request => engagement.customers(await options.authenticate(request), request.params.id));
-    routes.patch<{ Params: { id: string; customerId: string }; Body: CustomerFieldChange<string | null> }>(`${base}/customers/:customerId/birth-date`, async request => engagement.correctBirthDate(await options.authenticate(request), request.params.id, request.params.customerId, request.body));
+    routes.patch<{ Params: { id: string; customerId: string }; Body: CustomerFieldChange<string | null> & { revision: number } }>(`${base}/customers/:customerId/birth-date`, async request => engagement.correctBirthDate(await options.authenticate(request), request.params.id, request.params.customerId, request.body));
     routes.post<{ Params: { id: string }; Body: { couponId: string; customerId: string; requestId: string } }>(`${base}/customer-coupons/assign`, async (request, reply) => { await engagement.assignCoupon(await options.authenticate(request), request.params.id, request.body.couponId, request.body.customerId, request.body.requestId); return reply.code(204).send(); });
     routes.get<{ Params: { id: string } }>(`${base}/campaigns`, async request => engagement.campaigns(await options.authenticate(request), request.params.id));
     routes.put<{ Params: { id: string }; Body: CustomerCampaignInput }>(`${base}/campaigns`, async request => engagement.saveCampaign(await options.authenticate(request), request.params.id, request.body));

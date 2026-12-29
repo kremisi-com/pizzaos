@@ -1,6 +1,6 @@
 "use client";
 
-import { PrivacyLinks } from "@/features/privacy";
+import { PrivacyLinks, useOrderDocuments } from "@/features/privacy";
 import { PizzaLoading } from "@/features/loading";
 import type { CustomerMembership, IndividualActor, IndividualSession, IndividualStore, LoyaltyWallet } from "@pizzaos/domain";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -9,12 +9,12 @@ import { createFoodPreferencesApi } from "./api/food-preferences-api";
 import { createIndividualApi } from "./api/individual-api";
 import { createPromotionsApi } from "./api/promotions-api";
 import { createStorePromotionsApi } from "./api/store-promotions-api";
-import { createCustomerEngagementApi, createCustomerMembershipApi, createCustomerProfileApi } from "./api/customer-profile-api";
+import { createCustomerPrivacyApi, createCustomerEngagementApi, createCustomerMembershipApi, createCustomerProfileApi } from "./api/customer-profile-api";
 import { createOrderPushApi } from "./api/order-push-api";
 import { createPhoneVerificationApi } from "./api/phone-verification-api";
 import { PromotionWalletPanel } from "../features/promotions";
 import { RIDER_SIMULATION_LABEL, setRiderSimulation, useRiderSimulation } from "../features/orders";
-import { ProfileBilling, ProfileCommunications, ProfileCoupons, ProfileMemberships, ProfileMonthlyOffers, ProfileOrderPush, ProfilePersonal, SaveStatus, useProfileEditor } from "../features/customer-profile";
+import { ProfilePrivacy, WithdrawalAccess, ProfileBilling, ProfileCommunications, ProfileCoupons, ProfileMemberships, ProfileMonthlyOffers, ProfileOrderPush, ProfilePersonal, SaveStatus, useProfileEditor } from "../features/customer-profile";
 import { SignOutButton } from "../features/identity/components/sign-in-screen";
 import { readSharedCartStoreId } from "./shared-cart-bootstrap";
 import { usePilotUpdates } from "./use-pilot-updates";
@@ -42,8 +42,10 @@ function openSection(id: string) {
   const section = document.getElementById(id);
   if (section instanceof HTMLDetailsElement) { section.open = true; section.querySelector("summary")?.focus(); }
 }
-function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
+function AuthenticatedProfile({ actor, session }: { actor: IndividualActor; session: IndividualSession }) {
   const api = useMemo(() => createIndividualApi(), []);
+  const documents = useOrderDocuments(session, api);
+  const privacyApi = useMemo(() => createCustomerPrivacyApi(), []);
   const profileApi = useMemo(() => createCustomerProfileApi(), []);
   const foodApi = useMemo(() => createFoodPreferencesApi(), []);
   const promotionsApi = useMemo(() => createPromotionsApi(), []);
@@ -53,6 +55,7 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
   const pushApi = useMemo(() => createOrderPushApi(), []);
   const verificationApi = useMemo(() => createPhoneVerificationApi(), []);
   const [stores, setStores] = useState<IndividualStore[]>([]); const [storeId, setStoreId] = useState("");
+  const [catalogRead, setCatalogRead] = useState(false);
   const [storeError, setStoreError] = useState(""); const [retry, setRetry] = useState(0);
   const [refreshVersion, setRefreshVersion] = useState(0); const [wallet, setWallet] = useState<LoyaltyWallet | null>(null);
   const [membership, setMembership] = useState<CustomerMembership | null>(null);
@@ -68,7 +71,8 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
       if (!active || !Array.isArray(value)) return;
       const requested = new URLSearchParams(window.location.search).get("sede") ?? readSharedCartStoreId();
       setStores(value); setStoreId(current => value.some(store => store.id === current) ? current : value.find(store => store.id === requested)?.id ?? value[0]?.id ?? ""); setStoreError("");
-    }).catch(() => { if (active) setStoreError("Non è stato possibile caricare la pizzeria. Riprova."); });
+    }).catch(() => { if (active) setStoreError("Non è stato possibile caricare la pizzeria. Riprova."); })
+      .finally(() => { if (active) setCatalogRead(true); });
     return () => { active = false; };
   }, [api, retry, refreshVersion]);
   useEffect(() => { const refresh = () => setRefreshVersion(version => version + 1); window.addEventListener("focus", refresh); return () => window.removeEventListener("focus", refresh); }, []);
@@ -83,13 +87,14 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
       setStoreId(event.target.value); setMembership(null); setWallet(null); setCommunicationsPending(false);
     }}>{stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>}
     <PrivacyLinks storeId={selectedStore?.id} />
+    {documents}
     {storeName && <p className={styles.storeName}>{storeName}</p>}
     {storeError && <><p role="alert">{storeError}</p><button type="button" onClick={() => setRetry(value => value + 1)}>Riprova caricamento pizzeria</button></>}
     {storeId && <div className={styles.summary}>
       <a href="#fedelta" onClick={() => openSection("fedelta")}><span>Saldo punti</span><strong>{selectedWallet?.balancePoints ?? "—"}</strong></a>
       <a href="#abbonamento" onClick={() => openSection("abbonamento")}><span>Abbonamento</span><strong>{membership?.status === "active" ? membership.plan.name : "—"}</strong></a>
     </div>}
-    <ProfileSection id="dati-personali" title="Dati personali" description="Account, telefono e compleanno" icon="user" open><ProfilePersonal storeId={storeId} editor={editor} state={state} verificationApi={verificationApi} registerPhoneVerification={registerPhoneVerification} /></ProfileSection>
+    <ProfileSection id="dati-personali" title="Dati personali" description="Account e telefono" icon="user" open><ProfilePersonal editor={editor} state={state} verificationApi={verificationApi} registerPhoneVerification={registerPhoneVerification} /></ProfileSection>
     {foodApi && <ProfileSection id="preferenze-alimentari" title="Allergeni e preferenze" description="Le tue preferenze alimentari" icon="food"><FoodPreferenceEditor preferences={preferences} /></ProfileSection>}
     {storeId && <>
       <ProfileSection id="fedelta" title="Fedeltà e vantaggi" icon="gift" open>
@@ -98,16 +103,25 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
         {storePromotionsApi.awards && <ProfileMonthlyOffers key={`offers:${storeId}`} readAwards={storePromotionsApi.awards}
           storeId={storeId} timeZone={selectedStore?.timeZone} refreshVersion={refreshVersion} />}
       </ProfileSection>
-      <ProfileSection id="abbonamento" title="Abbonamento" description="Card mensili, benefici e rinnovo" icon="card">
-        <ProfileMemberships key={storeId} api={membershipApi} storeId={storeId} actorId={actor.id} refreshVersion={refreshVersion}
-          stripeAccount={selectedStore?.checkoutCard ?? undefined} acceptingCards={selectedStore?.acceptingCards} onMembership={setMembership} />
-      </ProfileSection>
+    </>}
+    {catalogRead && <ProfileSection id="abbonamento" title="Abbonamento" description="Card mensili, benefici, rinnovo e recesso" icon="card">
+        {storeId && <ProfileMemberships key={storeId} api={membershipApi} storeId={storeId} actorId={actor.id} refreshVersion={refreshVersion}
+          stripeAccount={selectedStore?.checkoutCard ?? undefined} acceptingCards={selectedStore?.acceptingCards}
+          registrationPending={Boolean(documents && session?.documents?.registration)} onMembership={setMembership} />}
+        <WithdrawalAccess api={membershipApi} actorId={actor.id} stores={stores} selectedId={storeId}
+          refreshVersion={refreshVersion} purchaseId={membership?.status === "pending" ? undefined : membership?.id} />
+      </ProfileSection>}
+    {storeId && <>
       <ProfileSection id="comunicazioni" title="Notifiche e comunicazioni" icon="bell">
         <ProfileOrderPush key={`push:${storeId}`} api={pushApi} storeId={storeId} />
-        <ProfileCommunications key={`marketing:${storeId}`} api={engagementApi} storeId={storeId} refreshVersion={refreshVersion} onPending={setCommunicationsPending} />
+        <ProfileCommunications createMarketingPush={createOrderPushApi} customerId={actor.id} storeName={storeName} key={`marketing:${storeId}`} api={engagementApi} storeId={storeId} refreshVersion={refreshVersion} onPending={setCommunicationsPending} />
       </ProfileSection>
     </>}
     <ProfileSection id="fatturazione" title="Dati di fatturazione" description="I dati per i prossimi acquisti" icon="document"><ProfileBilling editor={editor} state={state} /></ProfileSection>
+    <ProfileSection id="privacy" title="Privacy" description="Consulta, esporta o cancella i tuoi dati" icon="lock">
+      <ProfilePrivacy key={storeId} api={privacyApi} customerId={actor.id} storeId={storeId} storeName={storeName}
+        edit={() => openSection("dati-personali")} refresh={() => setRefreshVersion(version => version + 1)} />
+    </ProfileSection>
     <ProfileSection id="accesso" title="Accesso e account" icon="lock" open><p>{actor.email}</p>
       {state.value?.accessMethods?.map(method => <p key={method}>{method === "google" ? "Google" : "Link via email"}</p>)}
       <label className={styles.switchRow}>
@@ -130,7 +144,7 @@ export function FoodProfileShell() {
   return <main className={styles.page}><a className={styles.back} href="/ordina#il-menu">← Torna al menu</a><h1>Profilo</h1>
     {error ? <><p role="alert">Non è stato possibile caricare il profilo.</p><button type="button" onClick={() => setRetry(value => value + 1)}>Riprova caricamento profilo</button></>
       : !session ? <PizzaLoading label="Caricamento del profilo…" />
-      : !session.actor ? <a href="/accesso">Accedi per salvare le preferenze</a>
-      : <AuthenticatedProfile key={session.actor.id} actor={session.actor} />}
+      : !session.actor ? <a href="/accesso?ritorno=%2Fordina%2Fprofilo">Accedi per salvare le preferenze</a>
+      : <AuthenticatedProfile key={session.actor.id} actor={session.actor} session={session} />}
   </main>;
 }

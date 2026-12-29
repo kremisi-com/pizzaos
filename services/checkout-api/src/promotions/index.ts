@@ -123,7 +123,7 @@ function pricing(state: State, cart: IndividualCart, quote: IndividualQuote, use
   const eligibleMinimumSubtotal = quote.lines.reduce((sum, line) => sum + (line.promotion?.originalUnitCents ?? line.unitCents) * line.quantity, 0);
   const selected = selection.couponCodes.map(code => {
     const coupon = coupons(state, cart.storeId).find(item => item.code === code);
-    if (coupon?.customerIds?.length && !coupon.customerIds.includes(customer.id)) fail("coupon_unavailable", "Il coupon non è disponibile per questo account.");
+    if (coupon?.customerIds?.length && (!coupon.customerIds.includes(customer.id) || scopedBenefits(state, cart.storeId)?.erasurePending)) fail("coupon_unavailable", "Il coupon non è disponibile per questo account.");
     if (!coupon || !coupon.active || (coupon.startsAt && Date.parse(coupon.startsAt) > now.getTime()) || (coupon.endsAt && Date.parse(coupon.endsAt) <= now.getTime()) || eligibleMinimumSubtotal < coupon.minimumCents) fail("coupon_unavailable", "Coupon non disponibile per questo carrello.");
     const global = usage(state, cart.storeId, coupon.id); const personal = usage(state, cart.storeId, coupon.id, customer.id);
     if ((coupon.globalLimit !== null && global.reserved + global.consumed >= coupon.globalLimit) || (coupon.perCustomerLimit !== null && personal.reserved + personal.consumed >= coupon.perCustomerLimit)) fail("coupon_limit_reached", "Il limite di utilizzo del coupon è stato raggiunto.");

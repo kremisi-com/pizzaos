@@ -52,7 +52,7 @@ const customerRoutes = new Set([
   `GET ${pilot}/ordering-site`, `GET ${pilot}/session`, `GET ${pilot}/stores`,
   `GET ${pilot}/orders`,
   `GET ${pilot}/food-preferences`, `PUT ${pilot}/food-preferences`
-  , `GET ${pilot}/customer-contact`, `PUT ${pilot}/customer-contact`
+  , `GET ${pilot}/customer-contact`, `PUT ${pilot}/customer-contact`, `PUT ${pilot}/customer-documents`
   , `GET ${pilot}/customer-profile`, `PATCH ${pilot}/customer-profile`
   , `POST ${pilot}/phone-verifications`, `GET ${pilot}/phone-verifications/:id`, `POST ${pilot}/phone-verifications/:id/check`
   , `POST ${pilot}/realtime/subscriptions`
@@ -71,11 +71,16 @@ const groupRoutes = new Set([
   `POST ${pilot}/groups/:id/quote`, `POST ${pilot}/groups/:id/checkout`, `POST ${pilot}/groups/:id/recover`,
   `POST ${pilot}/groups/:id/prices`, `POST ${pilot}/groups/:id/transfer`
 ]);
+const withdrawalSites = new WeakMap<FastifyRequest, string>();
+export function assignedWithdrawalStore(request: FastifyRequest) { return withdrawalSites.get(request); }
+
 const hiddenSiteRoutes = new Set([
+  `GET ${pilot}/customer-withdrawal-stores`,
+  `GET ${pilot}/stores/:id/customer-withdrawals`, `POST ${pilot}/stores/:id/customer-membership/:membershipId/withdraw`,
   `GET ${pilot}/ordering-site`, `GET ${pilot}/session`, `GET ${pilot}/orders`,
   `GET ${pilot}/orders/:id/tracking`, `POST ${pilot}/orders/:id/reconcile`,
   `POST ${pilot}/orders/:id/actions`, `PATCH ${pilot}/orders/:id/notes`, `POST ${pilot}/realtime/subscriptions`,
-  `GET ${pilot}/customer-contact`, `PUT ${pilot}/customer-contact`,
+  `GET ${pilot}/customer-contact`, `PUT ${pilot}/customer-contact`, `PUT ${pilot}/customer-documents`,
   `POST ${pilot}/phone-verifications`, `GET ${pilot}/phone-verifications/:id`, `POST ${pilot}/phone-verifications/:id/check`,
   `POST ${pilot}/groups/:id/payments/:paymentId/reconcile`, `POST ${pilot}/groups/:id/recover`
 ]);
@@ -86,7 +91,18 @@ export async function authorizeOrderingSiteRoute(
   const route = `${request.method} ${request.routeOptions.url}`;
   const unavailable = () => new OrderingError("not_found", "Percorso non disponibile per questa sede.");
   if (request.routeOptions.url === "/api/pilot/auth/*") return;
+  if (route === `GET ${pilot}/customer-privacy` || route === `POST ${pilot}/customer-privacy`) {
+    // Account rights remain available even while the storefront is hidden.
+    const query = request.query as { storeId?: unknown };
+    const body = request.body as { storeId?: unknown } | undefined;
+    if (query.storeId !== undefined || (request.method === "POST" && body?.storeId !== null && body?.storeId !== site.storeId)) throw unavailable();
+    return;
+  }
   if (site.hidden && !hiddenSiteRoutes.has(route)) throw unavailable();
+  if (route === `GET ${pilot}/customer-withdrawal-stores`) {
+    withdrawalSites.set(request, site.storeId);
+    return;
+  }
   if (route === `GET ${pilot}/push` || route === `POST ${pilot}/push/subscriptions` || route === `POST ${pilot}/push/unsubscribe`) {
     const value = (request.method === "GET" ? request.query : request.body) as { storeId?: unknown };
     if (value?.storeId !== site.storeId) throw unavailable();
@@ -112,6 +128,7 @@ export async function authorizeOrderingSiteRoute(
     `GET ${pilot}/stores/:id/customer-communications`, `PATCH ${pilot}/stores/:id/customer-communications`,
     `GET ${pilot}/stores/:id/customer-coupons`, `GET ${pilot}/stores/:id/customer-plans`, `GET ${pilot}/stores/:id/customer-membership`,
     `POST ${pilot}/stores/:id/customer-membership/purchase`, `POST ${pilot}/stores/:id/customer-membership/:membershipId/reconcile`,
+    `GET ${pilot}/stores/:id/customer-withdrawals`, `POST ${pilot}/stores/:id/customer-membership/:membershipId/withdraw`,
     `POST ${pilot}/stores/:id/customer-membership/:membershipId/cancel`
   ]);
   if (profileStoreRoutes.has(route)) { if (id !== site.storeId) throw unavailable(); return; }

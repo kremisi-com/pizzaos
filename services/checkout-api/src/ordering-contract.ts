@@ -108,6 +108,7 @@ export interface GroupCanonicalContext {
 }
 export interface GroupLinePrice { lines: IndividualQuote["lines"]; subtotalCents: number; recipe: Record<string, number>; }
 export interface GroupOrderingCapability {
+  customerDocuments?: Pick<import("./customer-documents").CustomerDocumentStore, "read">;
   prepareRoads?: import("./checkout-roads").PrepareRoads;
   price(state: OrderingState, storeId: string, lines: IndividualLine[], reservationIds?: string[], priceWindow?: PriceWindow, participantId?: string): GroupLinePrice;
   priceCatalog(state: OrderingState, storeId: string): PriceCatalog;
@@ -207,6 +208,7 @@ export interface RiderOrderingService extends OrderingService {
   riderProgress(actor: IndividualActor | null, orderId: string, action: "dispatch" | "complete", collection?: import("@pizzaos/domain").OperatorCollection): Promise<IndividualOrder>;
 }
 export interface OrderingServiceOptions {
+  customerDocuments?: Pick<import("./customer-documents").CustomerDocumentStore, "read">;
   operationalRoadTimes?: (input: Pick<OperationalPlanningInput, "store" | "orders" | "riders" | "settings">) => Promise<OperationalRoadTime>;
   environment?: "test" | "production";
   demoImportSecret?: string;

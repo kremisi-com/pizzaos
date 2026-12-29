@@ -47,7 +47,7 @@ const reviews = engagement.map(repository => createReviewRequestService({ reposi
 
 async function consent(value: boolean) {
   await engagement[0].transact("preferences", JSON.stringify(["store-a", customer.id]),
-    { storeId: "store-a", customerId: customer.id, preferences: { email: false, push: false } }, document => { document.preferences.email = value; });
+    { storeId: "store-a", customerId: customer.id, version: 1, preferences: { email: false, push: false } }, document => { document.preferences.email = value; });
 }
 beforeAll(async () => {
   await admin.query(`CREATE SCHEMA "${schema}"`);
@@ -153,7 +153,7 @@ describe("recensioni: ordine e programmazione atomici PostgreSQL", () => {
 
   it("programma la consegna soltanto dopo il completamento canonico del rider assegnato", async () => {
     await engagement[0].transact("preferences", JSON.stringify(["store-a", deliveryCustomer.id]),
-      { storeId: "store-a", customerId: deliveryCustomer.id, preferences: { email: true, push: false } }, () => undefined);
+      { storeId: "store-a", customerId: deliveryCustomer.id, version: 1, preferences: { email: true, push: false } }, () => undefined);
     const admissionCount = admitted.length;
     const sendCount = sender.send.mock.calls.length;
     const order = (await commerce.submit(cart({ mode: "delivery", address: { text: "Via Test 1", latitude: 45, longitude: 9 } }), "cash", deliveryCustomer)).order;
@@ -179,7 +179,7 @@ describe("recensioni: ordine e programmazione atomici PostgreSQL", () => {
 
   it("l'ordine di gruppo completato invia solo all'organizzatore, escludendo il partecipante finanziatore con consenso", async () => {
     for (const person of [groupHost, groupParticipant]) await engagement[0].transact("preferences", JSON.stringify(["store-a", person.id]),
-      { storeId: "store-a", customerId: person.id, preferences: { email: true, push: false } }, () => undefined);
+      { storeId: "store-a", customerId: person.id, version: 1, preferences: { email: true, push: false } }, () => undefined);
     const admissionCount = admitted.length;
     const sendCount = sender.send.mock.calls.length;
     commerce.payments.createStatus = "paid";

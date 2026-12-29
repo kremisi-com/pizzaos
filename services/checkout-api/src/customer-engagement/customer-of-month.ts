@@ -1,3 +1,4 @@
+import { currentDocument, emptyPreferences } from "./preferences";
 import { isDeepStrictEqual } from "node:util";
 import type { CustomerOfMonthConfiguration, CustomerOfMonthMutation, IndividualActor } from "@pizzaos/domain";
 import { OrderingError } from "../ordering-error";
@@ -67,8 +68,8 @@ export function createCustomerOfMonthService(options: CustomerEngagementOptions)
   const history = (storeId: string) => repository.find<MonthlyAwardDocument>(monthlyAwardKind, { storeId })
     .then(rows => rows.sort((a, b) => b.month.localeCompare(a.month)));
   async function currentChannels(storeId: string, customerId: string, attempted: MonthlyChannel[] = []) {
-    const { preferences } = await repository.read("preferences", JSON.stringify([storeId, customerId]),
-      { preferences: { email: false, push: false } });
+    const { preferences } = currentDocument(await repository.read("preferences", JSON.stringify([storeId, customerId]), emptyPreferences(storeId, customerId)));
+    if (!preferences.profiling) return null;
     for (const channel of channels) {
       if (preferences[channel] && !attempted.includes(channel) && await sender.available(storeId, customerId, channel)) return channel;
     }
@@ -130,7 +131,7 @@ export function createCustomerOfMonthService(options: CustomerEngagementOptions)
         row.delivery.key = key;
         row.delivery.claimUntil = new Date(now().getTime() + claimMs).toISOString();
         return structuredClone(row.delivery);
-      }, { storeId: item.storeId, customerId: item.customerId, channel });
+      }, { storeId: item.storeId, customerId: item.customerId, profiling: true, channel });
     } catch (error) {
       if (error instanceof EngagementConsentChangedError) return;
       throw error;

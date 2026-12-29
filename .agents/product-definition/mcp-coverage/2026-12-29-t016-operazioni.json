@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Dati delle vendite e dei piani per la cassa",
+      "reason": "L’operatore consulta i dati di vendita nei pannelli della sede. La pizzeria emette nel proprio sistema. Nessuna esposizione di riferimenti di pagamento a ChatGPT, che può solo preparare il carrello del cliente autorizzato.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/customer-marketing/memberships-panel.tsx",
+          "digest": "858bd384f971f432571d823c55838496a84e46b0e50eb70e9bca034a5b41b5de"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-group-orders.tsx",
+          "digest": "42085ff09b9b9d4b6990079fad060463f33f79ed18099c057af94d885ff11664"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-order-details.tsx",
+          "digest": "4852dba321485e543cc13ca59a69347c81e0ba7e7696cf5f3c33f64804655315"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-orders.tsx",
+          "digest": "ddd92c243a08eea6e8c2367cc10bfe8e8176d7575ee14c1605e1b37f0e0497c2"
+        }
+      ]
+    }
+  ]
+}

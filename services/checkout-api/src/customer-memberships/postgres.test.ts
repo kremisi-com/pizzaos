@@ -49,6 +49,39 @@ afterAll(async () => {
   await admin.end();
 }, 10000);
 describe("piani nel writer canonico PostgreSQL, due pool indipendenti", () => {
+  it("verifica registrazione e identità prima di creare il pagamento", async () => {
+    const { pools, plan } = await setup();
+    const db = pools[0];
+    const service = createCustomerMembershipService({ repository: createEntityOrderingRepository(db),
+      requireRegisteredCustomer: true, provider, superadminEmails: [root.email], now });
+    const user = { ...customer, id: "123" };
+    const buy = () => service.purchase(user, "store-a", plan.id, "purchase");
+    await db.query("INSERT INTO users (id,email) VALUES (123,$1)", [user.email]);
+    await expect(buy()).rejects.toMatchObject({ code: "documents_required" });
+    await db.query("UPDATE users SET adult_declared_at=now(),customer_registration_started=true WHERE id=123");
+    await expect(buy()).rejects.toMatchObject({ code: "documents_required" });
+    await db.query("DELETE FROM users WHERE id=123");
+    await expect(buy()).rejects.toMatchObject({ code: "unauthorized" });
+    await db.query("INSERT INTO users (id,email,customer_registration_started,adult_declared_at) VALUES (123,$1,true,now())", [user.email]);
+    await db.query("INSERT INTO customer_document_evidence(user_id,action,version) VALUES(123,'terms_accepted','1')");
+    await expect(buy()).rejects.toMatchObject({ code: "documents_required" });
+    await db.query("INSERT INTO customer_document_evidence(user_id,action,version) VALUES(123,'privacy_read','1')");
+    expect((await buy()).membership.status).toBe("active");
+  });
+  it("serializza la conferma del recesso tra pool e conserva la ricevuta nel riacquisto", async () => {
+    const f = await setup();
+    const { membership } = await f.a.memberships.purchase(customer, "store-a", f.plan.id, "purchase");
+    const command = { expectedActorId: customer.id, name: customer.name, channel: "profile", confirm: true } as const;
+    expect(await f.b.memberships.withdrawalStores(customer)).toEqual(["store-a"]);
+    expect(await f.b.memberships.withdrawalStores(otherCustomer)).toEqual([]);
+    const receipts = await Promise.all([f.a, f.b].map(({ memberships }) =>
+      memberships.withdraw(customer, "store-a", membership.id, command)));
+    expect(receipts[0]).toEqual(receipts[1]);
+    expect(await f.b.memberships.withdrawalNotices(operator, "store-a")).toEqual([{ ...receipts[0], customerId: customer.id }]);
+    await f.b.memberships.refund(operator, "store-a", membership.id, "refund-first");
+    await f.a.memberships.purchase(customer, "store-a", f.plan.id, "purchase-second");
+    expect((await f.b.memberships.withdrawals(customer, "store-a")).contracts.map(item => item.receipt)).toEqual([null, receipts[0]]);
+  });
   it("persiste il piano e serializza l'ultimo utilizzo nella transazione dell'ordine", async () => {
     const f = await setup(); await f.a.memberships.purchase(customer, "store-a", f.plan.id, "purchase");
     expect((await f.b.memberships.current(customer, "store-a"))?.status).toBe("active");
