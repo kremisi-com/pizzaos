@@ -46,6 +46,7 @@
   font-size: clamp(16px, 3.75cqi, 25px);
   font-weight: 700;
   line-height: 1.32;
+  text-wrap: pretty;
 }
 .hero li::before, .hero li:not(:last-child)::after {
   content: "";
@@ -122,7 +123,11 @@
   font-size: clamp(16px, 3.1cqi, 21px);
   text-align: left;
 }
-.open:has(~ p) {
+.facts:has(> p) {
+  border-radius: 20px 20px 0 0;
+}
+.facts .open:has(~ p) {
+  border-radius: 0;
   border-bottom: 1px solid var(--divider);
 }
 .dialog {
@@ -201,7 +206,9 @@
 .dialog details + details {
   border-top: 1px solid var(--divider);
 }
-.dialog summary {
+.dialog details summary {
+  color: var(--navy);
+  font-weight: 700;
   padding: 10px 2px;
   font-size: clamp(16px, 4.2cqi, 20px);
   min-height: 54px;

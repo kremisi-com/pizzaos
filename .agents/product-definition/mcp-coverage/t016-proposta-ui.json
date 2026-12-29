@@ -17,7 +17,7 @@
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/proposal-offer.module.css",
-          "digest": "b3433ef3b188ca53b3d36260b5ce8e82daff276c39c202e7f429943a4e56b7ce"
+          "digest": "2b3d452bbda9e75d40b5805c8d11fcd9b426987d386e1f2ad0b9beb06d864989"
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/proposal-offer.tsx",
@@ -29,7 +29,7 @@
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/proposals.module.css",
-          "digest": "6fc6bf390a2c40cab79c897181d938b4849612c3cb7574e7e905b4d038886b9a"
+          "digest": "9f663daa26eb10649251bbd12d16781eff6832c9ef79c95d2cca4c300d27d929"
         },
         {
           "path": "packages/domain/src/restaurant-proposals.ts",
