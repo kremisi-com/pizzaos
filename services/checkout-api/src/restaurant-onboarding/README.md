@@ -91,6 +91,26 @@ La registrazione pubblica usa la prova del listino. Per Grow diretto il titolare
 
 POST `/stores/:id/publish` è riservato al super admin. La prima pubblicazione assegna il sottodominio e sospende gli ordini nella stessa transazione. Sono necessari sede predisposta, prova o canone ancora attivo senza insoluto e autorizzazione economica non scaduta, dominio, indirizzo e menu visibile. La prima pubblicazione richiede sia `period_ends_at` sia `billing_allowed_until` nel futuro. Solo una sede già pubblicata può continuare a operare in tolleranza. I contanti sono ammessi per omissione. Se `cashAllowed` è falso serve Connect pronto con identificativo di conto. Il checkout applica anche i vincoli del cliente e dell'ordine. Dopo un esito incerto rileggere il dettaglio. Ripetere il nome già assegnato conserva l'eventuale apertura successiva. Un altro nome genera conflitto.
 
+### Trasferimento commerciale predisposto
+
+`commercialTransferAdapter` implementa la porta `transfers` in Produzione.
+`sandboxExporter` possiede l’esportazione. Entrambi sono scollegati. Nessun
+client riceve chiavi o credenziali tra ambienti. La configurazione fidata
+fornisce per ogni lato chiave privata Ed25519, chiave pubblica dell’altro lato,
+revisione T024 verificata e SuperAdmin. Le autorizzazioni associano la demo
+a ID ed email verificati locali. In Produzione servono anche i dati di
+registrazione, con nome e indirizzo coerenti. Il trasporto privato deve usare TLS,
+non inoltrare cookie e non registrare i corpi. Le richieste firmate hanno una
+sfida distinta e una finestra di 20 secondi. Il manifesto include le impronte
+dei file. Solo la conferma richiede i byte in lotti di massimo quattro immagini.
+
+La migrazione separa le righe `transferred` dall’unicità di Grow diretto,
+conservando il vincolo di indirizzo. La tabella `pizzaos_demo_transfer_receipts`
+ammette sola lettura e inserimento per il ruolo applicativo. Il reset del
+pilota conserva il registro. Dopo risposta incerta usare status con lo stesso
+UUID prima di riprovare. Riferimenti nel [contratto](../../../../.agents/design/2026-12-19-demo-conversion/design.md)
+e nelle [prove PostgreSQL](demo-transfer-adapter.postgres.test.ts).
+
 ## Configurazione sandbox
 
 1. Applicare la migrazione PostgreSQL della release prima di avviare API e worker. Con `PIZZAOS_ENVIRONMENT=test`, impostare `PIZZAOS_ONBOARDING_ORIGIN` sull'origine HTTPS esatta già ammessa da `PIZZAOS_ALLOWED_ORIGINS`. L'app admin usa la stessa origine.

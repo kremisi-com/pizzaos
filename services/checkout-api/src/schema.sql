@@ -286,6 +286,14 @@ $$;
 CREATE OR REPLACE TRIGGER delivery_tracking_signout BEFORE UPDATE ON delivery_tracking
   FOR EACH ROW EXECUTE FUNCTION release_delivery_tracking_on_signout();
 
+CREATE TABLE IF NOT EXISTS pizzaos_demo_transfer_receipts (
+  demo_id text PRIMARY KEY,
+  request_id uuid NOT NULL UNIQUE,
+  document jsonb NOT NULL,
+  CHECK (document->>'demoId' IS NOT DISTINCT FROM demo_id
+    AND document->>'requestId' IS NOT DISTINCT FROM request_id::text)
+);
+
 CREATE TABLE IF NOT EXISTS pizzaos_restaurant_onboarding (
   id text PRIMARY KEY,
   owner_id text NOT NULL UNIQUE,
@@ -340,7 +348,18 @@ DO $$ BEGIN
       DROP CONSTRAINT IF EXISTS pizzaos_restaurant_onboarding_owner_id_key;
   END IF;
 END $$;
-CREATE UNIQUE INDEX IF NOT EXISTS pizzaos_registration_legacy_owner ON pizzaos_restaurant_onboarding(owner_id) WHERE commercial IS NULL;
+-- A transferred store neither starts a trial nor occupies the owner's direct Grow registration.
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_attribute WHERE attrelid='pizzaos_restaurant_onboarding'::regclass
+      AND attname='transferred' AND NOT attisdropped
+  ) THEN
+    ALTER TABLE pizzaos_restaurant_onboarding ADD COLUMN transferred boolean NOT NULL DEFAULT false;
+  END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS pizzaos_registration_direct_owner ON pizzaos_restaurant_onboarding(owner_id)
+  WHERE commercial IS NULL AND NOT transferred;
+DROP INDEX IF EXISTS pizzaos_registration_legacy_owner;
 CREATE UNIQUE INDEX IF NOT EXISTS pizzaos_trial_location ON pizzaos_restaurant_onboarding(trial_location) WHERE trial_location IS NOT NULL;
 CREATE TABLE IF NOT EXISTS pizzaos_proposals (
   id text PRIMARY KEY,

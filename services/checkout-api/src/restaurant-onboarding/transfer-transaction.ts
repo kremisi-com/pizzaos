@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import { OrderingError } from "../ordering-error";
 import { trialLocation } from "./commercial";
-import type { TransferAdapter, TransferCommit, TransferContext } from "./demo-transfer";
+import type { TransferAdapter, TransferCommit, TransferContext, TransferRead } from "./demo-transfer";
 import { inTransaction } from "./repository";
 
 // Implemented only by the isolated destination. The source certificate pins a
@@ -9,10 +9,11 @@ import { inTransaction } from "./repository";
 export interface TransferStorage {
   directory: TransferAdapter["directory"];
   lockContext(sql: PoolClient, actorId: string, demoId: string, requestId: string | null):
-    Promise<Omit<TransferContext, "registrations">>;
+    Promise<Omit<TransferContext, "registrations"> | Extract<TransferRead, { recovery: true }>>;
   install(sql: PoolClient, copy: NonNullable<TransferCommit["copy"]>, ownerId: string, location: string):
     Promise<{ mediaIds: string[] }>;
   record(sql: PoolClient, receipt: Omit<TransferCommit, "copy">): Promise<void>;
+  revalidate(): Promise<void>;
 }
 
 export function productionTransferAdapter(pool: Pool, storage: TransferStorage): TransferAdapter {
@@ -25,6 +26,7 @@ export function productionTransferAdapter(pool: Pool, storage: TransferStorage):
       await lock("transfer-demo:" + demo);
       if (request) await lock("transfer-request:" + request);
       const context = await storage.lockContext(sql, actor, demo, request);
+      if ("recovery" in context) return decide(context).response;
       if (statusOnly || context.receipt) return decide({ ...context, registrations: [] }).response;
       const location = trialLocation(context.address);
       await lock("trial:" + location);
@@ -41,7 +43,10 @@ export function productionTransferAdapter(pool: Pool, storage: TransferStorage):
         location: row.trial_location ?? trialLocation(row.address), revision: row.revision
       }));
       const { response, commit } = decide({ ...context, registrations });
-      if (!commit) return response;
+      if (!commit) {
+        await storage.revalidate();
+        return response;
+      }
       const { copy, ...receipt } = commit;
       if (copy) {
         const { mediaIds } = await storage.install(sql, copy, receipt.ownerId, location);
@@ -54,6 +59,7 @@ export function productionTransferAdapter(pool: Pool, storage: TransferStorage):
         }
       }
       await storage.record(sql, receipt);
+      await storage.revalidate();
       return response;
     })
   };
