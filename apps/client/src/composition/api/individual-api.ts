@@ -71,6 +71,7 @@ export function createIndividualApi(): IndividualApi {
   const id = encodeURIComponent;
   return {
     session: () => request("/session"),
+    confirmDocuments: input => request("/customer-documents", "PUT", input),
     stores: () => request("/stores"),
     catalog: storeId => request(`/stores/${id(storeId)}`),
     publicCatalog: storeId => request(`/stores/${id(storeId)}?audience=public`),

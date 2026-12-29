@@ -12,6 +12,7 @@ import { createOrderingRuntimeRepository } from "./ordering-runtime-repository";
 import { isOrderingTestDatabase } from "./entity-ordering-repository";
 import { createStripeOrderingPayments } from "./stripe-payments";
 import { createGroupOrderingService } from "./group/group-service";
+import { createCustomerDocuments } from "./customer-documents";
 import { createOperationalEmailServices, readOperationalEmailConfiguration } from "./operational-emails";
 import { readRuntimeConfiguration } from "./runtime-config";
 import { createGeoapifyStoreGeocoder } from "./store-address";
@@ -80,7 +81,8 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     const pushConfiguration = readOrderPushConfiguration(env);
     const storeImages = createPostgresMenuImages(pool);
     const routesApiKey = env.GOOGLE_ROUTES_API_KEY?.trim();
-    const operational = createOperationalEmailServices({ repository, payments,
+    const customerDocuments = createCustomerDocuments(pool);
+    const operational = createOperationalEmailServices({ repository, payments, customerDocuments,
       storeImages,
       superadminEmails: config.superadminEmails, reservationMs: config.reservationMs, email, diagnostics: reporting, activateOrderCalendar: true,
       demoImportSecret: config.authSecret, environment: sandboxEnabled ? "test" : undefined,
@@ -119,7 +121,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
       monthlyAwards: createCustomerOfMonthGateway(repository),
       sender: marketingSender, admit: createCustomerEngagementAdmission() });
     registerCustomerEngagementExecutor(engagement);
-    return { demoStores,pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,tips,integrations,verifications,phoneVerificationChannels,emails:operational.emails,
+    return { customerDocuments,demoStores,pool,config,reporting,diagnostics:reporting,stripe,email,storeImages,operational,service,groups,auth,push,imageGeneration,memberships,profiles,engagement,tips,integrations,verifications,phoneVerificationChannels,emails:operational.emails,
       async close() {
         try { marketingSender.close(); await email.sender?.close?.(); }
         finally { await Promise.all([pool.end(), integrationPool.end()]); }

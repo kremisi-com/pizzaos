@@ -20,6 +20,13 @@ vi.mock("pg", async importOriginal => {
           const expires = new Date(Date.now() + 29.5 * 24 * 60 * 60 * 1000);
           return { rowCount: 1, rows: [{ sessionToken, userId: sessionToken, expires }] };
         }
+        if (sql.startsWith("SELECT u.customer_registration_started")) {
+          const user = [owner, operator].find(actor => actor.id === args[0]);
+          return { rows: user ? [
+            { started: false, action: "terms_accepted", version: "1" },
+            { started: false, action: "privacy_read", version: "1" }
+          ] : [] };
+        }
         if (sql.startsWith("select * from users")) {
           const user = [owner, operator].find(actor => actor.id === args[0]);
           return user ? { rowCount: 1, rows: [{ ...user, adult_declared_at: new Date() }] } : { rowCount: 0, rows: [] };

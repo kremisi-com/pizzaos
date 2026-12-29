@@ -62,6 +62,41 @@ describe("telefono dopo l'accesso", () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
+  it.each(["/ordina/collegamento/abc", "/ordina/carrello/assistito/abc"])("completa la registrazione anche per %s senza acquisire il telefono", async returnTo => {
+    const markup = renderToStaticMarkup(<SignInScreen returnTo={returnTo} />);
+    const page = new DOMParser().parseFromString(markup, "text/html");
+    for (const provider of ["google", "nodemailer"]) {
+      expect(page.querySelector<HTMLInputElement>(`form[action="/api/pilot/auth/signin/${provider}"] input[name="callbackUrl"]`)?.value)
+        .toBe("/accesso/telefono?ritorno=" + encodeURIComponent(returnTo));
+    }
+    const actor = { id: "alice", name: "Alice", email: "alice@example.test" };
+    const documents = { termsVersion: "1", privacyVersion: "1", registration: true, termsAccepted: false, privacyRead: false };
+    const done = { ...documents, termsAccepted: true, privacyRead: true, registration: false };
+    const api = {
+      session: vi.fn().mockResolvedValueOnce({ actor, documents }).mockResolvedValue({ actor, documents: done }),
+      confirmDocuments: vi.fn().mockRejectedValueOnce(new Error("Risposta persa"))
+    };
+    const contactApi = { get: vi.fn(), save: vi.fn() };
+    const onContinue = vi.fn();
+    renderDom(<ContactCompletionScreen api={api} contactApi={contactApi} returnTo={returnTo} onContinue={onContinue} />);
+    const confirm = await screen.findByRole<HTMLButtonElement>("button", { name: "Conferma documenti" });
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "termini PizzaOS" }).getAttribute("href")).toBe("/termini");
+    expect(screen.getByRole("link", { name: "informativa privacy PizzaOS" }).getAttribute("href")).toBe("/privacy/pizzaos.pdf");
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Accetto/ }));
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Ho preso visione/ }));
+    fireEvent.click(confirm);
+    await screen.findByText("Risposta persa");
+    expect(onContinue).not.toHaveBeenCalled();
+    fireEvent.click(confirm);
+    await waitFor(() => expect(onContinue).toHaveBeenCalledWith(returnTo));
+    expect(api.confirmDocuments).toHaveBeenCalledExactlyOnceWith({ expectedCustomerId: actor.id,
+      termsAccepted: true, privacyRead: true, termsVersion: "1", privacyVersion: "1" });
+    expect(contactApi.get).not.toHaveBeenCalled();
+  });
+
   it("Google e magic link tornano al completamento con il percorso del checkout", () => {
     const markup = renderToStaticMarkup(<SignInScreen returnTo="/ordina/checkout" />);
     const page = new DOMParser().parseFromString(markup, "text/html");

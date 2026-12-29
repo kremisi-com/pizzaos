@@ -1,6 +1,6 @@
 "use client";
 
-import { PrivacyLinks } from "@/features/privacy";
+import { PrivacyLinks, useOrderDocuments } from "@/features/privacy";
 import { OrderNoteLabel, OrderNoteInput, OrderNoteTextarea } from "@pizzaos/ui";
 import {planningFailure} from "@pizzaos/domain";
 import { fulfillmentWindow } from "@pizzaos/domain";
@@ -117,6 +117,7 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
   const ordersReadyRef = useRef(false);
   const [preview, setPreview] = useState<{ input: typeof cart; advice: import("@pizzaos/domain").IndividualQuote["planningAdvice"]; key: string }>();
   const [quote, setQuote] = useState<IndividualQuote | null>(null);
+  const inlineDocuments = useOrderDocuments(session, api);
   const contact = useCustomerContact(contactApi, session?.actor?.id);
   const { phone } = contact;
   const [preferredMethod, setMethod] = useState<"card" | "cash" | "satispay">("cash");
@@ -567,7 +568,11 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
       const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
       setCouponError(["coupon_unavailable", "coupon_limit_reached"].includes(code) ? errorText(failure) : "");
       setOutsideDeliveryArea(code === "outside_delivery_area");
-      if (!receivedOrder && ["price_changed", "product_unavailable", "customization_changed", "inventory_changed", "slot_unavailable", "ordering_suspended", "payment_method_unavailable", "online_payment_required", "outside_delivery_area", "minimum_not_met", "invalid_input", "coupon_unavailable", "coupon_limit_reached", "loyalty_insufficient", "loyalty_unavailable"].includes(code)) { setQuote(null); forgetAttempt(); setCatalogReload(current => current + 1); setBenefitsRefresh(value => value + 1); }
+      if (!receivedOrder && ["documents_required", "price_changed", "product_unavailable", "customization_changed", "inventory_changed", "slot_unavailable", "ordering_suspended", "payment_method_unavailable", "online_payment_required", "outside_delivery_area", "minimum_not_met", "invalid_input", "coupon_unavailable", "coupon_limit_reached", "loyalty_insufficient", "loyalty_unavailable"].includes(code)) { setQuote(null); forgetAttempt(); setCatalogReload(current => current + 1); setBenefitsRefresh(value => value + 1); }
+      if (!receivedOrder && code === "documents_required") {
+        await load();
+        return;
+      }
       const latest = await reloadOrders().catch(() => undefined);
       const known = attemptRef.current;
       const recovered = known?.key === submitted.key && known.orderId
@@ -767,17 +772,18 @@ export function IndividualOrderingScreen({ view = "all", api, contactApi, promot
         </div>)}
           <PromotionSummary quote={quote} />
           {!quote.promotions && <><p><span>Consegna</span><strong>{money(quote.deliveryCents)}</strong></p><p className={styles.total}><span>Totale</span><strong>{money(quote.totalCents)}</strong></p></>}</div>}
+        {!resumeOrderId && !attempt && inlineDocuments}
         {session?.actor ? <><p className={styles.small}>Ordine di {session.actor.name} · {session.actor.email}</p><p>{phone || <a href={`/accesso/telefono?ritorno=${encodeURIComponent("/ordina/checkout?sede=" + encodeURIComponent(cart.storeId))}`}>Telefono per l&apos;ordine</a>}</p>
           <label>Come paghi?<select aria-label="Come paghi?" value={method} onChange={event => setMethod(event.target.value === "card" ? "card" : "cash")}>{cashAllowed && <option value="cash">Contanti al ritiro o alla consegna</option>}<option value="card" disabled={!store?.simulatedCard && store?.acceptingCards === false && quote?.totalCents !== 0}>Carta</option></select></label>
           {!cashAllowed && quote?.totalCents !== 0 && <p>Per questo ordine è richiesto il pagamento online.</p>}
           {method === "card" && quote?.totalCents !== 0 && store?.simulatedCard && !resumeOrderId && <>
             <p>Pagamento carta simulato: non inserire dati di carte. Non verrà effettuato alcun addebito.</p>
-            <button type="button" disabled={busy || !quote || unresolved || !!attempt} onClick={() => void sendOrder("declined")}>Simula rifiuto</button>
+            <button type="button" disabled={!!inlineDocuments || busy || !quote || unresolved || !!attempt} onClick={() => void sendOrder("declined")}>Simula rifiuto</button>
             <button type="button" disabled={busy} onClick={() => setCheckoutOpen(false)}>Annulla</button>
           </>}
           {method === "card" && quote?.totalCents !== 0 && (!store?.simulatedCard || resumeOrderId) && (store?.acceptingCards === false && !resumeOrderId ? <p>{cashAllowed ? "La carta è temporaneamente indisponibile. Puoi pagare in contanti." : "Il pagamento online è temporaneamente indisponibile."}</p> : <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} stripeAccount={orders.find(item => item.id === resumeOrderId)?.stripeAccount ?? store?.checkoutCard ?? undefined} /></div>)}
           {resumeOrderId && method === "card" && <button type="button" disabled={busy} onClick={() => { const order = orders.find(item => item.id === resumeOrderId); if (order) void recover(order, true); }}>Riprendi pagamento esistente</button>}
-          <button type="button" disabled={busy || pricesBlocked || !quote || !phone.trim() || unresolved || !!attempt || (method === "card" && quote.totalCents > 0 && (!store?.simulatedCard && (store?.acceptingCards === false || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) || !cashAllowed && quote.totalCents < 50))} onClick={() => void sendOrder(store?.simulatedCard && method === "card" && quote?.totalCents ? "paid" : undefined)}>{busy ? "Verifica in corso…" : store?.simulatedCard && method === "card" && quote?.totalCents ? "Simula pagamento" : method === "card" && (cashAllowed || quote?.totalCents !== 0) ? `Conferma e paga${quote ? ` ${money(quote.totalCents)}` : ""}` : "Conferma e invia ordine"}</button>
+          <button type="button" disabled={!!inlineDocuments || busy || pricesBlocked || !quote || !phone.trim() || unresolved || !!attempt || (method === "card" && quote.totalCents > 0 && (!store?.simulatedCard && (store?.acceptingCards === false || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) || !cashAllowed && quote.totalCents < 50))} onClick={() => void sendOrder(store?.simulatedCard && method === "card" && quote?.totalCents ? "paid" : undefined)}>{busy ? "Verifica in corso…" : store?.simulatedCard && method === "card" && quote?.totalCents ? "Simula pagamento" : method === "card" && (cashAllowed || quote?.totalCents !== 0) ? `Conferma e paga${quote ? ` ${money(quote.totalCents)}` : ""}` : "Conferma e invia ordine"}</button>
           {!cashAllowed && quote && quote.totalCents > 0 && quote.totalCents < 50 && <p role="status">Il pagamento online richiede almeno 0,50 €.</p>}
           <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso della carta viene avviato automaticamente.</p>
         </> : <div className={styles.login}><h3>Accedi quando sei pronto</h3><p>Il carrello resta su questo dispositivo mentre accedi con Google o con un link via email.</p><a className={styles.linkButton} href="/accesso">Accedi per completare l&apos;ordine</a></div>}

@@ -4,6 +4,7 @@ import { inventoryPlan, type InventoryInput } from "./inventory-import";
 import { addQuantity, compatibleUnits, convertQuantity, isQuantity, isMeasureUnit } from "@pizzaos/domain";
 import { checkEdit, withoutOrder, extraProduction, editImpact, applyOperatorEdit } from "./operator-edit";
 import type { OperatorOrderInput, OperatorOrderPreview } from "@pizzaos/domain";
+import { requireCurrentDocuments } from "./customer-documents";
 import { lookupOperatorContact } from "./operator-contact";
 import { localTime as orderLocalTime } from "./planning-time";
 import { ownsMenuImages } from "./menu-images";
@@ -1440,6 +1441,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }, lookupSelection);
       const previous = await original();
       if (previous) return previous.method === "card" && previous.status === "pending_payment" ? paymentOrder(previous.id) : { order: previous };
+      if (!sandboxCaller && options.customerDocuments) requireCurrentDocuments(await options.customerDocuments.read(user.id));
       let plan: OrderingReservationPlan;
       const roads=await prepareRoads(input.cart);
       try { plan = await checkoutPlan(input.cart, user, context,roads); }
@@ -1539,6 +1541,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       return order.method === "card" && order.status === "pending_payment" ? paymentOrder(order.id) : { order };
   }
   const groupCapability: GroupOrderingCapability = {
+    customerDocuments: options.customerDocuments,
     price: (state, storeId, lines, reservationIds, priceWindow, participantId) => priceLinesIn(state, storeId, lines, {
       groupId: "", lockedLines: [], prepaidCents: 0, reservationIds: reservationIds ?? [], priceWindow,
       priceParticipants: participantId ? lines.map(() => participantId) : undefined

@@ -109,7 +109,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       suggestQuantities: createQuantitySuggestions(pool, env.OPENAI_API_KEY),
       suggestAllergens: createAllergenSuggestions(pool, env.OPENAI_API_KEY), requestLimits: requestLimits(env), mcpPublicRoutes: publicMcpRoutes, assistedCarts: assistedOrdering,
       customerOrigin: config.orderingAuthOrigin,
-      customerContacts, beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
+      customerContacts, customerDocuments: context.customerDocuments, beforeIndividualCart: createIndividualCartGuard(groups), diagnostics: reporting, menuImages: storeImages,
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
       deliveryAddressAutocomplete,
       deliveryAddressLocation: config.googleMapsApiKey ? createGoogleDeliveryAddressLocation(config.googleMapsApiKey) : undefined,

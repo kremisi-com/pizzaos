@@ -12,7 +12,7 @@ const guest = { actor: null };
 const line: IndividualLine = { productId: "pizza", quantity: 1, optionIds: [], notes: "Ben cotta" };
 const fulfillment = { mode: "pickup" as const, slotId: "evening", notes: "Ritiro insieme" };
 
-function fixture() {
+function fixture(customerDocuments?: import("../ordering-contract").OrderingServiceOptions["customerDocuments"]) {
   let time = new Date("2026-11-05T16:00:00Z");
   let serial = 0;
   const store: IndividualStore = {
@@ -51,7 +51,7 @@ function fixture() {
     refund: vi.fn(async () => ({ id: "refund", status: "succeeded" as const })),
     readRefund: vi.fn(async () => ({ id: "refund", status: "succeeded" as const }))
   };
-  const options = { repository, payments, superadminEmails: [], now: () => time, id: () => `id-${++serial}` };
+  const options = { customerDocuments, repository, payments, superadminEmails: [], now: () => time, id: () => `id-${++serial}` };
   let ordering = createOrderingService(options);
   const makeGroups = () => createGroupOrderingService({ repository, ordering, payments, now: () => time, id: () => `id-${++serial}`, token: () => `secret-${++serial}` });
   let groups = makeGroups();
@@ -80,6 +80,38 @@ async function joinGuest(f: ReturnType<typeof fixture>, group: GroupSnapshot, na
 }
 
 describe("group collection authorization and lifecycle", () => {
+  it("checks the host before freezing a new group but recovers an existing order after a change", async () => {
+    let accepted = false;
+    const f = fixture({ read: async id => ({ termsVersion: "2", privacyVersion: "1", registration: false,
+      termsAccepted: id !== alice.id || accepted, privacyRead: true }) });
+    const { group, checkout } = await f.prepared();
+    const before = await f.snapshot();
+    await expect(f.groups.checkout(host, group.id, checkout)).rejects.toMatchObject({ code: "documents_required" });
+    expect(await f.snapshot()).toEqual(before);
+    expect(f.payments.create).not.toHaveBeenCalled();
+    accepted = true;
+    const result = await f.groups.checkout(host, group.id, checkout);
+    accepted = false;
+    expect((await f.groups.recover(host, group.id)).order.id).toBe(result.order.id);
+    expect(Object.keys((await f.snapshot()).orders)).toEqual([result.order.id]);
+  });
+
+  it("requires the payer's own evidence only for a new share", async () => {
+    let read = false;
+    const f = fixture({ read: async () => ({ termsVersion: "1", privacyVersion: "2", registration: false,
+      termsAccepted: true, privacyRead: read }) });
+    let group = await f.create();
+    group = await f.groups.replaceLines(host, group.id, { participantId: group.participantId!, revision: group.revision, lines: [line] });
+    const input = { revision: group.revision, idempotencyKey: "share" };
+    await expect(f.groups.payShare(host, group.id, input)).rejects.toMatchObject({ code: "documents_required" });
+    expect(f.payments.create).not.toHaveBeenCalled();
+    read = true;
+    const result = await f.groups.payShare(host, group.id, input);
+    read = false;
+    expect((await f.groups.payShare(host, group.id, input)).payment.id).toBe(result.payment.id);
+    expect(f.intents.size).toBe(1);
+  });
+
   it("returns structured missing-group errors through a cloning repository and rejects inherited IDs", async () => {
     const f = fixture();
     await expect(f.groups.read(host, "missing-group")).rejects.toMatchObject({ code: "not_found", statusCode: 404 });

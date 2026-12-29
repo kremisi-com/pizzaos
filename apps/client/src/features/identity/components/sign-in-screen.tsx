@@ -9,9 +9,7 @@ import { StoreLogo, type StoreIdentity } from "./store-logo";
 import styles from "./sign-in.module.css";
 
 export function SignInScreen({ returnTo, demoOnly = false, store }: { returnTo: string; demoOnly?: boolean; store?: StoreIdentity }) {
-  // Linking the assistant requires the account. Checkout collects the order contact when needed.
-  const contactReturnTo = /^\/ordina\/(?:collegamento|carrello\/assistito)\/[A-Za-z0-9_-]+$/.test(returnTo)
-    ? returnTo : `/accesso/telefono?ritorno=${encodeURIComponent(returnTo)}`;
+  const contactReturnTo = `/accesso/telefono?ritorno=${encodeURIComponent(returnTo)}`;
   const [csrf, setCsrf] = useState("");
   const [verification, setVerification] = useState(false);
   const [error, setError] = useState("");

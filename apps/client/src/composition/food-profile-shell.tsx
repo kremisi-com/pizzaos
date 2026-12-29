@@ -1,6 +1,6 @@
 "use client";
 
-import { PrivacyLinks } from "@/features/privacy";
+import { PrivacyLinks, useOrderDocuments } from "@/features/privacy";
 import { PizzaLoading } from "@/features/loading";
 import type { CustomerMembership, IndividualActor, IndividualSession, IndividualStore, LoyaltyWallet } from "@pizzaos/domain";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -42,8 +42,9 @@ function openSection(id: string) {
   const section = document.getElementById(id);
   if (section instanceof HTMLDetailsElement) { section.open = true; section.querySelector("summary")?.focus(); }
 }
-function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
+function AuthenticatedProfile({ actor, session }: { actor: IndividualActor; session: IndividualSession }) {
   const api = useMemo(() => createIndividualApi(), []);
+  const documents = useOrderDocuments(session, api);
   const profileApi = useMemo(() => createCustomerProfileApi(), []);
   const foodApi = useMemo(() => createFoodPreferencesApi(), []);
   const promotionsApi = useMemo(() => createPromotionsApi(), []);
@@ -83,6 +84,7 @@ function AuthenticatedProfile({ actor }: { actor: IndividualActor }) {
       setStoreId(event.target.value); setMembership(null); setWallet(null); setCommunicationsPending(false);
     }}>{stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}</select></label>}
     <PrivacyLinks storeId={selectedStore?.id} />
+    {documents}
     {storeName && <p className={styles.storeName}>{storeName}</p>}
     {storeError && <><p role="alert">{storeError}</p><button type="button" onClick={() => setRetry(value => value + 1)}>Riprova caricamento pizzeria</button></>}
     {storeId && <div className={styles.summary}>
@@ -130,7 +132,7 @@ export function FoodProfileShell() {
   return <main className={styles.page}><a className={styles.back} href="/ordina#il-menu">← Torna al menu</a><h1>Profilo</h1>
     {error ? <><p role="alert">Non è stato possibile caricare il profilo.</p><button type="button" onClick={() => setRetry(value => value + 1)}>Riprova caricamento profilo</button></>
       : !session ? <PizzaLoading label="Caricamento del profilo…" />
-      : !session.actor ? <a href="/accesso">Accedi per salvare le preferenze</a>
-      : <AuthenticatedProfile key={session.actor.id} actor={session.actor} />}
+      : !session.actor ? <a href="/accesso?ritorno=%2Fordina%2Fprofilo">Accedi per salvare le preferenze</a>
+      : <AuthenticatedProfile key={session.actor.id} actor={session.actor} session={session} />}
   </main>;
 }

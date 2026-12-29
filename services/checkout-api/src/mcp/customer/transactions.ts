@@ -1,4 +1,4 @@
-import { fulfillmentWindow, type IndividualActor, type IndividualOrder, type IndividualQuote, type PromotionSelection } from "@pizzaos/domain";
+import { fulfillmentWindow, storePrivacyPath, type IndividualActor, type IndividualOrder, type IndividualQuote, type PromotionSelection } from "@pizzaos/domain";
 import type { CustomerContactRepository } from "../../customer-contact";
 import type { DeliveryAddressAutocomplete } from "../../delivery-address-autocomplete";
 import type { OrderingService } from "../../ordering-contract";
@@ -134,7 +134,10 @@ export function createCustomerTransactions({ service, assisted, contacts, addres
         kind: "purchase", cartId, slotId, address, benefits, method, seller: site.name, account: seller.checkoutCard ?? null,
         expiresAt, fingerprint: quote.fingerprint, phoneFingerprint: references.contact(await phone(actor)), totalCents: quote.totalCents,
       });
-      return { ...prices(quote), storeId, cartId, seller: site.name, mode: cart.mode, address: address?.text,
+      const notice = storePrivacyPath(storeId);
+      return { privacyUrl: customerOrigin + "/privacy/pizzaos.pdf", profileUrl: customerOrigin + "/ordina/profilo",
+        ...(notice && { storePrivacyUrl: customerOrigin + notice }),
+        ...prices(quote), storeId, cartId, seller: site.name, mode: cart.mode, address: address?.text,
         slotId, slotStartsAt: quote.slotStartsAt, slotEndsAt: quote.slotEndsAt, methods, method, quoteId,
         expiresAt: new Date(expiresAt).toISOString(), policy };
     },

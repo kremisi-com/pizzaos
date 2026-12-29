@@ -1,4 +1,4 @@
-.links {
+.checkout, .links {
   display: flex;
   flex-wrap: wrap;
   gap: 0 1.25rem;
@@ -7,7 +7,7 @@
   line-height: 1.4;
 }
 
-.links a {
+.checkout a, .links a {
   display: inline-flex;
   align-items: center;
   min-height: 2.5rem;
@@ -16,3 +16,19 @@
   text-decoration: underline;
   text-underline-offset: .2em;
 }
+
+.checkout, .documents {
+  background: var(--pizzaos-color-surface-muted);
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 1rem;
+  padding: .875rem 1rem;
+  margin-block: 1rem;
+}
+.checkout a:last-child { font-size: 1rem; font-weight: 700; }
+.documents { display: grid; gap: .75rem; line-height: 1.45; }
+.documents a { color: var(--pizzaos-color-primary-text); text-decoration: underline; text-underline-offset: .15em; }
+.documents label.choice { display: flex; gap: .7rem; align-items: center; min-height: 44px; cursor: pointer; }
+.documents .choice input { flex: 0 0 20px; width: 20px; height: 20px; margin: 0; padding: 0; }
+.documents button { padding: .8rem; border: 0; border-radius: .65rem; font: inherit; font-weight: 600; background: var(--pizzaos-color-primary); color: var(--pizzaos-color-primary-foreground); cursor: pointer; }
+.documents button:disabled { opacity: .55; cursor: not-allowed; }
+.documents [role="alert"] { color: var(--pizzaos-color-critical-foreground); }

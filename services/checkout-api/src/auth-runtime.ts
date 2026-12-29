@@ -71,7 +71,9 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       ...(customer ? {
         async createSession({ userId, sessionToken, expires }: { userId: string; sessionToken: string; expires: Date }) {
           const saved = await options.pool.query(
-            `WITH declared AS (UPDATE users SET adult_declared_at=clock_timestamp() WHERE id=$1 RETURNING id)
+            `WITH declared AS (UPDATE users SET
+               customer_registration_started=customer_registration_started OR adult_declared_at IS NULL,
+               adult_declared_at=clock_timestamp() WHERE id=$1 RETURNING id)
              INSERT INTO sessions ("userId",expires,"sessionToken") SELECT id,$2,$3 FROM declared
              RETURNING "sessionToken","userId",expires`, [userId, expires, sessionToken]);
           if (!saved.rowCount) throw new Error("Per continuare devi essere maggiorenne");
@@ -118,6 +120,7 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
   }
   return {
     sessionId,
+    isCustomerOrigin: customerOrigin,
     async isSessionActive(id: string, customerId: string): Promise<boolean> {
       if (!id || !/^\d+$/.test(customerId)) return false;
       const sessions = await options.pool.query<{ sessionToken: string }>('SELECT "sessionToken" FROM sessions WHERE "userId"=$1 AND expires > now()', [customerId]);

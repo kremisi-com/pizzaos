@@ -1,6 +1,6 @@
 "use client";
 
-import { PrivacyLinks } from "@/features/privacy";
+import { PrivacyLinks, useOrderDocuments } from "@/features/privacy";
 import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { CartPriceView, IndividualApi, IndividualAvailability, IndividualCart, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
@@ -75,6 +75,7 @@ export function IndividualCheckout({ acceptsSatispay, preview, api, cart, store,
     return composition.unitCents * line.quantity;
   });
   const estimate = amounts.every(amount => amount !== null) ? amounts.reduce<number>((sum, amount) => sum + (amount ?? 0), 0) : null;
+  const documents = useOrderDocuments(session, api);
   const hasLines = cart.lines.length > 0;
   const recovering = Boolean(attempt || pendingOrder);
   const retainedCard = useRef(false);
@@ -109,6 +110,7 @@ export function IndividualCheckout({ acceptsSatispay, preview, api, cart, store,
   else if (timingIncomplete) reason = "Scegli una fascia disponibile.";
   else if (cart.mode === "delivery" && !hasDeliveryPoint(cart.address)) reason = "Scegli l'indirizzo completo dai suggerimenti.";
   else if (!session?.actor) reason = "Accedi per completare l'ordine. Il carrello resta su questo dispositivo.";
+  else if (documents) reason = "Conferma i documenti PizzaOS prima di inviare l’ordine.";
   else if (!phone.trim()) reason = "Completa il telefono dopo l’accesso prima di confermare.";
   else if (!quote) reason = "Verifica in corso…";
   else if (belowMinimum) reason = "Il pagamento online richiede almeno 0,50 €.";
@@ -116,13 +118,14 @@ export function IndividualCheckout({ acceptsSatispay, preview, api, cart, store,
   else if (needsCard && !hasCardKey) reason = cashAllowed ? "Pagamento carta non configurato. Puoi scegliere i contanti." : "Il pagamento online è temporaneamente indisponibile.";
   else if (needsCard && !cardReady) reason = cashAllowed ? "Attendi il caricamento del pagamento sicuro o scegli i contanti." : "Attendi il caricamento del pagamento sicuro.";
 
-  const confirmBlocked = busy || !contextReady || !quote || !phone.trim() || unresolved || !!attempt || belowMinimum || (needsCard && (cardUnavailable || !hasCardKey || !cardReady));
+  const confirmBlocked = !!documents || busy || !contextReady || !quote || !phone.trim() || unresolved || !!attempt || belowMinimum || (needsCard && (cardUnavailable || !hasCardKey || !cardReady));
   const helpId = `${id}-next-step`;
   const frozen = busy || recovering || !contextReady;
 
   return <CheckoutFrame>
     <CheckoutHeader storeName={store?.name} />
-    <PrivacyLinks storeId={store?.id === cart.storeId ? store.id : undefined} />
+    <PrivacyLinks checkout storeId={store?.id === cart.storeId ? store.id : undefined} />
+    {!recovering && hasLines && documents}
     {!recovering && pricing}
 
     {availability && !recovering && <section className={`${styles.section} ${styles.availability}`} role="alert" aria-label="Prodotti da correggere">

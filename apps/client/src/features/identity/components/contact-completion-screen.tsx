@@ -1,20 +1,21 @@
 "use client";
 
-import { PrivacyLinks } from "@/features/privacy";
+import { DocumentForm, PrivacyLinks } from "@/features/privacy";
 import { PizzaLoading } from "@/features/loading";
-import type { CustomerContactApi, IndividualApi, PhoneVerificationApi, PhoneVerificationChannel } from "@pizzaos/domain";
+import type { CustomerDocuments, CustomerContactApi, IndividualApi, PhoneVerificationApi, PhoneVerificationChannel } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
 import styles from "./sign-in.module.css";
 import { PhoneVerificationFields, usePhoneProof } from "./phone-verification-fields";
 
 export function ContactCompletionScreen({ api, contactApi, verificationApi, returnTo, onContinue }: {
-  api: Pick<IndividualApi, "session">;
+  api: Pick<IndividualApi, "session" | "confirmDocuments">;
   contactApi: CustomerContactApi;
   verificationApi?: PhoneVerificationApi;
   returnTo: string;
   onContinue: (target: string) => void;
 }) {
   const [state, setState] = useState<"loading" | "guest" | "missing" | "failed">("loading");
+  const [registration, setRegistration] = useState<{ id: string; documents: CustomerDocuments } | null>(null);
   const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -29,6 +30,14 @@ export function ContactCompletionScreen({ api, contactApi, verificationApi, retu
     void api.session().then(async session => {
       if (!active) return;
       if (!session.actor) { setState("guest"); return; }
+      if (session.documents?.registration) {
+        setRegistration({ id: session.actor.id, documents: session.documents });
+        return;
+      }
+      // Linking an assistant and reading existing orders do not need an order phone.
+      if (/^\/ordina\/(?:collegamento|carrello\/assistito|profilo|ordini)(?:[/?#]|$)/.test(returnTo)) {
+        onContinue(returnTo); return;
+      }
       const contact = await contactApi.get();
       if (!active) return;
       baseline.current = contact.phone; uncertain.current = null;
@@ -71,6 +80,12 @@ export function ContactCompletionScreen({ api, contactApi, verificationApi, retu
     }
     catch (failure) { if (token === generation.current) { setError(failure instanceof Error ? failure.message : "Non è stato possibile salvare il telefono. Riprova."); setSaving(false); } }
   }
+
+  if (registration) return <div className={styles.page}>
+    <DocumentForm api={api} customerId={registration.id} documents={registration.documents}
+      onConfirmed={() => { setRegistration(null); setRetry(value => value + 1); }} />
+    <a href="/ordina/ordini">I tuoi ordini</a> · <a href="/ordina/profilo">Profilo</a>
+  </div>;
 
   return <div className={styles.page}><section className={styles.card}>
     <h1>Telefono per l&apos;ordine</h1>

@@ -87,7 +87,13 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
       if (identityNeedsVerification()) await verifyIdentity(requestEpoch);
       return await operation(...args);
     }
-    catch (failure) { if (requestEpoch === epoch) revoke(failure); throw failure; }
+    catch (failure) {
+      if (requestEpoch === epoch) {
+        if (failure && typeof failure === "object" && "code" in failure && failure.code === "documents_required") dirty(session);
+        revoke(failure);
+      }
+      throw failure;
+    }
     finally { dirtyBusiness(); }
   };
   const readThrough = <Args extends unknown[], Result>(operation: (...args: Args) => Promise<Result>) => async (...args: Args): Promise<Result> => {
@@ -103,8 +109,15 @@ export function createOrderingData(ports: { individual: IndividualApi; groups: G
       revoke(failure); throw failure;
     }
   };
+  const confirmDocuments = ports.individual.confirmDocuments;
   const individual: IndividualApi = {
     ...ports.individual,
+    ...(confirmDocuments && {
+      confirmDocuments: async (input: Parameters<typeof confirmDocuments>[0]) => {
+        try { return await mutate(confirmDocuments)(input); }
+        finally { dirty(session); }
+      }
+    }),
     session: () => read(session, ports.individual.session, current => {
       const nextIdentity = identity(current);
       if (previousIdentity !== undefined && previousIdentity !== nextIdentity) {

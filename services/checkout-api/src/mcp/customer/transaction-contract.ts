@@ -37,7 +37,7 @@ export const transactions = {
     z.strictObject({ suggestions: z.array(z.strictObject({ text: z.string(), addressId: reference.optional() })) })),
   quote_order: definition(z.strictObject({ ...cart, slotId: id, addressId: reference.optional(), method: method.optional(),
       benefits: z.strictObject({ couponCodes: z.array(id).max(20), redeemReward: z.boolean() }).optional() }),
-    z.strictObject({ ...summary, ...slot, slotId: id, address: z.string().optional(), mode: z.string(), methods: z.array(method),
+    z.strictObject({ ...summary, privacyUrl: z.url(), storePrivacyUrl: z.url().optional(), profileUrl: z.url(), ...slot, slotId: id, address: z.string().optional(), mode: z.string(), methods: z.array(method),
       method: method.optional(), quoteId: reference.optional() })),
   confirm_order: definition(z.strictObject({ ...cart, ...approved, totalCents: money, method }), result),
   get_checkout_status: definition(z.strictObject({ ...cart, orderId: id.optional() }), z.strictObject({ found: z.boolean(), order: result.optional() })),

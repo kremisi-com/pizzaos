@@ -1,6 +1,6 @@
 "use client";
 
-import { PrivacyLinks } from "@/features/privacy";
+import { PrivacyLinks, useOrderDocuments } from "@/features/privacy";
 import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import type { GroupFulfillment, GroupQuote, GroupSnapshot, IndividualApi, IndividualSession, IndividualStore, PromotionsApi } from "@pizzaos/domain";
 import { useEffect, useId, useRef } from "react";
@@ -53,6 +53,7 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
   phone, method, busy, pending, error, errorRecovery, outsideDeliveryArea = false, cardReady, canConfirm, signIn, promotionsApi, individualApi, refreshVersion = 0,
   onFulfillment, onMethod, onVerify, onSubmit, onRecover, onCardReady, onTermsChange, contextReady = true, pricesBlocked = false }: GroupCheckoutProps) {
   const id = useId();
+  const documents = useOrderDocuments(session, individualApi);
   const hasLines = group.participants.some(person => person.lines.length > 0);
   const frozen = busy || pending || !contextReady;
   const remaining = quote ? quote.remainingCents ?? quote.quote.totalCents : null;
@@ -82,6 +83,7 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
   else if (pricesBlocked) reason = "Verifica il carrello condiviso prima di confermare.";
   else if (timingIncomplete) reason = "Scegli una fascia disponibile.";
   else if (fulfillment.mode === "delivery" && !hasDeliveryPoint(fulfillment.address)) reason = "Scegli l'indirizzo completo dai suggerimenti.";
+  else if (documents) reason = "Conferma i documenti PizzaOS prima di inviare l’ordine.";
   else if (!phone.trim()) reason = "Completa il telefono dopo l’accesso prima di confermare.";
   else if (!quote) reason = "Verifica in corso…";
   else if (method === "card" && belowCardMinimum) reason = cashAllowed ? "Il residuo sotto 0,50 € si salda in contanti." : "Il pagamento online richiede almeno 0,50 €.";
@@ -90,7 +92,8 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
 
   return <CheckoutFrame>
     <CheckoutHeader storeName={store?.name} />
-    <PrivacyLinks storeId={group.storeId} />
+    <PrivacyLinks checkout storeId={group.storeId} />
+    {!pending && hasLines && documents}
     {hasLines && <>
       <section className={styles.section} aria-label="Consegna e ritiro">
         <CheckoutChoices focusOnError={outsideDeliveryArea && !busy} label="Modalità" value={fulfillment.mode} disabled={frozen}
@@ -127,7 +130,7 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
           {!cashAllowed && remaining !== 0 && <p className={styles.small}>Per questo ordine è richiesto il pagamento online.</p>}
           {belowCardMinimum && <p className={styles.small}>{cashAllowed ? "Il residuo sotto 0,50 € si salda in contanti." : "Il pagamento online richiede almeno 0,50 €."}</p>}
           {simulated ? <><p>Pagamento carta simulato: non inserire dati di carte. Non verrà effettuato alcun addebito.</p>
-            <button type="button" disabled={verifyBlocked || !canConfirm || belowCardMinimum || pending} onClick={() => onSubmit("declined")}>Simula rifiuto</button>
+            <button type="button" disabled={!!documents || verifyBlocked || !canConfirm || belowCardMinimum || pending} onClick={() => onSubmit("declined")}>Simula rifiuto</button>
             {!busy && !pending && <a href="/ordina/carrello">Annulla</a>}
           </> : showCard && !cardUnavailable && <div className={styles.stripe}><IndividualStripeFields onReady={onCardReady} stripeAccount={store?.checkoutCard ?? undefined} /></div>}
           <p className={styles.small}>L’organizzatore conferma un solo ordine e copre il residuo.</p>
@@ -156,7 +159,7 @@ export function GroupCheckout({ preview, group, store, session, sessionLoading, 
       {!session || sessionLoading || sessionError ? <button type="button" disabled>Conferma e invia ordine</button>
           : !session.actor ? <a href={signIn} aria-describedby={`${id}-next-step`}>Accedi per confermare l’ordine</a>
             : pending ? <button type="button" disabled={busy} aria-describedby={`${id}-next-step`} onClick={onRecover}>Recupera tentativo gruppo</button>
-            : <button type="button" disabled={verifyBlocked || !canConfirm || method === "card" && (belowCardMinimum || remaining !== 0 && cardUnavailable)}
+            : <button type="button" disabled={!!documents || verifyBlocked || !canConfirm || method === "card" && (belowCardMinimum || remaining !== 0 && cardUnavailable)}
                 aria-describedby={`${id}-next-step`} onClick={() => onSubmit(simulated ? "paid" : undefined)}>{simulated ? "Simula pagamento" : method === "card" && (cashAllowed || remaining !== 0) ? remaining === null ? "Conferma e paga" : `Conferma e paga ${money(remaining)}` : "Conferma e invia ordine"}</button>}
     </OrderActionDock>}
   </CheckoutFrame>;

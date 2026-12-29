@@ -254,3 +254,33 @@ test("profilo: verifica il candidato e conferma nome e telefono con una sola pro
   await expect(page.getByText("Modifiche salvate.", { exact: true })).toBeVisible();
   expect(writes).toHaveLength(1);
 });
+
+test("registrazione su mobile con due dichiarazioni separate prima del checkout", async ({ page, context }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "alice", url: origin }]);
+  let confirmed = false;
+  const writes: unknown[] = [];
+  const documents = () => ({ termsVersion: "1", privacyVersion: "1", registration: !confirmed, termsAccepted: confirmed, privacyRead: confirmed });
+  await page.route(`${base}/session`, async route => {
+    await route.fulfill({ json: { actor: { id: "alice", name: "Alice", email: "alice@example.test" },
+      superadmin: false, storeIds: [], documents: documents() } });
+  });
+  await page.route(`${base}/customer-documents`, async route => {
+    writes.push(route.request().postDataJSON());
+    confirmed = true;
+    await route.fulfill({ json: documents() });
+  });
+  await page.goto(`${origin}/accesso/telefono?ritorno=%2Fordina%2Fcheckout`);
+  const confirm = page.getByRole("button", { name: "Conferma documenti" });
+  await expect(confirm).toBeDisabled();
+  await expect(page.getByRole("checkbox")).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "termini PizzaOS" })).toHaveAttribute("href", "/termini");
+  await page.getByRole("checkbox", { name: /Accetto/ }).check();
+  await expect(confirm).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Ho preso visione/ }).check();
+  await expect(confirm).toBeEnabled();
+  expect(writes).toEqual([]);
+  await confirm.click();
+  await expect(confirm).toHaveCount(0);
+  expect(writes).toEqual([{ expectedCustomerId: "alice", termsVersion: "1", privacyVersion: "1", termsAccepted: true, privacyRead: true }]);
+});

@@ -1,3 +1,4 @@
+import { requireCurrentDocuments } from "../customer-documents";
 import { currentDeliveryCoordinates } from "@pizzaos/domain";
 import {snapshotOven} from "../oven-capacity";
 import { operationalOrderView } from "../operational-board";
@@ -760,6 +761,7 @@ export function createGroupOrderingService(options: { requireCoordinateTime?: bo
     },
     checkout: async (access, groupId, input) => {
       validateGroupInput("checkout", input);
+      const documents = access.actor && await capability().customerDocuments?.read(access.actor.id);
       const selected = await work(groupId, (group, state) => {
         requireHost(group, access); if (!access.actor) fail("unauthorized", 401, "Accedi per confermare l'ordine.");
         ensureCurrent(state, access, group.storeId, group.id);
@@ -770,6 +772,7 @@ export function createGroupOrderingService(options: { requireCoordinateTime?: bo
           return { declinedId: declined.orderId };
         }
         if (group.frozen) { if ((group.frozen.inputDigest ?? hash(group.frozen.input)) !== hash(input)) fail("idempotency_conflict", 409, "Recupera il tentativo già in corso."); return selectAttempt(group); }
+        if (documents) requireCurrentDocuments(documents);
         checkCoordinateAge(input.fulfillment);
         editable(group); expected(group, input.revision);
         if (group.participants.some(person => person.exitPaymentId)) fail("checkout_pending", 409, "Attendi l’esito delle uscite e dei rimborsi in corso.");
@@ -810,6 +813,8 @@ export function createGroupOrderingService(options: { requireCoordinateTime?: bo
         const priceProtected = Boolean(group.priceWindow);
         return { configurationRevision: orderingCommercialRevision(state.stores[group.storeId], priceProtected), priceProtected, ingredientIds: Object.keys(priced.recipe), slotIds: [] };
       }, selectionAt(groupSelection(access, groupId, "quote"), now));
+      const documents = plan && await capability().customerDocuments?.read(access.actor.id);
+      if (documents) requireCurrentDocuments(documents);
       const shareSelection: OrderingSelection = { ...groupSelection(access, groupId, "pay-share"), plan,
         paymentRequestKey: input.idempotencyKey,
         creates: [{ collection: "payments", id: plannedPaymentId, ownerId: groupId }] };
