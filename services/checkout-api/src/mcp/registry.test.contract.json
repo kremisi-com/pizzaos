@@ -5,7 +5,7 @@
     "Abbonamenti, pagamenti, coupon, campagne e statistiche"
   ],
   "publicContracts": {
-    "packages/domain/src/individual-ordering.ts": "5f82f1260c2e3f72f5542786bde97ebd33916eab4b20aa5dfe74b6afa64f9255",
+    "packages/domain/src/individual-ordering.ts": "82840de838b7137afcbd4bc4169d55ec83243fe0707f2307a6c056d93fbe89c6",
     "packages/domain/src/inventory.ts": "4b6ad221df7df7f049ae2daa6f61c5680f696563569a2fec0d1be75f368bff06",
     "packages/domain/src/menu-image-generation.ts": "bcebb02eaf47ab973282b7c8a4fed66a2f84435ab2b58bcc67398d5288e879ba",
     "packages/domain/src/ordering-site.ts": "4e96ec5090b9a1e82c6a01a5329fed4238d9027796371c96b78aba1face76540",
@@ -15,7 +15,7 @@
     "packages/domain/src/store-promotions.ts": "2c48d29b5907dfeb28b1e1d462f49f4bd994175310abc63ce35a420aa8fa8aa8",
     "services/checkout-api/src/delivery/delivery-service.ts": "970feb82fcff2344452bc709b0e7fc1201ef789923c4cf018db970c8561ba409",
     "services/checkout-api/src/menu-http.ts": "8c5f32b8143871f1fcbfb01ab1a0a0dba6ab79ee3e56d5bdc1c3afbe461ea70b",
-    "services/checkout-api/src/ordering-contract.ts": "34660750b50865a626fbb989ec5fee7ffd50d528ea8bad21c32398db5cbfbc0e"
+    "services/checkout-api/src/ordering-contract.ts": "bfdea2cfab62e7ed1d58b4942597267a6c51ffb1859faa300b8b48199666a89b"
   },
   "tools": {
     "analytics_forecast": "01c867a1610f177ccf628d43cbefe54871efc69a52bdf1c62a4fc10a8c055fdc",

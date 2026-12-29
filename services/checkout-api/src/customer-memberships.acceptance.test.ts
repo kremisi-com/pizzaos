@@ -60,6 +60,22 @@ it("disattiva il rinnovo anche se il rimborso del periodo resta in verifica", as
   expect(f.provider.refund).toHaveBeenCalledTimes(2);
 });
 
+it("ritenta la disdetta con la chiave originale dopo una risposta persa durante un rimborso incerto", async () => {
+  const f = fixture();
+  const plan = await f.published();
+  f.activate();
+  const { membership } = await f.service.purchase(alice, "store-a", plan.id, "buy");
+  await f.service.refund(admin, "store-a", membership.id, "pending");
+  vi.mocked(f.provider.cancel).mockRejectedValueOnce(new Error("Connection lost"));
+  const uncertain = await f.service.cancelRenewal(alice, "store-a", membership.id, "stop");
+  expect(uncertain).toMatchObject({ cancelAtPeriodEnd: false, refundPending: true });
+  expect(f.provider.refund).toHaveBeenLastCalledWith("provider-1", "pending");
+  await f.service.reconcileJob(alice.id, "store-a");
+  expect(f.provider.cancel).toHaveBeenCalledTimes(2);
+  expect(f.provider.cancel).toHaveBeenLastCalledWith("provider-1", "stop");
+  expect(await f.service.current(alice, "store-a")).toMatchObject({ cancelAtPeriodEnd: true, refundPending: true });
+});
+
 it("respinge un acquisto da una scheda con identità precedente prima di creare il piano", async () => {
   const f = fixture();
   const plan = await f.published();
