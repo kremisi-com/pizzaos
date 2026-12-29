@@ -19,6 +19,8 @@ Usare identità sintetiche, due sedi e due sessioni, un rappresentante, un colla
 9. Negare un acquisto nuovo con account rimosso o registrazione incompleta anche dopo una lettura valida della sessione. Il writer verifica identità e prove nella transazione di acquisto prima di contattare Stripe. Una ripetizione già registrata rimane recuperabile per lo stesso account.
 10. La cancellazione non può distruggere la sola prova di un recesso, neppure dopo scadenza, rimborso o riacquisto. Passare alla valutazione umana per separare i dati ancora necessari.
 
+11. Il termine di profilazione dell’informativa di sede è di dodici mesi dal dato di acquisto. L’ordine alla scadenza è escluso anche se la campagna era stata pianificata prima. Il limite non accorcia lo storico operativo e non elimina prove di invio incerto o benefici già emessi.
+
 ## Contratti trasversali
 
 Il servizio checkout-api decide identità, permessi, sede, stato e versione attesa. Le app inviano solo le scelte intenzionali. L'omissione mantiene l'altro campo, null vale solo dove il contratto consente una rimozione. Il cambio di versione non autorizza automaticamente un nuovo consenso. Le scritture correlate e le relative prove condividono la stessa unità atomica. Nei rapporti con provider esterni mantenere identificatori stabili ed esito pendente fino alla riconciliazione.

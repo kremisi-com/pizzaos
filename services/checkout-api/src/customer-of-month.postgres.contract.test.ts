@@ -115,10 +115,26 @@ async function fixture(customers: IndividualActor[] = [customer, otherCustomer],
     slotId, lines: [{ productId, quantity, optionIds: [], notes: "" }], ...(benefits ? { benefits } : {})
   });
   const complete = async (person: IndividualActor, purchase = selected()) => commerce.complete((await commerce.submit(purchase, "cash", person)).order);
-  return { worker, service, second, sender, commerce, template, configure, agree, results, setTime, openSlot, selected, complete };
+  const coupons = createCustomerCouponGateway({ repository: repositories[1], superadminEmails: [root.email], now });
+  return { worker, service, second, sender, commerce, template, configure, agree, results, setTime, openSlot, selected, complete, coupons };
 }
 
 describe("Cliente del mese: worker e persistenza PostgreSQL", () => {
+  it("limita lo storico utilizzabile per inattività al cliente consenziente e ai dodici mesi", async () => {
+    const f = await fixture([customer, otherCustomer]);
+    await f.agree(customer);
+    await f.complete(customer);
+    await f.complete(otherCustomer);
+    const orders = await f.coupons.lastCompleted?.(storeId);
+    expect(orders).toEqual([expect.objectContaining({ customerId: customer.id })]);
+    const end = new Date(orders![0].completedAt);
+    end.setUTCFullYear(end.getUTCFullYear() + 1);
+    f.setTime(new Date(end.getTime() - 1).toISOString());
+    expect(await f.coupons.lastCompleted?.(storeId)).toEqual(orders);
+    f.setTime(end.toISOString());
+    expect(await f.coupons.lastCompleted?.(storeId)).toEqual([]);
+  });
+
   it("ordina prima per punti, poi per ordini e assegna una sola volta tra due pool e dopo riavvio", async () => {
     const noConsent = actor(103, "senza-consenso");
     const unavailable = actor(104, "senza-canale");

@@ -245,6 +245,37 @@ describe("inattività: osservazioni indipendenti attraverso il worker pubblico",
     return f;
   }
 
+  it("non profila un acquisto di dodici mesi fa, anche se l’offerta era già in attesa", async () => {
+    const f = await eligible();
+    f.history[0] = { customerId: alice.id, orderId: "boundary", completedAt: "2025-12-04T09:00:00Z" };
+    f.setTime("2026-12-04T08:00:00Z");
+    await f.service.runInactivity("store-a");
+    expect(await f.service.automationDeliveries(admin, "store-a")).toContainEqual(expect.objectContaining({ status: "pending" }));
+    f.setTime("2026-12-04T09:00:00Z");
+    await f.service.runInactivity("store-a");
+    expect(f.coupons.assignAutomatic).not.toHaveBeenCalled();
+    expect(f.sender.send).not.toHaveBeenCalled();
+    const old = await eligible();
+    old.history[0] = { customerId: alice.id, orderId: "expired", completedAt: "2025-12-03T09:00:00Z" };
+    await old.service.runInactivity("store-a");
+    expect(await old.service.automationDeliveries(admin, "store-a")).toEqual([]);
+  });
+
+  it("ricontrolla i dodici mesi dopo l’assegnazione senza revocare il coupon già emesso", async () => {
+    const f = await eligible();
+    f.history[0] = { customerId: alice.id, orderId: "late", completedAt: "2025-12-04T09:00:01Z" };
+    const assign = f.coupons.assignAutomatic.getMockImplementation()!;
+    f.coupons.assignAutomatic.mockImplementationOnce(async input => {
+      const coupon = await assign(input);
+      f.setTime("2026-12-04T09:00:01Z");
+      return coupon;
+    });
+    await f.service.runInactivity("store-a");
+    expect(f.benefits.size).toBe(1);
+    expect(f.sender.send).not.toHaveBeenCalled();
+    expect(await f.service.automationDeliveries(admin, "store-a")).toContainEqual(expect.objectContaining({ status: "skipped" }));
+  });
+
   it("revoca profilazione dopo programmazione, con email ancora autorizzata", async () => {
     const f = await eligible();
     f.setTime("2026-12-04T08:00:00Z");

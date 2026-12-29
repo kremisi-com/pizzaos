@@ -11,6 +11,7 @@ export interface CustomerDirectory {
   store(storeId: string): Promise<{ timeZone: string }>;
 }
 export interface CustomerCouponGateway {
+  /** Only orders still usable for profiling. Recheck before issuing an inactivity coupon or sending a pending offer. */
   lastCompleted?(storeId: string): Promise<{ customerId: string; orderId: string; completedAt: string }[]>;
   assignAutomatic?(input: { storeId: string; couponId: string; customerId: string; requestId: string; validityDays: number; expectedLastCompletedOrderId?: string; channel?: "email" | "push" }): Promise<CustomerCoupon | null>;
   list(actor: IndividualActor, storeId: string): Promise<CustomerCoupon[]>;

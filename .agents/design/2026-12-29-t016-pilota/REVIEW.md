@@ -16,6 +16,8 @@ Base fe2e0ae9. [Criteri](design.md) e [obblighi ancora aperti](../../product-def
 - TypeScript e lint nei workspace, tipi delle fixture, architettura e copertura MCP. Generazione riproducibile dei PDF e due test delle informative.
 - Browser, senza salti o retry instabili. pnpm e2e:pilot con 15 casi di ordine e 2 di estensione. Altri 18 casi tra gestione marketing, storico, promozioni, checkout e profilo, compresi registrazione mobile, ricevuta scaricabile e ritorno alla scheda con identità cambiata.
 
+Il confronto finale con l’informativa della sede ha rilevato che lo storico per inattività superava il termine di dodici mesi. Riprodotto il difetto, bloccato l’uso anche in caso di scadenza durante la preparazione e verificati i confini con PostgreSQL. Il secondo esame indipendente e specialistico ha confermato il controllo nelle transazioni di assegnazione e invio. La riconciliazione resta separata e il coupon già emesso rimane valido.
+
 ## Consegna
 
 Distinguere push della PR, esiti dei controlli, coda, integrazione e rilascio consultando le verifiche di [PR 89](https://github.com/kremisi-com/pizzaos/pull/89). La [scheda F24](../../product-definition/flows/pilot-obligations.md) raccoglie i riscontri necessari per chiudere T016. La revisione professionale successiva non è una condizione di chiusura.

@@ -4,17 +4,18 @@ import type { OrderingRepository, OrderingState } from "../ordering-contract";
 import { OrderingError } from "../ordering-service";
 import { readOrdering } from "../ordering-read";
 import type { CustomerCouponGateway } from "./contract";
+import { withinProfilingPeriod } from "./marketing-calendar";
 
 interface CouponState extends OrderingState {
   analytics?: { entries: Record<string, { status: "completed" | "cancelled"; occurredAt: string }> };
   promotions?: { programs: Record<string, unknown>; coupons: Record<string, PromotionCoupon[]>; terms: Record<string, unknown>; movements: unknown[] };
 }
-function completed(state: CouponState, storeId: string) {
+function completed(state: CouponState, storeId: string, at: Date) {
   const found = new Map<string, { customerId: string; orderId: string; completedAt: string }>();
   for (const order of Object.values(state.orders)) {
     if (order.operator || order.simulatedCard) continue;
     const entry = state.analytics?.entries[order.id];
-    if (order.storeId !== storeId || order.status !== "completed" || entry?.status !== "completed" || !Number.isFinite(Date.parse(entry.occurredAt))) continue;
+    if (order.storeId !== storeId || order.status !== "completed" || entry?.status !== "completed" || !withinProfilingPeriod(entry.occurredAt, at)) continue;
     const current = found.get(order.customerId);
     if (!current || entry.occurredAt > current.completedAt || entry.occurredAt === current.completedAt && order.id > current.orderId) found.set(order.customerId, { customerId: order.customerId, orderId: order.id, completedAt: entry.occurredAt });
   }
@@ -34,7 +35,7 @@ export function automaticCouponIn(state: CouponState, input: {
   const list = state.promotions?.coupons[storeId] ?? [];
   const existing = list.find(coupon => coupon.id === id);
   if (existing) return personal(existing);
-  if (input.expectedLastCompletedOrderId && completed(state, storeId).find(row => row.customerId === customerId)?.orderId !== input.expectedLastCompletedOrderId) {
+  if (input.expectedLastCompletedOrderId && completed(state, storeId, new Date(startsAt)).find(row => row.customerId === customerId)?.orderId !== input.expectedLastCompletedOrderId) {
     throw new OrderingError("revision_conflict", "Il cliente ha completato un nuovo ordine.");
   }
   const template = list.find(coupon => coupon.id === couponId);
@@ -54,7 +55,8 @@ export function createCustomerCouponGateway(options: { repository: OrderingRepos
   }
   return {
     async lastCompleted(storeId) {
-      return readOrdering(options.repository, state => completed(state as CouponState, storeId), { kind: "promotions", operation: "completions", storeId, at: now().toISOString() });
+      const instant = now();
+      return readOrdering(options.repository, state => completed(state as CouponState, storeId, instant), { kind: "promotions", operation: "completions", storeId, at: instant.toISOString() });
     },
     async assignAutomatic(input) {
       const { storeId, couponId, customerId, requestId, validityDays } = input;

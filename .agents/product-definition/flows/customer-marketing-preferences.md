@@ -1,5 +1,7 @@
 # Preferenze promozionali del cliente per sede
 
+Per l’inattività il servizio esclude i completamenti che hanno raggiunto dodici mesi. Verifica nuovamente il limite prima di assegnare il coupon e di riprendere un’offerta pendente. Un tentativo di invio incerto resta da riconciliare. La scadenza per la profilazione non cancella lo storico operativo o un beneficio già concesso.
+
 Dopo il primo ordine effettivamente completato dall'acquirente, lo storico presenta le scelte per quella pizzeria. Non si apre per ordini in corso, annullati, simulati o creati dall'operatore. Per i gruppi conta l'organizzatore. Una lettura fallita si può riprovare. Ignorare la proposta lascia tutte le scelte spente. «No, grazie» conclude l'invito senza concessioni. Una risposta salvata vale anche su altri dispositivi dello stesso account.
 
 **Profilo → Notifiche e comunicazioni** mostra le stesse scelte e permette di salvarle e revocarle separatamente. Una nuova sede parte sempre da zero. Le offerte generiche richiedono il canale autorizzato. Il permesso browser e l'iscrizione del dispositivo alle offerte push si gestiscono separatamente dalle notifiche d'ordine. Un account cambiato durante la richiesta non può ereditare l'iscrizione. Il marketing autonomo PizzaOS è inattivo e non acquisisce nessuna di queste scelte.

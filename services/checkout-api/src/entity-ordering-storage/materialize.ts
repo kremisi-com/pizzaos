@@ -141,11 +141,15 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
   const profiling = selection.kind === "promotions" && (selection.operation === "completions" || selection.operation === "automatic-coupon" && selection.profiling);
   if (profiling) {
     for (const id of await ids(`SELECT o.id FROM ordering_entity_order_index o
+      JOIN ordering_entity_records entry ON entry.namespace='ordering-analytics-entries' AND entry.order_id=o.id
       JOIN customer_engagement_documents d ON d.kind='preferences' AND d.document->>'storeId'=o.store_id
         AND d.document->>'customerId'=o.customer_id AND d.document->'version'=to_jsonb($2::integer)
         AND d.document#>'{preferences,profiling}'='true'::jsonb
-      WHERE o.store_id=$1 AND o.status='completed' AND ($3::text IS NULL OR o.customer_id=$3)`,
-      [selection.storeId, marketingNoticeVersion, selection.customerId ?? null], "marketing-completions")) orderIds.add(id);
+      WHERE o.store_id=$1 AND o.status='completed' AND ($3::text IS NULL OR o.customer_id=$3)
+        AND (entry.document#>>'{value,occurredAt}')::timestamptz <= $4::timestamptz
+        AND ((entry.document#>>'{value,occurredAt}')::timestamptz AT TIME ZONE 'UTC') + interval '12 months'
+          > ($4::timestamptz AT TIME ZONE 'UTC')`,
+      [selection.storeId, marketingNoticeVersion, selection.customerId ?? null, selection.at], "marketing-completions")) orderIds.add(id);
   }
   if ("orderId" in selection && selection.orderId && selection.kind !== "email") orderIds.add(selection.orderId);
   if (reading && selection.kind === "group" && selection.operation === "tenant") {

@@ -60,12 +60,20 @@
           "digest": "006387e049319722fcc691b50759a54140ccd571fde101c7773dbe736edbee69"
         },
         {
+          "path": "services/checkout-api/src/customer-engagement/contract.ts",
+          "digest": "ec42a67363fd768578fc52253042c0daea4aa54dc230dcbb6e2a620cd465701b"
+        },
+        {
           "path": "services/checkout-api/src/customer-engagement/customer-coupons.ts",
-          "digest": "5131861849605e9a9df7437b291e187964a573e75afd8523ab9baba90d5732ca"
+          "digest": "04ea9806cb687c8ee717ba90f7072fe4fe15f055e490801708659459b2f0ca72"
         },
         {
           "path": "services/checkout-api/src/customer-engagement/inactivity.ts",
-          "digest": "38c736947cc49014808ec914caba7cfddcf80f0c1c4f242f83655a55db538be4"
+          "digest": "1fe01857df8978a525a3c3df8ffc389d7580a134a8b8f5c2107ca6e685b287ca"
+        },
+        {
+          "path": "services/checkout-api/src/customer-engagement/marketing-calendar.ts",
+          "digest": "3faa016c739eda2ab8edd7198738e524d8a0636d8f664ccc2494a451cbaed65b"
         },
         {
           "path": "services/checkout-api/src/customer-engagement/repository.ts",
@@ -101,7 +109,7 @@
         },
         {
           "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
-          "digest": "a8d4897a3f59efa965ae435985e0ff8529ce57f1e77c26b70b738c6239b653d1"
+          "digest": "1e74e1adfc045108392ac7aa7bc577681c36803a932c63eec71daeadfea9ccd5"
         },
         {
           "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
