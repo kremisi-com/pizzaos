@@ -12,7 +12,10 @@ const quote = (value: string) => `"${value.replaceAll('"', '""')}"`;
 const failure = () => new Error("Schema o privilegi database non conformi al rilascio.");
 const validRole = (role: string) => /^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(role) && role.toUpperCase() !== "PUBLIC";
 const databaseHost = (hostname: string) => hostname.endsWith(".neon.tech") ? hostname.replace(/-pooler(?=\.)/, "") : hostname;
-const analyticsRuntimeRestrictions = {
+const runtimeRestrictions = {
+  pizzaos_agreement_editions: ["UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"],
+  pizzaos_agreement_receipts: ["UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"],
+  pizzaos_agreement_checks: ["UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"],
   warehouse_source_state: ["INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"],
   analytics_store_brands: ["INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"],
   analytics_price_proposals: ["DELETE", "TRUNCATE", "REFERENCES", "TRIGGER"],
@@ -46,6 +49,7 @@ export function validateReleaseConfiguration(configuration: DatabaseReleaseConfi
 
 function permissions(table: string): string[] {
   if (["individual_ordering_state", "realtime_entity_state", "pizzaos_ai_tracking", "phone_verification_migrations", "pizzaos_platform_integration_legacy_operations", "pizzaos_platform_integration_migrations"].includes(table)) return ["SELECT"];
+  if (table.startsWith("pizzaos_agreement_")) return ["SELECT", "INSERT"];
   if (["pizzaos_site_versions", "pizzaos_site_publications", "pizzaos_site_images", "pizzaos_site_events", "customer_profile_audit", "customer_document_evidence", "ordering_entity_write_receipts", "ordering_menu_images", "pizzaos_platform_integration_audit", "pizzaos_platform_integration_operations"].includes(table)) return ["SELECT", "INSERT"];
   if (["pizzaos_site_leads", "customer_profiles", "customer_engagement_documents", "ordering_menu_image_generations", "pizzaos_ai_requests", "customer_ordering_contacts", "pizzaos_platform_integrations", "phone_verifications",
     "pizzaos_restaurant_onboarding", "pizzaos_restaurant_invoices", "pizzaos_restaurant_billing_vat_changes"].includes(table)) {
@@ -97,7 +101,7 @@ async function verify(connection: PoolClient, applicationRole?: string): Promise
   const schemaAccess = (await connection.query<{ allowed: boolean }>(
     "SELECT has_schema_privilege($1,$2,'USAGE') AND NOT has_schema_privilege($1,$2,'CREATE') AS allowed", [applicationRole, schema])).rows[0]?.allowed;
   if (!schemaAccess) throw failure();
-  for (const [table, forbidden] of Object.entries(analyticsRuntimeRestrictions)) {
+  for (const [table, forbidden] of Object.entries(runtimeRestrictions)) {
     const excess = await connection.query<{ forbidden: boolean }>(`SELECT EXISTS (
       SELECT 1 FROM unnest($3::text[]) p WHERE has_table_privilege($1,$2,p)
       OR CASE WHEN p IN ('SELECT','INSERT','UPDATE','REFERENCES') THEN has_any_column_privilege($1,$2,p) ELSE false END
@@ -149,7 +153,7 @@ export async function migrateDatabase(pool: Pool, options: { applicationRole?: s
     if (options.applicationRole !== undefined) {
       await configureOrderingApplicationRole(connection, options.applicationRole);
       const role = quote(options.applicationRole);
-      for (const [table, forbidden] of Object.entries(analyticsRuntimeRestrictions)) {
+      for (const [table, forbidden] of Object.entries(runtimeRestrictions)) {
         await connection.query(`REVOKE ${forbidden.join(",")} ON TABLE ${quote(table)} FROM ${role}`);
       }
       for (const table of Object.keys(schemaContract).filter(table => !table.startsWith("ordering_entity_")

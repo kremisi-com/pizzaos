@@ -1,4 +1,5 @@
 import type {
+  AgreementAcceptance, AgreementApproval, AgreementPage, AgreementNotice,
   DemoTransferRequest, DemoTransferResult, StoreCopyRequest, StoreCopyResult, RestaurantTrial, RestaurantCommercialChange, RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch, RestaurantBillingProfile,
   RestaurantBillingVat, RestaurantBillingVatChange, RestaurantCardSetup, RestaurantCardSetupConfirmation,
   PlatformAiUsage, RestaurantInvoicePayment, RestaurantInvoicePaymentChoice, RestaurantPlatformOverview, RestaurantRegistrationInput,
@@ -95,8 +96,12 @@ export const restaurantOnboardingApi = {
     request<RestaurantInvoicePayment>(`${invoicePath(storeId, invoiceId)}/reconcile`, "POST", {}),
   renewal: (storeId: string, expected: boolean, enabled: boolean, expectedPeriodEndsAt?: string) =>
     request<RestaurantStoreOverview>(`${storePath(storeId)}/renewal`, "POST", { expected, enabled, expectedPeriodEndsAt }),
-  publish: (storeId: string, subdomain: string) =>
-    request<RestaurantStoreOverview>(`${storePath(storeId)}/publish`, "POST", { subdomain })
+  agreements: (storeId: string, signal: AbortSignal, input?: AgreementAcceptance) =>
+    request<AgreementPage>(`${storePath(storeId)}/agreements`, input ? "POST" : "GET", input, signal),
+  agreementNotice: (signal: AbortSignal, input?: AgreementNotice) =>
+    request<AgreementNotice>("/platform/agreements", input ? "POST" : "GET", input, signal),
+  publish: (storeId: string, subdomain: string, approval: AgreementApproval) =>
+    request<RestaurantStoreOverview>(`${storePath(storeId)}/publish`, "POST", { subdomain, ...approval })
 };
 
 export type RestaurantOnboardingApi = typeof restaurantOnboardingApi;

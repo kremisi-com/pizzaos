@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type {
-  IndividualActor, RestaurantCommercialChange, RestaurantTrial, RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch,
+  AgreementApproval, IndividualActor, RestaurantCommercialChange, RestaurantTrial, RestaurantBillingCard, RestaurantBillingDetails, RestaurantBillingDetailsPatch,
   RestaurantBillingProfile, RestaurantBillingVat, RestaurantBillingVatChange, RestaurantCardSetup,
   RestaurantCardSetupConfirmation, RestaurantInvoicePayment, RestaurantInvoicePaymentChoice,
   PlatformAiUsage, RestaurantPlatformOverview, RestaurantRegistrationInput, RestaurantRegistrationView,
@@ -11,7 +11,8 @@ import { powerInput } from "./pc-power";
 import { changeInput } from "./sentry";
 import { OrderingError } from "../ordering-service";
 
-export interface RestaurantOnboardingPort {
+type Agreements = ReturnType<typeof import("./agreements").restaurantAgreements>;
+export interface RestaurantOnboardingPort extends Agreements {
   transfer?(actor: IndividualActor, demoId: string, raw: unknown): Promise<import("@pizzaos/domain").DemoTransferResult>;
   registration(actor: IndividualActor, trialId?: string): Promise<RestaurantRegistrationView>;
   saveRegistration(actor: IndividualActor, input: RestaurantRegistrationInput): Promise<RestaurantRegistrationView>;
@@ -40,7 +41,7 @@ export interface RestaurantOnboardingPort {
   prepareInvoicePayment(actor: IndividualActor, storeId: string, invoiceId: string, input: RestaurantInvoicePaymentChoice): Promise<RestaurantInvoicePayment>;
   reconcileInvoicePayment(actor: IndividualActor, storeId: string, invoiceId: string): Promise<RestaurantInvoicePayment>;
   renewal(actor: IndividualActor, storeId: string, input: { expected: boolean; enabled: boolean; expectedPeriodEndsAt?: string }): Promise<RestaurantStoreOverview>;
-  publish(actor: IndividualActor, storeId: string, subdomain: string): Promise<RestaurantStoreOverview>;
+  publish(actor: IndividualActor, storeId: string, subdomain: string, approval: AgreementApproval): Promise<RestaurantStoreOverview>;
 }
 
 const prefix = "/v1/pilot/restaurant-onboarding";
@@ -309,9 +310,29 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
     });
     routes.post<{ Params: { id: string } }>("/stores/:id/renewal",
       async request => onboarding.renewal(await actor(request), request.params.id, renewalInput(request.body)));
-    routes.post<{ Params: { id: string }; Body: { subdomain: string } }>("/stores/:id/publish",
-      { schema: body({ subdomain: textField(63) }), preValidation: exactBody(["subdomain"]) },
-      async request => onboarding.publish(await actor(request), request.params.id, request.body.subdomain));
+    routes.get<{ Params: { id: string } }>("/stores/:id/agreements", async request =>
+      onboarding.agreements(await actor(request), request.params.id));
+    routes.post<{ Params: { id: string } }>("/stores/:id/agreements", async request => {
+      const current = await actor(request);
+      const { expected, capacity, conditions, processing, privacyRead } = fields(request.body,
+        ["expected", "capacity", "conditions", "processing", "privacyRead"]);
+      if (conditions !== true || processing !== true || privacyRead !== true
+        || (capacity !== "owner" && capacity !== "representative")) invalid();
+      return onboarding.acceptAgreements(current, request.params.id,
+        { expected: identifier(expected), capacity, conditions, processing, privacyRead });
+    });
+    routes.get("/platform/agreements", async request => onboarding.agreementNotice(await actor(request)));
+    routes.post("/platform/agreements", async request => {
+      const current = await actor(request);
+      const { previous, candidate } = fields(request.body, ["previous", "candidate"]);
+      return onboarding.agreementNotice(current, { previous: previous === null ? null : identifier(previous), candidate: identifier(candidate) });
+    });
+    routes.post<{ Params: { id: string } }>("/stores/:id/publish", async request => {
+      const current = await actor(request);
+      const { subdomain, receiptId, checkedRegister } = fields(request.body, ["subdomain", "receiptId", "checkedRegister"]);
+      if (checkedRegister !== true || typeof subdomain !== "string" || !subdomain || subdomain.length > 63) invalid();
+      return onboarding.publish(current, request.params.id, subdomain, { receiptId: identifier(receiptId), checkedRegister });
+    });
     const completeConnect = options.callback;
     if (completeConnect) routes.get<{ Querystring: { state?: string; code?: string } }>("/connect/callback", async (request, reply) => {
       const current = await options.authenticate(request);

@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Accordi della pizzeria e verifica della visura",
+      "reason": "La conferma del titolare, il controllo personale del SuperAdmin e la comunicazione delle modifiche sostanziali richiedono azioni esplicite nel pannello autenticato.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/app/operazioni/operations.tsx",
+          "digest": "8acdd643540ed7732231e3940031cf4659a7de825bc00559292a03e4c29a840c"
+        },
+        {
+          "path": "apps/admin/app/poc/[section]/page.tsx",
+          "digest": "758a1424f393fe7d30f554748f65e8c437fe7d3ccf9c48fd46108b9f329c7626"
+        },
+        {
+          "path": "apps/admin/src/composition/admin-frame.tsx",
+          "digest": "96dec2b119b0055624eb6c329929c29d47607fdaaf7285c2c4b127e86de74647"
+        },
+        {
+          "path": "apps/admin/src/composition/admin-navigation.ts",
+          "digest": "6b145b833fb6f67ecc9033c3bad3e44f979d6a5c62af211355f1fc3f34d8f7c4"
+        },
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "e90dae6b39dda1f01ab72316c1db39b0991c60da26ca724004aeb04b36ed11b2"
+        },
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "ae3c9385f65154c30fd6c8fb7bbaf582ba747714b97bfc02ed31234fd76dbe79"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/agreements.module.css",
+          "digest": "010c879b6d7f28dbc55743cecf9ef814e9f508dd9e3bc71033454a9f995c2c76"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/agreements.tsx",
+          "digest": "3f39e004f2de08213a5e73628a0e63601a342c9ba114acaa33e76ec05fd531ca"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "081d8c66f2b6a549997bcb032a5129e36088935ebd86a6e2950b0d55d2509f80"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/registration.tsx",
+          "digest": "a5393e3fa1060661f31a43f9dbc395fd1a8cee6dea45a92bd093dd55b225cac0"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "43a6d6a665d5a46ec07dc4869fc8d4b61786a975d333980e151329f613cd71dc"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "0a242d94a06b9a2489e356743673410229d03f356c5411b39f6a3a2d5eed45b2"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "181c51fdcccefc0afa7ff5296d7fafdba9aba1de35822d08afc9591cdee70dd9"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "a5112116347394c8a70a4bf39373300ad246c37c5bce82e88c1edbe1e0cc60c6"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "3a13fad5da3944979ef5ed90db85c39dafeb0cc11c31ae200083aaa2a0bef1ee"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/agreements.ts",
+          "digest": "be114399cd718ab5738d60266c351c653205369b1c78b956d815f82254d64cc3"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "f2dda8979e654d842b1b37d5346a3ff618c32e142289d6f750d41f1bcb61f0c1"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/ordering.ts",
+          "digest": "4599a58078bcdcd53e48a3d4229b251286b1b45b059faf8619486b5a17f0c940"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "de99ba5209abbcf948042593317f47b8d0234807d9f3eddaa3440178cdd90bfa"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "a71acddbd2c6977ee184b3dd1e96af5b59a0e0db92ee5c1e0a1aaeb3309cec62"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "94d97adc2288a5a63b3890368d4eb09fe386590ba9e27e446a1e821be3a5c5ea"
+        }
+      ]
+    }
+  ]
+}

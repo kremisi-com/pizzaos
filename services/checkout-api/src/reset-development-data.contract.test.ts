@@ -206,6 +206,10 @@ describe('reset test: contratto PostgreSQL indipendente', () => {
     const pool = await setup();
     await pool.query(`INSERT INTO pizzaos_restaurant_onboarding(id,owner_id,owner_email,details,store_id,provisioned,paid_initial,subscription_id)
       VALUES ('reg-a','1','owner@example.test','{}','A',true,true,'sub_a')`);
+    await pool.query(`INSERT INTO pizzaos_agreement_editions(edition,digest,documents,announced_by) VALUES(1,'fixture','{}','1');
+      INSERT INTO pizzaos_agreement_receipts(id,registration_id,edition,actor_id,email,full_name,restaurant,capacity,conditions_accepted,processing_accepted,privacy_read)
+        VALUES('proof','reg-a',1,'1','owner@example.test','Titolare','A','owner',true,true,true);
+      INSERT INTO pizzaos_agreement_checks(receipt_id,checked_by) VALUES('proof','admin')`);
     await pool.query("INSERT INTO pizzaos_agent_reader(user_id,email) VALUES ('1','admin@example.test')");
     await pool.query("INSERT INTO pizzaos_agent_reports VALUES (now(),'{}')");
     await pool.query("INSERT INTO pizzaos_site_versions(revision,content,author) VALUES (1,'{}','admin')");
@@ -217,7 +221,7 @@ describe('reset test: contratto PostgreSQL indipendente', () => {
     await pool.query("INSERT INTO pizzaos_restaurant_billing_vat_changes(registration_id,request_id,next_value) VALUES ('reg-a','req-a','IT12345678901')");
     const before = await dump(pool);
     const report = await apply(pool);
-    for (const table of ["pizzaos_agent_reader", "pizzaos_agent_reports", "pizzaos_site_versions", "pizzaos_site_publications", "pizzaos_site_leads", "pizzaos_site_events", "pizzaos_site_images", "pizzaos_restaurant_onboarding", "pizzaos_restaurant_invoices", "pizzaos_restaurant_billing_vat_changes"]) {
+    for (const table of ["pizzaos_agreement_editions", "pizzaos_agreement_receipts", "pizzaos_agreement_checks", "pizzaos_agent_reader", "pizzaos_agent_reports", "pizzaos_site_versions", "pizzaos_site_publications", "pizzaos_site_leads", "pizzaos_site_events", "pizzaos_site_images", "pizzaos_restaurant_onboarding", "pizzaos_restaurant_invoices", "pizzaos_restaurant_billing_vat_changes"]) {
       expect((await dump(pool))[table]).toEqual(before[table]);
       expect(report.after[table]).toBe(1);
     }

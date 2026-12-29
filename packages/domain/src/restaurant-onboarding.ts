@@ -132,7 +132,54 @@ export type RestaurantInvoicePaymentChoice =
   | { method: "saved"; expectedDueCents: number; expectedCardRevision: string }
   | { method: "new"; expectedDueCents: number };
 
+export type AgreementCapacity = "owner" | "representative";
+export type AgreementDocument = "condizioni" | "trattamento" | "privacy";
+export interface AgreementAcceptance {
+  expected: string;
+  capacity: AgreementCapacity;
+  conditions: true;
+  processing: true;
+  privacyRead: true;
+}
+export interface AgreementReceipt {
+  id: string;
+  fullName: string;
+  email: string;
+  restaurant: string;
+  capacity: AgreementCapacity;
+  acceptedAt: string;
+  checkedAt: string | null;
+}
+export interface AgreementSummary {
+  canSign: boolean;
+  version: string | null;
+  announcedAt: string | null;
+  effectiveAt: string | null;
+  receipt: AgreementReceipt | null;
+  reviewRequired: boolean;
+  missedDeadlines?: { version: string; effectiveAt: string; acceptedAt: string | null }[];
+}
+export interface AgreementEdition {
+  version: string;
+  documents: Record<AgreementDocument, { html: string; digest: string }>;
+}
+export interface AgreementPage {
+  summary: AgreementSummary;
+  fullName: string;
+  restaurant: string;
+  email: string;
+  expected: string;
+  current: AgreementEdition;
+  history: { edition: AgreementEdition; receipt: AgreementReceipt }[];
+}
+export interface AgreementNotice {
+  previous: string | null;
+  candidate: string;
+}
+export interface AgreementApproval { receiptId: string; checkedRegister: true }
+
 export type RestaurantPublicationBlocker =
+  | "agreements"
   | "first_payment" | "store_not_provisioned" | "billing" | "stripe" | "address" | "menu" | "ordering_domain";
 
 export type RestaurantPublication =
@@ -166,6 +213,7 @@ export interface RestaurantStoreOverview {
   canPublish: boolean;
   /** Requisiti di pubblicazione condivisi soltanto con il superadmin. */
   publication?: RestaurantPublication;
+  agreements?: AgreementSummary;
   siteVisibility?: RestaurantSiteVisibility;
   canManage: boolean;
   commercial?: RestaurantCommercial;

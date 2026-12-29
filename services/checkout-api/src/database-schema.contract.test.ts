@@ -347,6 +347,15 @@ describe("migrazione e verifica autorevole prima della pubblicazione", () => {
     try { await expect(verifyDatabaseSchema(unavailable, { applicationRole })).rejects.toBeInstanceOf(Error); }
     finally { await unavailable.end(); }
   });
+  it("conserva versioni, conferme e visure in sola aggiunta per il servizio", async () => {
+    const { runtime } = await installed();
+    for (const table of ["pizzaos_agreement_receipts", "pizzaos_agreement_editions", "pizzaos_agreement_checks"]) {
+      await expect(runtime.query("DELETE FROM " + table)).rejects.toMatchObject({ code: "42501" });
+      await expect(runtime.query("TRUNCATE " + table)).rejects.toMatchObject({ code: "42501" });
+    }
+    await expect(runtime.query("UPDATE pizzaos_agreement_receipts SET accepted_at=now()")).rejects.toMatchObject({ code: "42501" });
+  });
+
   it("non espone un messaggio arbitrario generato dal database", async () => {
     const { owner } = await installed();
     await owner.query(`CREATE FUNCTION reject_release_fixture() RETURNS trigger LANGUAGE plpgsql AS $$

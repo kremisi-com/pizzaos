@@ -334,6 +334,33 @@ DO $$ BEGIN
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS pizzaos_registration_legacy_owner ON pizzaos_restaurant_onboarding(owner_id) WHERE commercial IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS pizzaos_trial_location ON pizzaos_restaurant_onboarding(trial_location) WHERE trial_location IS NOT NULL;
+CREATE TABLE IF NOT EXISTS pizzaos_agreement_editions (
+  edition integer PRIMARY KEY,
+  digest text NOT NULL,
+  documents jsonb NOT NULL,
+  announced_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  announced_by text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pizzaos_agreement_receipts (
+  id text PRIMARY KEY,
+  registration_id text NOT NULL REFERENCES pizzaos_restaurant_onboarding(id),
+  edition integer NOT NULL REFERENCES pizzaos_agreement_editions(edition),
+  actor_id text NOT NULL,
+  email text NOT NULL,
+  full_name text NOT NULL,
+  restaurant text NOT NULL,
+  capacity text NOT NULL CHECK (capacity IN ('owner','representative')),
+  conditions_accepted boolean NOT NULL CHECK (conditions_accepted),
+  processing_accepted boolean NOT NULL CHECK (processing_accepted),
+  privacy_read boolean NOT NULL CHECK (privacy_read),
+  accepted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  UNIQUE(registration_id,edition,actor_id)
+);
+CREATE TABLE IF NOT EXISTS pizzaos_agreement_checks (
+  receipt_id text PRIMARY KEY REFERENCES pizzaos_agreement_receipts(id),
+  checked_by text NOT NULL,
+  checked_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
 CREATE TABLE IF NOT EXISTS pizzaos_restaurant_invoices (
   id text PRIMARY KEY,
   registration_id text NOT NULL REFERENCES pizzaos_restaurant_onboarding(id),

@@ -32,6 +32,7 @@ const NAV_ITEMS = [
     label: "Integrazioni",
     iconSrc: "/images/sidebar/plugin.png",
   },
+  { id: "agreements", label: "Accordi", iconSrc: "/images/sidebar/bag.png" },
   { id: "subscription", label: "Abbonamento", iconSrc: "/images/sidebar/bag.png" },
   { id: "profile", label: "Profilo", iconSrc: "/images/sidebar/user.png" },
 ] as const;
@@ -92,7 +93,7 @@ export function AdminFrame({ activeTab, onTabChange, storeSelector, sidebarFoote
             </div>
 
             <nav className={styles.nav} aria-label="Navigazione admin">
-              {NAV_ITEMS.filter(item => item.id === "subscription" ? showSubscription && !demo : item.id !== "customers" || !demo).map((item) => (
+              {NAV_ITEMS.filter(item => item.id === "subscription" || item.id === "agreements" ? showSubscription && !demo : item.id !== "customers" || !demo).map((item) => (
                 <a
                   key={item.id}
                   aria-label={

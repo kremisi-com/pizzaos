@@ -23,3 +23,29 @@ L'identità del fornitore è riscontrata nei [termini clienti](../../../apps/cli
 Riferimenti normativi consultati per le clausole e l'informativa, [D.lgs. 70/2003, artt. 7 e 12](https://www.parlamento.it/parlam/leggi/deleghe/03070dl.htm), [Regolamento (UE) 2016/679](https://eur-lex.europa.eu/eli/reg/2016/679/oj/ita), in particolare artt. 5–7, 12–22, 28–29, 32–36 e capo V, e [Codice in materia di protezione dei dati personali, art. 130](https://www.garanteprivacy.it/documents/10160/0/Codice%2Bin%2Bmateria%2Bdi%2Bprotezione%2Bdei%2Bdati%2Bpersonali%2B%28Testo%2Bcoordinato%29.pdf/b1787d6b-6bce-07da-a38f-3742e3888c1d?version=1.5).
 
 [Test dei documenti](../../../apps/admin/src/test/restaurant-agreements.test.ts) e [verifiche locali](../../design/2026-12-29-t016-accordi/design.md). La prova dell'atto, i controlli di accesso, la validazione dei fornitori e l'accettazione online restano separati.
+
+## Accordi della pizzeria
+
+T016, decisioni 19–23. Integra la [preparazione e pubblicazione della sede](restaurant-onboarding.md). Il flusso si applica alle sedi registrate. Onboarding, prova, canone, preparazione e Stripe restano indipendenti.
+
+## Titolare o legale rappresentante
+
+Al termine della registrazione e nelle operazioni della sede si apre **Accordi**. L'account titolare associato alla sede dichiara la propria qualifica, accetta separatamente condizioni e accordo sul trattamento art. 28 e conferma la presa visione dell’informativa. Nessuna casella preselezionata, OTP aggiuntivo o consenso presunto. La conferma è esplicita e atomica. Il SuperAdmin può consultare le prove. Un collaboratore o un titolare di un'altra sede non può accedere.
+
+Le copie consultabili sono gli HTML della specifica edizione, con impronte SHA-256 per documento. La prova conserva identità autenticata, nome, email, pizzeria, qualifica, tre dichiarazioni, edizione e ora del database. La prima edizione viene archiviata al primo invio o registrata dal SuperAdmin. Il servizio recupera i tre HTML dall’origine Admin configurata, senza seguire reindirizzamenti. In mancanza di testi validi la conferma non parte. Nessuna data viene ricavata da titoli o fornita dal browser.
+
+## Pubblicazione
+
+Il SuperAdmin confronta l'identità dichiarata con la visura e conferma il controllo nello stesso modulo del sottodominio. Il servizio ricontrolla la prova e i requisiti della sede nella transazione di pubblicazione. Si conservano solo riferimento alla prova, operatore e istante del controllo. Non si carica la visura. Una sede già pubblicata non riceve conferme retroattive.
+
+## Modifiche sostanziali
+
+Dopo la distribuzione dei tre HTML il SuperAdmin confronta i documenti da Pizzerie e comunica le modifiche con un'azione esplicita. Il servizio confronta l’edizione precedente e quella disponibile e registra il preavviso in pannello. Sono richiesti 30 giorni completi dalla comunicazione. Non si sovrappongono preavvisi. Durante il preavviso il titolare vede la decorrenza prevista e la richiesta di nuova conferma. La vecchia prova rimane nello storico.
+
+Alla decorrenza, per le sedi già pubblicate, il SuperAdmin vede in elenco e dettaglio le scadenze mancate. Una firma successiva resta tardiva anche dopo ulteriori edizioni o un cambio di titolare. Il SuperAdmin valuta manualmente la situazione. Nessuna sospensione automatica, accettazione implicita o invio esterno. Le nuove sedi senza prima pubblicazione devono ancora completare le conferme e il controllo iniziali.
+
+## Recupero e verifiche
+
+A dati o documenti cambiati si richiedono rilettura e nuova scelta. Su risposta persa si rilegge la stessa sede prima di riprovare, senza applicare una risposta tardiva a un'altra sede. La ripetizione della stessa conferma non cambia la prova. Una pubblicazione fallita non registra la visura.
+
+Prove locali in restaurant-merchant-fulfillment.postgres.contract.test.ts, restaurant-onboarding.http.contract.test.ts, database-schema.contract.test.ts, agreements.test.tsx e restaurant-onboarding-ui.contract.test.tsx. Le prove con HTML di test non attestano la pubblicazione, l’effettiva comunicazione alle pizzerie o la verifica di visure reali.

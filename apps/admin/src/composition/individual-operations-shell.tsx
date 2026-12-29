@@ -23,6 +23,7 @@ import { PilotOperationalPanels } from "./pilot-operational-panels";
 import { usePilotUpdates } from "./use-pilot-updates";
 import { UnsavedChangesProvider, useConfirmNavigation } from "../features/unsaved-changes";
 import { StoreBillingNotice, StoreStripePanel, StoreSubscriptionPanel } from "../features/restaurant-onboarding/store-panels";
+import { AgreementsPanel, AgreementPrompt } from "../features/restaurant-onboarding/agreements";
 import { restaurantOnboardingApi } from "./api/restaurant-onboarding-api";
 import { useRestaurantStore } from "./use-restaurant-store";
 import { adminHref, operationalBoardHref } from "./admin-navigation";
@@ -31,7 +32,7 @@ import styles from "./admin-shell.module.css";
 const titles: Record<AdminTab, string> = {
   dashboard: "Dashboard", orders: "Ordini", catalog: "Menu", inventory: "Magazzino",
   customers: "Clienti", marketing: "Marketing", analytics: "Analytics & AI", delivery: "Consegne",
-  integrations: "Integrazioni", subscription: "Abbonamento", profile: "Profilo"
+  integrations: "Integrazioni", subscription: "Abbonamento", agreements: "Accordi della pizzeria", profile: "Profilo"
 };
 const emptyStore: IndividualStore = {
   id: "", name: "", latitude: 0, longitude: 0, acceptingOrders: false,
@@ -79,7 +80,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   const search = useAdminSearch();
   const parameters = new URLSearchParams(search);
   const requestedStoreId = parameters.get("sede") ?? "";
-  const explicitIntegration = tab === "integrations" && parameters.has("sede");
+  const explicitIntegration = (tab === "integrations" || tab === "agreements") && parameters.has("sede");
   const manualCreation = parameters.get("nuova") === "1";
   const requestedMenuId = parameters.get("menu");
   const requestedProductId = parameters.get("prodotto");
@@ -461,6 +462,8 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
       <Button type="button" variant="secondary" onClick={() => { if (confirmNavigation()) void load(); }} disabled={busy || loading}>Ricarica sedi</Button>
       <div className={styles.operationalSignOut}><SignOutButton allowDemo={false} /></div>
     </>}>
+    {tab !== "agreements" && restaurantState.overview?.agreements?.canSign && !restaurantState.overview.agreements.receipt &&
+      <AgreementPrompt summary={restaurantState.overview.agreements} href={adminHref("agreements", false, storeId)} />}
     {session?.actor && !session.superadmin && <StoreBillingNotice overview={restaurantState.overview}
       subscriptionHref={tab === "subscription" ? undefined : adminHref("subscription", false, storeId)} />}
     {tab !== "catalog" && <header className={styles.operationalHeading}>
@@ -524,6 +527,10 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
         stripePanel={requireSuperadminStore && <StoreStripePanel key={storeId} {...restaurantState} isSuperadmin={isPlatformContext}
           interrupted={parameters.get("stripe") === "interrotto"}
           onConnect={mode => restaurantOnboardingApi.connect(storeId, mode)} />} />}
+    {storeId && tab === "agreements" && session?.actor &&
+      (!explicitIntegration || (!loading && !loadError && parameters.getAll("sede").length === 1 && storeId === requestedStoreId)) &&
+      <AgreementsPanel key={JSON.stringify([session.actor.id, storeId])} storeId={storeId} read={restaurantOnboardingApi.agreements}
+        refresh={restaurantState.onRefresh} overview={restaurantState.overview?.agreements} />}
     {storeId && tab === "subscription" && <StoreSubscriptionPanel key={storeId} {...restaurantState} isSuperadmin={isPlatformContext}
       storeId={storeId} api={restaurantOnboardingApi} />}
   </AdminFrame>;

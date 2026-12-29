@@ -1,7 +1,7 @@
 export const ADMIN_PATHS = {
   dashboard: "dashboard", orders: "ordini", catalog: "menu", inventory: "magazzino",
   customers: "clienti", marketing: "marketing", analytics: "analytics", delivery: "consegne",
-  integrations: "integrazioni", subscription: "abbonamento", profile: "profilo"
+  integrations: "integrazioni", subscription: "abbonamento", agreements: "accordi", profile: "profilo"
 } as const;
 
 export type AdminTab = keyof typeof ADMIN_PATHS;

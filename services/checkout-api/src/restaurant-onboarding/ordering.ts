@@ -5,6 +5,7 @@ import type { PoolClient } from "pg";
 import type { OrderingRepository } from "../ordering-contract";
 import { OrderingError } from "../ordering-service";
 import type { OrderingTransactionContext } from "../postgres-repository";
+import { attestRegister } from "./agreements";
 import type { RegistrationRow } from "./repository";
 
 function missingStoreRequirements(store: IndividualStore): RestaurantPublicationBlocker[] {
@@ -16,7 +17,8 @@ function missingStoreRequirements(store: IndividualStore): RestaurantPublication
 }
 
 export function restaurantPublication(
-  row: RegistrationRow | undefined, store: IndividualStore | undefined, orderingDomain: string | undefined, now: Date
+  row: RegistrationRow | undefined, store: IndividualStore | undefined, orderingDomain: string | undefined, now: Date,
+  agreements?: import("@pizzaos/domain").AgreementSummary
 ): RestaurantPublication {
   if (!row) return { status: "pilot", blockers: [] };
   if (row.published_at || (row.adopting_existing_store && store?.orderingSubdomain)) return { status: "published", blockers: [] };
@@ -31,6 +33,7 @@ export function restaurantPublication(
       || !row.billing_allowed_until || row.billing_allowed_until <= now) blockers.push("billing");
     if (store.cashAllowed === false && !(row.connect_ready && row.connect_account_id)) blockers.push("stripe");
     blockers.push(...missingStoreRequirements(store));
+    if (!agreements?.receipt) blockers.push("agreements");
   }
   if (!orderingDomain) blockers.push("ordering_domain");
   return blockers.length ? { status: "blocked", blockers } : { status: "ready", blockers: [] };
@@ -73,7 +76,8 @@ export async function synchronizeRestaurantStore(connection: PoolClient, { befor
   }
   // A concurrent billing operation may hold this lock past the end of the paid period.
   await connection.query("SELECT 1 FROM pizzaos_restaurant_onboarding WHERE store_id=$1 FOR UPDATE", [storeId]);
-  const updated = await connection.query(`UPDATE pizzaos_restaurant_onboarding SET published_at=$2
+  await attestRegister(connection, storeId, selection.actorId, selection.agreementApproval);
+  const updated = await connection.query(`UPDATE pizzaos_restaurant_onboarding SET published_at=clock_timestamp()
     WHERE store_id=$1 AND provisioned AND (paid_initial OR commercial IS NOT NULL) AND subscription_status='active'
       AND first_failure_at IS NULL AND published_at IS NULL
       AND period_ends_at > GREATEST($2, clock_timestamp())
