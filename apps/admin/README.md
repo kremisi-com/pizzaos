@@ -1,5 +1,14 @@
 # @pizzaos/admin
 
+Su `admin.sandbox.pizzaos.app` la modalità `PIZZAOS_SANDBOX_MODE=demo`
+richiede target `sandbox`, ambiente `test`, origine Admin esatta, API
+`https://api.sandbox.pizzaos.app` e segreto proxy dedicato. Nessuna origine
+rider o dominio ordini. L'invito della landing apre il simulatore locale.
+Senza sessione demo valida si ritorna alla landing Sandbox anche da `/poc`.
+Registrazione, operazioni, console, OAuth, analytics e push restano esclusi.
+Nel SuperAdmin del pilota il collegamento compare soltanto con
+`PIZZAOS_SANDBOX_DEMO_AVAILABLE=enabled` e destinazione Pilot confermata.
+
 In `/piattaforma` il selettore mostra la destinazione restituita dal
 servizio e i domini previsti. Gli ambienti inattivi sono consultabili
 senza navigazione. Gli [ingressi Pilot](../../.agents/product-definition/architecture/pilot-deployment.md#ingressi-permanenti-del-pilota-tecnico)

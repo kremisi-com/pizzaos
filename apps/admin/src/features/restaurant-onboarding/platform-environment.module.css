@@ -59,3 +59,12 @@
 .control li span { font-size: .8rem; }
 .control li[aria-current] span { font-weight: 800; font-size: 1rem; }
 .control small { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.control li a {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 3px;
+  align-content: center;
+  min-height: 44px;
+  color: #834500;
+  text-underline-offset: 3px;
+}

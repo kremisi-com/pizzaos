@@ -1,5 +1,6 @@
 export * from "./customer-privacy";
 export * from "./release-target";
+export * from "./sandbox-demo";
 export * from "./measure";
 export * from "./model";
 export * from "./client-api-contracts";

@@ -1,5 +1,13 @@
 # @pizzaos/client
 
+La demo su `client.sandbox.pizzaos.app` richiede target `sandbox`, ambiente
+`test`, `PIZZAOS_SANDBOX_MODE=demo`, origine Client esatta, segreto proxy
+dedicato e API `https://api.sandbox.pizzaos.app`. Nessun dominio ordini
+o origine rider. L'invito della landing apre la simulazione locale.
+Senza sessione demo la pagina rimanda alla landing Sandbox, anche da
+`/poc` e dai link diretti. Niente ordini persistenti, OAuth, analytics
+o push. Il footer ritorna alla stessa landing senza attribuzione.
+
 Il client generale del pilota riconosce anche client.pilot.pizzaos.app
 con dominio ordini configurato. La sessione resta locale all'host.
 I sottodomini delle pizzerie restano invariati. [Ingressi](../../.agents/product-definition/architecture/pilot-deployment.md#ingressi-permanenti-del-pilota-tecnico).

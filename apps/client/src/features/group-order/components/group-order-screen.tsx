@@ -1,6 +1,7 @@
 "use client";
 
 import { getThemeClass } from "@pizzaos/brand";
+import { sandboxDemoOrigins } from "@pizzaos/domain";
 import type { ClientSeed } from "@pizzaos/mock-data";
 import { useEffect, useState, type ReactElement } from "react";
 import { loadClientDemoState } from "../../../composition/client-demo-state";
@@ -16,7 +17,11 @@ async function copyGroupOrderLink(): Promise<boolean>
 {
   try
   {
-    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(GROUP_ORDER_SHARE_URL); return true; }
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(window.location.origin === sandboxDemoOrigins.client
+        ? sandboxDemoOrigins.client + "/group-order" : GROUP_ORDER_SHARE_URL);
+      return true;
+    }
   }
   catch { return false; }
   return false;
