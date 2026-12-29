@@ -1,5 +1,10 @@
 # @pizzaos/admin
 
+In `/piattaforma` il selettore mostra la destinazione restituita dal
+servizio e i domini previsti. Gli ambienti inattivi sono consultabili
+senza navigazione. Gli [ingressi Pilot](../../.agents/product-definition/architecture/pilot-deployment.md#ingressi-permanenti-del-pilota-tecnico)
+usano sessioni separate e associano anteprima e rider alla stessa famiglia di host.
+
 ## Agenti AI
 
 Esecuzione autonoma separa il consenso per incarico dal rapporto giornaliero.

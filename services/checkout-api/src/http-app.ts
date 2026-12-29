@@ -194,10 +194,10 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   });
   app.addHook("preHandler", async request => {
     const site = requestSites.get(request);
-    if (sites && site) await authorizeOrderingSiteRoute(request, site, sites, async () => (await authenticate(request))?.id);
+    if (sites && (site || (options.customerOrigin && customerOrigin(request) && request.routeOptions.url?.startsWith("/v1/pilot/")))) await authorizeOrderingSiteRoute(request, site, sites, async () => (await authenticate(request))?.id);
   });
   async function authenticateOperator(request: FastifyRequest) {
-    if (requestSites.has(request) || (options.customerOrigin && request.headers["x-pizzaos-origin"] === options.customerOrigin)) {
+    if (requestSites.has(request) || (options.customerOrigin && customerOrigin(request))) {
       throw new OrderingError("forbidden", "Operazione riservata alla sede.");
     }
     return authenticate(request);
@@ -226,7 +226,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   app.get("/v1/pilot/session", async (request, reply) => {
     reply.header("cache-control", "no-store");
     const actor = await authenticate(request);
-    const session = requestSites.has(request) ? { actor, superadmin: false, storeIds: [] } : await service.session(actor);
+    const session = requestSites.has(request) || (options.customerOrigin && customerOrigin(request)) ? { actor, superadmin: false, storeIds: [] } : await service.session(actor);
     if (!actor || !options.customerDocuments || !customerOrigin(request)) return session;
     return { ...session, documents: await options.customerDocuments.read(actor.id) };
   });
@@ -257,14 +257,14 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   }
   app.get("/v1/pilot/stores", async request => {
     const site = requestSites.get(request);
-    const publicOrigin = options.customerOrigin && request.headers["x-pizzaos-origin"] === options.customerOrigin;
+    const publicOrigin = options.customerOrigin && customerOrigin(request);
     return site ? [await service.catalog(site.storeId)] : service.stores(publicOrigin ? null : await authenticate(request));
   });
   app.get<{ Params: { id: string }; Querystring: { audience?: string } }>("/v1/pilot/stores/:id", async (request, reply) => {
     reply.header("cache-control", "no-store");
     if (request.query.audience === "public") return service.catalog(request.params.id, null);
     const actor = await authenticate(request);
-    if (requestSites.has(request) || options.customerOrigin && request.headers["x-pizzaos-origin"] === options.customerOrigin) {
+    if (requestSites.has(request) || options.customerOrigin && customerOrigin(request)) {
       return service.customerCatalog ? service.customerCatalog(request.params.id, actor) : service.catalog(request.params.id, null);
     }
     return service.catalog(request.params.id, actor);
@@ -414,7 +414,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
       // The authorized dispatch validates the raw choice and precondition without Ajv coercion.
       riderId: {}, expectedAssignment: {}, collection: {}, externalReturn: {},
     } } },
-  }, async request => service.action(await authenticate(request), request.params.id, request.body, requestSites.has(request)));
+  }, async request => service.action(await authenticate(request), request.params.id, request.body, requestSites.has(request) || Boolean(options.customerOrigin && customerOrigin(request))));
   app.patch<{ Params: { id: string }; Body: { notes: string } }>("/v1/pilot/orders/:id/notes", { schema: { body: { type: "object", required: ["notes"], additionalProperties: false, properties: { notes } } } }, async request => service.notes(await authenticate(request), request.params.id, request.body.notes));
   app.post<{ Params: { id: string }; Body: { query: string } }>("/v1/pilot/stores/:id/address-search", {
     schema: { body: { type: "object", additionalProperties: false, required: ["query"], properties: {

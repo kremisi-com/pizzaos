@@ -31,6 +31,7 @@ export interface MenuTelemetryOptions {
   source: QueryPool;
   pool: QueryPool;
   customerOrigin?: string;
+  pilotCustomerOrigin?: string;
   orderingDomain?: string;
   now?: () => Date;
 }
@@ -57,14 +58,15 @@ export function registerWarehouseMenuTelemetry(app: FastifyInstance, options: Me
       throw new OrderingError("forbidden", "Origine della rilevazione non consentita.");
     }
     const subdomain = orderingSubdomainForOrigin(origin, options.orderingDomain);
-    if (origin !== options.customerOrigin && !subdomain) throw new OrderingError("forbidden", "Origine della rilevazione non consentita.");
+    const client = origin === options.customerOrigin || origin === options.pilotCustomerOrigin;
+    if (!client && !subdomain) throw new OrderingError("forbidden", "Origine della rilevazione non consentita.");
     const parsed = batch.safeParse(request.body);
     const storeId = id.safeParse(request.params.id);
     if (!parsed.success || !storeId.success) throw new OrderingError("invalid_input", "Eventi del menu non validi.");
     const epoch = await readEpoch(options.source,storeId.data);
     if (!epoch || !options.service.menuTelemetryCatalog) return reply.code(204).send();
     const store = await options.service.menuTelemetryCatalog(storeId.data);
-    if (store.id !== storeId.data || (subdomain && origin !== options.customerOrigin && subdomain !== store.orderingSubdomain)) {
+    if (store.id !== storeId.data || (subdomain && !client && subdomain !== store.orderingSubdomain)) {
       throw new OrderingError("not_found", "Percorso non disponibile per questa sede.");
     }
     const layout = menuTelemetryLayout(store);

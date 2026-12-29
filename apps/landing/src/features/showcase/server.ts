@@ -42,8 +42,8 @@ export const readSite = cache(async (): Promise<SiteSnapshot> => {
   return { revision: 0, content: defaultSiteContent };
 });
 
-export function getOrigins() {
-  const { admin, client, cms, registration } = deployedDestinations();
+export function getOrigins(host?: string | null) {
+  const { admin, client, cms, registration } = deployedDestinations(host);
   return { admin, client, cms, registration };
 }
 

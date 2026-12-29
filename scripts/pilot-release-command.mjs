@@ -74,7 +74,8 @@ const ports = {
       "--build-env", `PIZZAOS_EXPECTED_DATABASE_HOST=${process.env.PIZZAOS_EXPECTED_DATABASE_HOST ?? ""}`,
       "--build-env", `PIZZAOS_EXPECTED_DATABASE_NAME=${process.env.PIZZAOS_EXPECTED_DATABASE_NAME ?? ""}`,
       "--build-env", `PIZZAOS_EXPECTED_ENVIRONMENT=${process.env.PIZZAOS_EXPECTED_ENVIRONMENT ?? ""}`
-    ] : [];
+    ] : project.name === "pizzaos-admin" || project.name === "pizzaos-client"
+      ? ["--build-env", "PIZZAOS_RELEASE_TARGET=pilot", "--build-env", "PIZZAOS_ENVIRONMENT=test", "--env", "PIZZAOS_ENVIRONMENT=test"] : [];
     const runtimeEnvironment = project.name === "pizzaos-api" && process.env.PIZZAOS_EXPECTED_ENVIRONMENT === "test" ? [
       "--env", "PIZZAOS_MCP_ENABLED=true",
       "--env", "PIZZAOS_MCP_ORIGIN=https://api.pizzaos.app",

@@ -1,5 +1,5 @@
 import { proxyNetwork } from "@pizzaos/proxy-network";
-import { orderingSubdomainForHost } from "@pizzaos/domain";
+import { classifyReleaseTarget, orderingSubdomainForHost, pilotOrigin } from "@pizzaos/domain";
 import { cache } from "react";
 import type { IndividualStore } from "@pizzaos/domain";
 
@@ -19,11 +19,15 @@ export async function resolveClientHost(source: RequestHeaders, fallbackOrigin?:
   const canonical = process.env.PIZZAOS_APP_ORIGIN ?? (process.env.NODE_ENV === "development" ? fallbackOrigin : undefined);
   const domain = process.env.PIZZAOS_ORDERING_DOMAIN?.trim().toLowerCase();
   if (!canonical) return null;
-  if (!domain) return { origin: canonical, storefront: false };
+  if (!domain && process.env.PIZZAOS_RELEASE_TARGET !== "pilot") return { origin: canonical, storefront: false };
   if (!authority || /[\s,/@?#\\%]/.test(authority)) return null;
   try {
     const url = new URL(`https://${authority}`);
     if (url.host === new URL(canonical).host) return { origin: canonical, storefront: false };
+    if (!domain) return null;
+    const target = classifyReleaseTarget({ PIZZAOS_RELEASE_TARGET: process.env.PIZZAOS_RELEASE_TARGET, PIZZAOS_ENVIRONMENT: process.env.PIZZAOS_ENVIRONMENT });
+    const pilot = pilotOrigin("client", canonical, target ?? undefined);
+    if (pilot && authority.toLowerCase() === new URL(pilot).host) return { origin: pilot, storefront: false };
     if (url.port) return null;
     const legacy = process.env.PIZZAOS_CLIENT_LEGACY_HOSTS?.split(",").some(host => host.trim().toLowerCase() === url.hostname);
     if (!orderingSubdomainForHost(url.hostname, domain)) return legacy ? { origin: canonical, storefront: false } : null;

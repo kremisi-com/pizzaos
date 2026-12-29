@@ -4,6 +4,7 @@ import type { AgreementApproval } from "@pizzaos/domain";
 import { AgreementProof, AgreementUpdates, type NoticeAction } from "./agreements";
 import agreementsLayout from "./agreements.module.css";
 import { PrivacyRequests } from "./privacy-queue";
+import { PlatformEnvironment } from "./platform-environment";
 import { ExecutionPanel, type ExecutionControl } from "./execution";
 import { PcPowerPanel, type PowerControl } from "./pc-power";
 import { SentryPanel, type SentryControl } from "./sentry";
@@ -621,6 +622,7 @@ export function RestaurantPlatformScreen({ section, selected = "", demo, integra
           {section !== "dashboard" && !independent && <RefreshButton />}
           {section !== "billing" && !independent && <Link className={styles.primaryLink} href="/operazioni/profilo?nuova=1">Nuova sede</Link>}
         </div>
+        {view?.releaseTarget && !readError && <PlatformEnvironment target={view.releaseTarget} />}
       </header>
       {section === "integrations" && integrations}
       {section === "marketing" && marketing}

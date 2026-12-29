@@ -14,7 +14,9 @@ import { createDiagnostics, type DiagnosticEvent } from "./diagnostics";
 const databaseUrl = process.env.PIZZAOS_TEST_DATABASE_URL;
 if (databaseUrl && new URL(databaseUrl).pathname !== "/pizzaos_individual_test") throw new Error("Auth tests require the dedicated pizzaos_individual_test database.");
 const origin = "https://app.example.it";
-const staffOrigins = ["https://admin.example.it", "https://rider.example.it"];
+const staffOrigins = ["https://admin.example.it", "https://rider.example.it",
+  "https://admin.pizzaos.app", "https://admin.pilot.pizzaos.app",
+  "https://rider.pizzaos.app", "https://rider.pilot.pizzaos.app"];
 const proxySecret = "only-a-local-test-proxy-secret";
 const proxyHeaders = (host: string) => ({ "x-pizzaos-origin": host, "x-pizzaos-proxy-secret": proxySecret, origin: host });
 const trusted = proxyHeaders(origin);
@@ -35,6 +37,43 @@ class CookieJar {
   }
   get header(): string { return [...this.values].map(([name, value]) => `${name}=${value}`).join("; "); }
 }
+
+describe("Pilot permanente", () => {
+  const pool = new Pool({ connectionString: databaseUrl });
+  const roles = ["client", "admin", "rider"];
+  const client = "https://client.pizzaos.app";
+  const origins = roles.flatMap(role => [`https://${role}.pizzaos.app`, `https://${role}.pilot.pizzaos.app`]);
+  const auth = createOrderingAuth({ pool, proxySecret, origins, orderingAuthOrigin: client, orderingDomain: "pizzaos.app",
+    secret: "local-test-auth-secret-at-least-thirty-two-characters",
+    googleClientId: "local-test-google-client", googleClientSecret: "local-test-google-secret",
+    smtpUrl: "smtp://localhost", emailFrom: "test@example.invalid" });
+  const app = buildOrderingApp({ service: orderingPort(), customerOrigin: client, ...auth });
+  afterAll(async () => { await app.close(); await pool.end(); });
+
+  it.each(roles)("Google ritorna alla superficie %s originale e al nuovo host tramite stato Auth.js", async role => {
+    const host = `https://${role}.pilot.pizzaos.app`;
+    const canonical = `https://${role}.pizzaos.app`;
+    const headers = proxyHeaders(host);
+    const csrf = await app.inject({ method: "GET", url: "/api/pilot/auth/csrf", headers });
+    expect(csrf.statusCode).toBe(200);
+    const cookies = new CookieJar();
+    cookies.absorb(csrf.headers["set-cookie"]);
+    const signIn = (adult: boolean) => app.inject({ method: "POST", url: "/api/pilot/auth/signin/google",
+      headers: { ...headers, cookie: cookies.header, "content-type": "application/x-www-form-urlencoded" },
+      payload: new URLSearchParams({ csrfToken: csrf.json().csrfToken, callbackUrl: host + "/", ...(adult ? { adult: "1" } : {}) }).toString() });
+    if (role === "client") expect((await signIn(false)).statusCode).toBe(403);
+    const start = await signIn(role === "client");
+    const google = new URL(String(start.headers.location));
+    const callback = "/api/pilot/auth/callback/google";
+    expect(google.searchParams.get("redirect_uri")).toBe(canonical + callback);
+    expect(google.searchParams.get("state")).toBeTruthy();
+    expect(String(start.headers["set-cookie"])).not.toMatch(/;\s*Domain=/i);
+    const query = new URLSearchParams({ state: String(google.searchParams.get("state")), error: "access_denied" });
+    const back = await app.inject({ method: "GET", url: callback + "?" + query, headers: proxyHeaders(canonical) });
+    expect(new URL(String(back.headers.location)).origin).toBe(host);
+    expect(new URL(String(back.headers.location)).pathname).toBe(callback);
+  });
+});
 
 describe("Auth.js diagnostics without external providers", () => {
   it("captures malformed actions and two distinct session failures through the normal runtime", async () => {
@@ -164,6 +203,7 @@ describe.skipIf(!databaseUrl)("real magic-link identity runtime", () => {
   it.each(staffOrigins)("keeps %s login independent from customer declarations", async host => {
     const email = `staff-${randomUUID()}@example.it`;
     const link = await magicLink(email, host);
+    expect(new URL(link).origin).toBe(host);
     const headers = proxyHeaders(host);
     const callback = await app.inject({ method: "GET", url: callbackPath(link), headers });
     const cookies = new CookieJar(); cookies.absorb(callback.headers["set-cookie"]);

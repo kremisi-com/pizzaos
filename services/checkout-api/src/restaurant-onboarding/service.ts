@@ -289,6 +289,7 @@ export function createRestaurantOnboarding(options: {
       const renewThrough = new Date(now.getTime() + 30 * 86400000);
       for (const row of restaurants) if (row.storeId) row.siteVisibility = visibility.get(row.storeId) ?? initialVisibility;
       return { restaurants, collectedCents, outstandingCents,
+        releaseTarget: options.releaseTarget,
         sentryPilot: options.releaseTarget === "pilot",
         canReadAgents: await canReadAgents(pool, actor),
         environment,

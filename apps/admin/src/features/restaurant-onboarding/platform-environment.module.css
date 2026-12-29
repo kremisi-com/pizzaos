@@ -1,0 +1,60 @@
+.control {
+  position: relative;
+  margin-inline-start: auto;
+  font-size: .9rem;
+}
+
+.control summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 700;
+  color: #174e88;
+  background: #e6f1ff;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+.control summary::-webkit-details-marker { display: none; }
+.control summary[data-target="sandbox"] { color: #834500; background: #fff1d2; }
+.control summary[data-target="production"] { color: #14593f; background: #ddf8eb; }
+.control summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.control[open] svg { transform: rotate(180deg); }
+
+.control ul {
+  position: absolute;
+  inset-inline-end: 0;
+  width: min(290px, 88vw);
+  max-height: 65dvh;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--pizzaos-color-background-accent);
+  border: 1px solid var(--pizzaos-color-border);
+  border-radius: 16px;
+  box-shadow: 0 10px 32px rgb(13 33 60 / 16%);
+}
+
+.control li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 3px 8px;
+  padding: 12px;
+  border-radius: 10px;
+}
+.control li[aria-current] { background: var(--pizzaos-color-background); }
+.control li span { font-size: .8rem; }
+.control li[aria-current] span { font-weight: 800; font-size: 1rem; }
+.control small { grid-column: 1 / -1; overflow-wrap: anywhere; }

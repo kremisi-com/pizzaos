@@ -68,9 +68,18 @@
   gap: 12px 20px;
 }
 
-.header { margin-bottom: 24px; }
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--pizzaos-color-background);
+  padding-block: 8px;
+  margin: -8px 0 16px;
+}
 .header h1 { margin: 0; font-size: clamp(1.7rem, 3vw, 2.45rem); }
-.header > div { margin: 0; }
+.header > div { margin: 0 0 0 auto; }
+.header > div:empty { display: none; }
+.header > div:not(:empty) + details { margin-inline-start: 0; }
 .card {
   padding: clamp(14px, 2vw, 24px);
   border: 1px solid var(--pizzaos-color-border);
@@ -173,6 +182,8 @@
 }
 
 @media (max-width: 1080px) {
+  .header > div { order: 1; width: 100%; }
+  .header > div:not(:empty) + details { margin-inline-start: auto; }
   .split { grid-template-columns: 1fr; }
   .detail { grid-row: 1; }
 }

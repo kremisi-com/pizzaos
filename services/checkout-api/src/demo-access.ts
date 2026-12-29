@@ -1,3 +1,4 @@
+import { pilotOrigins } from "@pizzaos/domain";
 import { createHmac, randomBytes, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
 
 function deriveKey(password: string, salt: Buffer) {
@@ -88,7 +89,9 @@ export function createDemoAccess(options: { secret: string; password?: string; h
     if (url.pathname === "/api/pilot/auth/demo/handoff") {
       if (request.method !== "POST") return Response.json({ code: "invalid_input", message: "Metodo non consentito." }, { status: 405, headers });
       const handoff = options.handoff;
-      if (!handoff || request.headers.get("origin") !== handoff.origin) {
+      const pilot = origin === pilotOrigins.client.pilot || origin === pilotOrigins.admin.pilot;
+      const landing = pilot && handoff?.origin === pilotOrigins.landing.original ? pilotOrigins.landing.pilot : handoff?.origin;
+      if (!handoff || request.headers.get("origin") !== landing) {
         return Response.json({ code: "forbidden", message: "Origine richiesta non consentita." }, { status: 403, headers });
       }
       const form = new URLSearchParams(await request.text());

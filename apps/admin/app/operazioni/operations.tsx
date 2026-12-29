@@ -1,5 +1,5 @@
 import { IndividualOperationsShell } from "@/composition/individual-operations-shell";
-import { OperationalPage } from "@/composition/operational-page";
+import { OperationalPage, getRequestOperationalHost, riderHref } from "@/composition/operational-page";
 import { adminHref, type AdminTab } from "@/composition/admin-navigation";
 import { redirect } from "next/navigation";
 
@@ -14,6 +14,6 @@ export default async function IndividualOperationsPage({ searchParams, tab }: { 
   const returnTo = scoped && storeId ? adminHref(tab, false, storeId) : undefined;
   return <OperationalPage surface="admin" section="operations" storeId={storeId} createStore={createStore}
     requireStoreAccess={Boolean(returnTo)} returnTo={returnTo}><IndividualOperationsShell
-    requireSuperadminStore initialStoreId={storeId} riderHref={process.env.PIZZAOS_RIDER_ORIGIN?.trim() || "/rider"}
+    requireSuperadminStore initialStoreId={storeId} riderHref={riderHref((await getRequestOperationalHost())?.origin)}
     orderingDomain={process.env.PIZZAOS_ORDERING_DOMAIN?.trim().toLowerCase()} /></OperationalPage>;
 }

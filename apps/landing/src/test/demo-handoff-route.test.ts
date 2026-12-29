@@ -27,12 +27,13 @@ type DemoRouteResult = {
 
 const saveLead = vi.fn<typeof fetch>();
 
-async function submit(fields: Record<string, string> = demoFields) {
+async function submit(fields: Record<string, string> = demoFields, host?: string) {
   const requestBody = new FormData();
   requestBody.set("requestId","request");
   for (const [name, value] of Object.entries(fields)) requestBody.set(name, value);
 
   return POST(new NextRequest(`${landingOrigin}/api/demo-request`, {
+    headers: host ? { host } : undefined,
     method: "POST",
     body: requestBody,
   }));
@@ -55,6 +56,16 @@ afterEach(() => {
 });
 
 describe("POST /api/demo-request", () => {
+  it("mantiene le demo sul dominio Pilot", async () => {
+    vi.stubEnv("PIZZAOS_RELEASE_TARGET", "pilot");
+    vi.stubEnv("PIZZAOS_ENVIRONMENT", "test");
+    vi.stubEnv("PIZZAOS_SERVICE_URL", "https://api.pizzaos.app");
+    const response = await submit(demoFields, "pilot.pizzaos.app");
+    const body = await response.json() as DemoRouteResult;
+    for (const role of ["client", "admin"] as const) {
+      expect(body.demoAccess?.[role].action).toBe(`https://${role}.pilot.pizzaos.app/api/pilot/auth/demo/handoff`);
+    }
+  });
   it("issues two short-lived, host-bound passes after the service saves a demo request", async () => {
     vi.stubEnv("LINK_CLIENT", "https://cliente.example.test/poc");
     vi.stubEnv("LINK_ADMIN", "https://ristorante.example.test/poc");

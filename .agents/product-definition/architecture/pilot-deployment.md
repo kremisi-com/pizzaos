@@ -66,6 +66,40 @@ Fonti tecniche: README delle applicazioni e del servizio; [Vercel monorepos](htt
 
 ## T024 — contratto di separazione
 
+### Ingressi permanenti del pilota tecnico
+
+Andrea ha approvato cinque indirizzi aggiuntivi, senza spostare gli
+indirizzi precedenti. Entrambe le colonne appartengono allo **stesso**
+rilascio di test. Lo stato DNS e le prove online si verificano separatamente.
+
+| Progetto | Ingresso storico | Ingresso aggiuntivo |
+|---|---|---|
+| pizzaos-landing | www.pizzaos.app | pilot.pizzaos.app |
+| pizzaos-admin | admin.pizzaos.app | admin.pilot.pizzaos.app |
+| pizzaos-admin | rider.pizzaos.app | rider.pilot.pizzaos.app |
+| pizzaos-client | client.pizzaos.app | client.pilot.pizzaos.app |
+| pizzaos-api | api.pizzaos.app | api.pilot.pizzaos.app |
+
+L'assegnazione riguarda solo questi nomi esatti, senza redirect. Le sedi
+restano sotto pizzaos.app. Le etichette pilot e sandbox sono riservate.
+Cookie e login appartengono al singolo host. Google usa la callback
+registrata della stessa superficie e Auth.js torna all'host iniziale.
+Link email di accesso e demo usano la propria origine. Gli issuer MCP,
+il collegamento Stripe e gli indirizzi in uscita della sede mantengono
+i riferimenti storici. Il ritorno Stripe può richiedere l'accesso sull'Admin
+storico e la ripresa del collegamento da lì.
+
+Prima dell'assegnazione verificare nomi liberi, progetto e rilascio del
+pilota. Collegare la landing per ultima. Dopo il controllo dei certificati
+e dei cinque progetti/host, eseguire `node scripts/pilot-online.mjs` con
+`PIZZAOS_PILOT_ALIASES=enabled`. Attivare lo stesso valore nelle variabili
+del repository dopo il primo controllo positivo. I rilasci successivi
+confrontano anche i cinque nuovi binding prima e dopo la promozione.
+Lo storico precedente conserva le nove associazioni originarie.
+Se una nuova associazione è errata, sospendere le promozioni e riconciliare
+solo quell'indirizzo con il progetto già verificato. Non spostare gli host
+storici né promuovere i progetti commerciali.
+
 ### Destinazioni approvate e risorse predisposte
 
 | Destinazione | Dominio a regime | GitHub | Database | Rilascio |
@@ -74,8 +108,8 @@ Fonti tecniche: README delle applicazioni e del servizio; [Vercel monorepos](htt
 | Sandbox commerciale | sandbox.pizzaos.app | pizzaos-sandbox | pizzaos_sandbox | Manuale dopo pilota |
 | Produzione | pizzaos.app | pizzaos-production | pizzaos_production | Manuale dopo sandbox |
 
-Il cambio degli indirizzi pubblici richiede una conferma separata. Il pilota
-mantiene tutti gli indirizzi e le sedi precedenti. Nessuna copia automatica.
+La cessione degli indirizzi storici alla produzione richiede una conferma
+separata. Il pilota mantiene gli indirizzi e le sedi precedenti. Nessuna copia automatica.
 La scelta delle sedi da copiare in sandbox è rinviata.
 
 Nel team Vercel del pilota sono stati predisposti quattro progetti per ogni

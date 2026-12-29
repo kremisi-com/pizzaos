@@ -64,6 +64,17 @@ afterEach(() => {
 });
 
 describe("runtime configuration public contract", () => {
+  it("adds only the matching browser origins to a verified pilot", () => {
+    const hosted = { ...validEnvironment(), PIZZAOS_RELEASE_TARGET: "pilot", PIZZAOS_ENVIRONMENT: "test",
+      STRIPE_SECRET_KEY: "sk_test_fixture", PIZZAOS_ALLOWED_ORIGINS: "https://client.pizzaos.app,https://admin.pizzaos.app",
+      PIZZAOS_ORDERING_DOMAIN: "pizzaos.app", PIZZAOS_ORDERING_AUTH_ORIGIN: "https://client.pizzaos.app" };
+    expect(readRuntimeConfiguration(hosted).origins).toEqual([
+      "https://client.pizzaos.app", "https://admin.pizzaos.app", "https://admin.pilot.pizzaos.app", "https://client.pilot.pizzaos.app"
+    ]);
+    expect(() => readRuntimeConfiguration({ ...hosted, PIZZAOS_ORDERING_AUTH_ORIGIN: "" })).toThrow();
+    expect(() => readRuntimeConfiguration({ ...hosted, PIZZAOS_ORDERING_DOMAIN: undefined })).toThrow();
+    expect(() => readRuntimeConfiguration({ ...hosted, PIZZAOS_ALLOWED_ORIGINS: "https://admin.pilot.pizzaos.app" })).toThrow();
+  });
   it("binds the deployment to its provider mode before opening resources", () => {
     const hosted = { ...validEnvironment(), VERCEL_ENV: "production" };
     const sandbox = { ...hosted, PIZZAOS_RELEASE_TARGET: "sandbox" };

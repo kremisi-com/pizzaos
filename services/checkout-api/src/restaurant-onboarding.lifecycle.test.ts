@@ -642,9 +642,11 @@ it("riprende il canone, crea una sola sede dal pagamento, collega Stripe e ricon
   await expect(sandbox.checkout(owner)).rejects.toMatchObject({ code: "forbidden" });
   const pilot = await commercial("pilot").platform(superadmin, {});
   expect(pilot.environment).toBeUndefined();
+  expect(pilot.releaseTarget).toBe("pilot");
   expect(pilot.sentryPilot).toBe(true);
-  expect(await sandbox.platform(superadmin, {})).toMatchObject({ environment: "sandbox", sentryPilot: false });
+  expect(await sandbox.platform(superadmin, {})).toMatchObject({ releaseTarget: "sandbox", environment: "sandbox", sentryPilot: false });
   const directory = await commercial("production").platform(superadmin, {});
+  expect(directory.releaseTarget).toBe("production");
   expect(directory.environment).toBe("production");
   expect(directory.commercialStores).toEqual([{ id: "demo", name: "Roma", environment: "sandbox", linked: false }]);
   expect(directoryRead).toHaveBeenCalledExactlyOnceWith(superadmin.id);

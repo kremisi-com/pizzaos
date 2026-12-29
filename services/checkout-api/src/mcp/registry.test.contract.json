@@ -8,7 +8,7 @@
     "packages/domain/src/individual-ordering.ts": "82840de838b7137afcbd4bc4169d55ec83243fe0707f2307a6c056d93fbe89c6",
     "packages/domain/src/inventory.ts": "4b6ad221df7df7f049ae2daa6f61c5680f696563569a2fec0d1be75f368bff06",
     "packages/domain/src/menu-image-generation.ts": "bcebb02eaf47ab973282b7c8a4fed66a2f84435ab2b58bcc67398d5288e879ba",
-    "packages/domain/src/ordering-site.ts": "4e96ec5090b9a1e82c6a01a5329fed4238d9027796371c96b78aba1face76540",
+    "packages/domain/src/ordering-site.ts": "fa91db896ff7fdffd1c7d7aeeaddc1667b573667be4fcad7a02753c0eaf7e82c",
     "packages/domain/src/pilot-analytics.ts": "e84eec69532f843b6b30b00962cabf9c894b348076361d66268a635ef1224b1a",
     "packages/domain/src/site-cms.ts": "ca708db5fb189462101803482a89f20d031ab380b8f8882022713546e45a3010",
     "packages/domain/src/store-logo.ts": "04187bea49df5d4df80be09dec52b7af796fefa5c6b93855f219a454af89d443",

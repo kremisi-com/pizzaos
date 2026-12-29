@@ -8,7 +8,7 @@ import {
   IUBENDA_WIDGET_SCRIPT_SRC,
 } from "../home/policy-links";
 import { notFound } from "next/navigation";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getOrigins, readSite, siteMetadata } from "./server";
 import { personalize } from "./attribution";
 import { Showcase } from "./showcase";
@@ -83,7 +83,7 @@ export function page(catalog: boolean, comparison = false, topic?: TopicPage) {
           catalog={catalog}
           comparison={comparison}
           preview={preview}
-          origins={getOrigins()}
+          origins={getOrigins((await headers()).get("host"))}
           seed={seed}
           attribution={{
             revision,
