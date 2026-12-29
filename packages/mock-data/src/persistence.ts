@@ -1,15 +1,52 @@
-import type { AppShellSeed } from "@pizzaos/domain";
+import { sandboxDemoOrigins, type AppShellSeed } from "@pizzaos/domain";
 import { DEMO_STORAGE_KEY_PREFIX } from "./constants";
 import { createAdminSeed, createClientSeed, createLandingSeed } from "./seeds";
 import type {
   AdminSeed,
   ClientSeed,
   DemoAppId,
+  DemoStorage,
   DemoStateByApp,
   PersistOptions,
   SeedOptions
 } from "./types";
 import { cloneData } from "./utils";
+
+type DemoBrowser = {
+  location: { origin: string };
+  document: { body: { dataset: Record<string, string | undefined> } | null };
+  localStorage: DemoStorage;
+  sessionStorage: DemoStorage & { length: number; key(index: number): string | null };
+};
+
+/** A new verified invitation replaces only this tab's simulation. No token is stored. */
+export function browserDemoStorage(browser: DemoBrowser): DemoStorage | undefined {
+  try {
+    const origin = browser.location.origin;
+    if (origin !== sandboxDemoOrigins.admin && origin !== sandboxDemoOrigins.client) return browser.localStorage;
+    const scope = browser.document.body?.dataset.sandboxDemo;
+    if (!scope || !/^[a-f0-9]{64}$/.test(scope)) return undefined;
+    const storage = browser.sessionStorage;
+    const prefix = "pizzaos:simulation:";
+    const selected = prefix + "active";
+    if (storage.getItem(selected) !== scope) {
+      for (let i = storage.length - 1; i >= 0; i--) {
+        const key = storage.key(i);
+        if (key?.startsWith(prefix)) storage.removeItem(key);
+      }
+      storage.setItem(selected, scope);
+    }
+    // A delayed callback from the previous demo cannot alter the current simulation.
+    const current = () => storage.getItem(selected) === scope;
+    return {
+      getItem: key => current() ? storage.getItem(prefix + key) : null,
+      setItem(key, value) { if (current()) storage.setItem(prefix + key, value); },
+      removeItem(key) { if (current()) storage.removeItem(prefix + key); },
+    };
+  } catch {
+    return undefined;
+  }
+}
 
 export function getDemoStateStorageKey(appId: DemoAppId): string
 {

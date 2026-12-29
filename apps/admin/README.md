@@ -5,6 +5,8 @@ richiede target `sandbox`, ambiente `test`, origine Admin esatta, API
 `https://api.sandbox.pizzaos.app` e segreto proxy dedicato. Nessuna origine
 rider o dominio ordini. L'invito della landing apre il simulatore locale.
 Senza sessione demo valida si ritorna alla landing Sandbox anche da `/poc`.
+Il simulatore e il profilo usano solo la memoria di sessione della scheda.
+Un nuovo ingresso dal modulo riparte dai dati iniziali.
 Registrazione, operazioni, console, OAuth, analytics e push restano esclusi.
 Nel SuperAdmin del pilota il collegamento compare soltanto con
 `PIZZAOS_SANDBOX_DEMO_AVAILABLE=enabled` e destinazione Pilot confermata.

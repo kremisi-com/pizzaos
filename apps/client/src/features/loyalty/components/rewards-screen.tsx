@@ -1,7 +1,7 @@
 "use client";
 
 import type { Coupon } from "@pizzaos/domain";
-import type { ClientSeed } from "@pizzaos/mock-data";
+import { browserDemoStorage, type ClientSeed, type DemoStorage } from "@pizzaos/mock-data";
 import { Badge, Button } from "@pizzaos/ui";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { loadClientDemoState } from "../../../composition/client-demo-state";
@@ -19,14 +19,14 @@ const MONEY_FORMATTER = new Intl.NumberFormat("it-IT", {
   currency: "EUR"
 });
 
-function resolveStorage(): Storage | undefined
+function resolveStorage(): DemoStorage | undefined
 {
   if (typeof window === "undefined")
   {
     return undefined;
   }
 
-  return window.localStorage;
+  return browserDemoStorage(window);
 }
 
 export function RewardsScreen(): ReactElement

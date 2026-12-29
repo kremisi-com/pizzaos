@@ -1,5 +1,6 @@
 "use client";
 
+import { browserDemoStorage, type DemoStorage } from "@pizzaos/mock-data";
 import { Button, Card } from "@pizzaos/ui";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import styles from "./profile-manager.module.css";
@@ -28,20 +29,12 @@ function getStorageKey(storeId: string): string {
   return `pizzaos-admin-profile-${storeId}`;
 }
 
-function resolveStorage(): Storage | undefined {
+function resolveStorage(): DemoStorage | undefined {
   if (typeof window === "undefined") {
     return undefined;
   }
 
-  const { localStorage } = window;
-  if (
-    typeof localStorage?.getItem !== "function" ||
-    typeof localStorage?.setItem !== "function"
-  ) {
-    return undefined;
-  }
-
-  return localStorage;
+  return browserDemoStorage(window);
 }
 
 function getDefaultBillingState(): BillingState {

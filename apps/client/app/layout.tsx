@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { getThemeClass, getClientThemeStyleVariables } from "@pizzaos/brand";
 import { BottomNav } from "@/features/navigation/BottomNav";
 import { ClientApiProvider } from "@/composition/api/client-api-provider";
@@ -35,9 +36,12 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
   const host = await resolveClientHost(requestHeaders);
   const site = host?.storefront ? host.site ?? await checkOrderingSite(host.origin, requestHeaders)
     : !host && process.env.PIZZAOS_ORDERING_DOMAIN ? "unassigned" : "ready";
-  const demo = site === "ready" && !host?.storefront && await getExperienceMode(requestHeaders, (await cookies()).toString()) === "demo";
+  const jar = await cookies();
+  const demo = site === "ready" && !host?.storefront && await getExperienceMode(requestHeaders, jar.toString()) === "demo";
   const sandbox = sandboxMode(requestHeaders) !== "off";
   if (sandbox && !demo) redirect(sandboxDemoOrigins.landing);
+  const session = sandbox && jar.get("__Host-pizzaos.demo-session")?.value;
+  const scope = session ? createHash("sha256").update("sandbox-view:" + session).digest("hex") : undefined;
 
   const themeStore = !demo && site === "ready" && host?.storefront ? await getOrderingSiteIdentity(host.origin, requestHeaders) : undefined;
   const privateOrderPage = site === "hidden" && requestHeaders.get("x-pizzaos-private-order-page") === "1";
@@ -46,7 +50,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
     <html lang="it">
       <body
         className={getThemeClass(surface)}
-        data-sandbox-demo={sandbox || undefined}
+        data-sandbox-demo={scope}
         style={{
           ...(getClientThemeStyleVariables(themeStore?.clientPalette) as CSSProperties),
           minHeight: "var(--client-page-min-height, 100vh)",
