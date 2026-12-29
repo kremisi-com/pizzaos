@@ -27,7 +27,8 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
 {
   const surface = "admin";
   const host = await getRequestOperationalHost();
-  const demo = host?.surface === "admin" && await getExperienceMode(await headers(), (await cookies()).toString(), host.origin) === "demo";
+  const privatePage=(await headers()).get("x-pizzaos-private-page")==="1";
+  const demo = !privatePage && host?.surface === "admin" && await getExperienceMode(await headers(), (await cookies()).toString(), host.origin) === "demo";
 
   return (
     <html lang="it">
@@ -39,8 +40,7 @@ export default async function RootLayout(props: RootLayoutProps): Promise<ReactE
           {demo && <aside className={demoStyles.banner} aria-label="Modalità demo"><p><strong>Modalità demo</strong> · Dati fittizi e operazioni simulate</p><SignOutButton /></aside>}
           {props.children}
         </AdminToastProvider>
-        <GoogleTag />
-        <MicrosoftClarity />
+        {!privatePage && <><GoogleTag /><MicrosoftClarity /></>}
       </body>
     </html>
   );

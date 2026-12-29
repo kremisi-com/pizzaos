@@ -19,12 +19,14 @@ import { CommercialControls, type CommercialActions } from "./commercial-control
 import { DemoTransfer, type TransferActions } from "./demo-transfer";
 import { DuplicateStore, type CopyActions } from "./duplicate-store";
 import { RestaurantInvoices } from "./restaurant-invoices";
+import { ProposalCenter } from "./proposal-center";
 import { billingLabels, errorMessage, formatDate, formatMoney, invoiceStatuses, openStripePage, stripeLabels } from "./presentation";
 import styles from "./restaurant-onboarding.module.css";
 import consoleStyles from "./platform.module.css";
 
 export interface PlatformActions extends CommercialActions, CopyActions, TransferActions {
   inviteStripe(storeId: string, expectedRevision: string): Promise<{ status: "sent" | "uncertain" | "failed" }>;
+  proposals?:import("@pizzaos/domain").ProposalApi;
   privacy?: import("@pizzaos/domain").PrivacyQueue;
   execution?: ExecutionControl;
   power?: PowerControl;
@@ -252,6 +254,13 @@ function usePlatform() {
   const state = useContext(PlatformContext);
   if (!state) throw new Error("Missing RestaurantPlatformProvider.");
   return state;
+}
+
+export function PrivateProposals({selected}:{selected:string}){
+  const {actorId,api,view,readError}=usePlatform();
+  if(readError)return <p role="alert">{readError}</p>;
+  if(!view||!api.proposals)return <p role="status">Apro le proposte…</p>;
+  return <ProposalCenter key={actorId} api={api.proposals} view={view} selected={selected}/>;
 }
 
 function PeriodForm() {
@@ -650,6 +659,9 @@ export function RestaurantPlatformScreen({ section, selected = "", demo, integra
         <div className={consoleStyles.toolbar}><h2>Pizzerie</h2><Link href={navigation.restaurants.href}>Pizzerie →</Link></div>
         <RestaurantsTable rows={view.restaurants.slice(0, 5)} />
       </section>}
+      {view && !readError && section==="restaurants" && api.proposals && <div className={consoleStyles.card}>
+        <a className={styles.primaryLink} href={"/piattaforma/proposte"+(selected?"?pizzeria="+encodeURIComponent(selected):"")}>Gestisci proposte</a>
+      </div>}
       {view && !readError && section === "restaurants" && <Restaurants view={view} selected={selected} demo={demo} />}
       {view && !readError && section === "billing" && <PlatformInvoices view={view} />}
     </main>

@@ -41,7 +41,12 @@ function invoicePath(storeId: string, invoiceId: string) {
   return `${storePath(storeId)}/billing/invoices/${encodeURIComponent(invoiceId)}`;
 }
 
+export const recipientProposal: import("@pizzaos/domain").RecipientApi = (command,signal)=>
+  request("/proposal","POST",command,signal);
+
 export const restaurantOnboardingApi = {
+  proposals: (command: import("@pizzaos/domain").ProposalCommand,signal?:AbortSignal) =>
+    request<import("@pizzaos/domain").ProposalDesk>("/platform/proposals","POST",command,signal),
   transferDemo: (id: string, input: DemoTransferRequest) =>
     request<DemoTransferResult>(`/platform/demos/${encodeURIComponent(id)}/transfer`, "POST", input),
   duplicateStore: (storeId: string, input: StoreCopyRequest) =>
@@ -63,6 +68,7 @@ export const restaurantOnboardingApi = {
     request<RestaurantSiteVisibility>(`${storePath(storeId)}/site-visibility`, "PATCH", input),
   registration: (signal?: AbortSignal, trialId?: string) => request<RestaurantRegistrationView>(
     trialId ? "/registration?trialId=" + encodeURIComponent(trialId) : "/registration", "GET", undefined, signal),
+  claimProposal: (id:string)=>request<RestaurantRegistrationView>("/registration/proposal","POST",{id}),
   register: (input: RestaurantRegistrationInput) => request<RestaurantRegistrationView>("/registration", "PUT", input),
   trial: (input: RestaurantTrial) => request<RestaurantRegistrationView>("/registration/trial", "POST", input),
   commercial: (storeId: string, input: RestaurantCommercialChange) =>

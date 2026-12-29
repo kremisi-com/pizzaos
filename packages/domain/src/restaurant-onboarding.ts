@@ -14,9 +14,11 @@ export interface RestaurantTrial {
   attribution?: SiteAttribution;
 }
 export interface RestaurantCommercial {
-  names: Record<RestaurantTrialPlan, string>;
+  names: Record<RestaurantTrialPlan, string> & { complete?: string };
+  awaitingVerification?: boolean;
+  proposal?: { id:string; method:"stripe"|"wire"; pendingPublication:boolean; dueCents:number };
   revision: string;
-  plan: RestaurantTrialPlan;
+  plan: RestaurantTrialPlan | "complete";
   amountCents: number;
   method: "trial" | "wire" | "stripe";
   trialEndsAt: string;
@@ -62,7 +64,8 @@ export interface RestaurantRegistrationView {
   offer?: RestaurantOffer;
   trialEndsAt?: string;
   trialRequestId?: string;
-  initialPlan?: RestaurantTrialPlan;
+  initialPlan?: RestaurantTrialPlan | "complete";
+  privateProposals?: {id:string;name:string;plan:string}[];
 }
 
 export type RestaurantConnectStatus = "not_connected" | "action_required" | "verifying" | "ready" | "restricted";

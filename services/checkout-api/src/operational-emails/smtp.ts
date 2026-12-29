@@ -45,7 +45,8 @@ export function createSmtpOperationalEmailSender(options: { smtpUrl: string; fro
       active.add(cancel);
       try {
         const deadline = new Promise<never>((_resolve, reject) => { rejectDeadline = reject; timer = setTimeout(cancel, timeout); });
-        const result = await Promise.race([transport.sendMail({ from: message.from, to: message.to, subject: message.subject, text: message.text, messageId: message.messageId }), deadline]);
+        const result = await Promise.race([transport.sendMail({ from: message.from, to: message.to, subject: message.subject, text: message.text, messageId: message.messageId,
+          attachments: message.attachments?.map(({filename,content,contentType})=>({filename,content,contentType})) }), deadline]);
         if (!result.accepted.some((recipient: string | { address: string }) => (typeof recipient === "string" ? recipient : recipient.address).toLowerCase() === message.to.toLowerCase())) throw new Error("recipient");
       } catch (error) {
         const command = error instanceof Error && "command" in error ? error.command : undefined;

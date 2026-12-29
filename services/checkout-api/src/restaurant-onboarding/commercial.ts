@@ -1,3 +1,4 @@
+import { proposalCharge } from "@pizzaos/domain";
 import { randomUUID } from "node:crypto";
 import type {
   RestaurantBillingStatus, RestaurantCommercialChange, RestaurantInvoice,
@@ -44,6 +45,8 @@ export function newTerms(offer: RestaurantOffer, input: RestaurantTrial, now: Da
 }
 
 export function commercialStatus(row: RegistrationRow, now: Date): RestaurantBillingStatus {
+  if(row.commercial?.privateOffer&&Date.parse(row.commercial.startedAt)>+now)return "pending";
+  if(row.commercial?.awaitingVerification||row.commercial?.proposal?.pendingPublication) return "pending";
   if (row.period_ends_at && row.period_ends_at > now) return row.renews === false ? "ending" : "active";
   if (row.renews === false) return "ended";
   return row.billing_allowed_until && row.billing_allowed_until > now ? "grace" : "suspended";
@@ -64,7 +67,10 @@ function receipt(cents: number, now: Date): RestaurantInvoice {
 export function commercialUpdate(row: RegistrationRow, change: RestaurantCommercialChange, now: Date) {
   if (!row.commercial || row.commercial.revision !== change.revision || !row.period_ends_at || (change.action !== "extend" && row.customer_id && row.commercial.method !== "stripe")) conflict();
   const terms = structuredClone(row.commercial);
+  if(terms.privateOffer&&(terms.privateOffer.owner!==row.owner_id||terms.privateOffer.registration!==row.id))conflict();
   const old = terms.plan;
+  if (terms.proposal && (change.action==="price" || change.action==="plan" ||
+    (change.action==="wire" && (terms.proposal.method!=="wire" || terms.proposal.pendingPublication)))) conflict();
   let end = row.period_ends_at;
   let renews = row.renews;
   let allowed = row.billing_allowed_until;
@@ -107,7 +113,7 @@ export function commercialUpdate(row: RegistrationRow, change: RestaurantCommerc
     if (terms.adjustmentCents && end > now) {
       if (change.cents !== terms.adjustmentCents) conflict();
     } else {
-      if (end > now || change.cents !== terms.prices[terms.nextPlan ?? old]) conflict();
+      if (end > now || change.cents !== (terms.proposal?.dueCents ?? terms.prices[terms.nextPlan ?? old])) conflict();
       const start = allowed && allowed > now && addMonths(end, 1) > now ? end : now;
       terms.startedAt = start.toISOString();
       end = addMonths(start, 1);
@@ -115,7 +121,10 @@ export function commercialUpdate(row: RegistrationRow, change: RestaurantCommerc
     }
     terms.method = "wire";
     terms.plan = terms.nextPlan ?? old;
-    terms.amountCents = terms.prices[terms.plan];
+    terms.amountCents = terms.prices[terms.plan] ?? terms.amountCents;
+    if(terms.privateOffer&&terms.proposal){
+      terms.proposal.dueCents=proposalCharge(terms.privateOffer.terms,++terms.privateOffer.paidMonths);
+    }
     delete terms.nextPlan;
     delete terms.adjustmentCents;
     renews = true;

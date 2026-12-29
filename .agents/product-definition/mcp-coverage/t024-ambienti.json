@@ -41,7 +41,7 @@
         },
         {
           "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
-          "digest": "700097e752d740df38b25bea2ebc8b0e08219452580b0526d8f0c1ded0be1c99"
+          "digest": "00c75c7601d22eb11d1c1f15fd9c2ecf74f775158bd02fc89957e8308c1b9c6d"
         },
         {
           "path": "apps/client/src/composition/ordering-host.ts",
@@ -81,7 +81,7 @@
         },
         {
           "path": "packages/domain/src/restaurant-onboarding.ts",
-          "digest": "bd2e3d7025dfb22ec0a65b6e950c752f4fa4752b4179a6b5b8b5a92527a6487c"
+          "digest": "afe8843438b6a8b5fbbd3e6e5877f4939893e7ff11df7087424602d4e8ef418a"
         },
         {
           "path": "services/checkout-api/src/analytics-warehouse/telemetry.ts",
@@ -109,11 +109,11 @@
         },
         {
           "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
-          "digest": "74994d093864b4e6b80b57edc18d2aa26d62470326f10ce48c7439a4feb260bc"
+          "digest": "69a62e8fdb33621d7aa2f1ef8dd261e777338a01af92e48e2215ffefca1783f4"
         },
         {
           "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
-          "digest": "70f0309f21b1b9be46942190c04c59a075fe98698ac5309732d0dda9cac86178"
+          "digest": "28efe585dc269e49d311228f8950afc216b38381a030a70a92e093aa18d0f13b"
         },
         {
           "path": "services/checkout-api/src/runtime-config.ts",
@@ -121,7 +121,7 @@
         },
         {
           "path": "services/checkout-api/src/runtime.ts",
-          "digest": "956271e58bf7d062234b881211eae080e54655dcb33937fa09039325b0eb26b2"
+          "digest": "8e7ff8d67381af7cf82ec1dc06086cb0605481fe77a5dc7f034f8141f219127d"
         }
       ]
     }

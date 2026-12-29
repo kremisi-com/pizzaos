@@ -5,6 +5,7 @@ import type { PoolClient } from "pg";
 import type { OrderingRepository } from "../ordering-contract";
 import { OrderingError } from "../ordering-service";
 import type { OrderingTransactionContext } from "../postgres-repository";
+import { beginPrivateTrial } from "./proposal-billing";
 import { attestRegister } from "./agreements";
 import type { RegistrationRow } from "./repository";
 
@@ -28,9 +29,9 @@ export function restaurantPublication(
   else if (!row.provisioned || !store) blockers.push("store_not_provisioned");
   else {
     // Keep these checks aligned with the conditional UPDATE in synchronizeRestaurantStore.
-    if (row.subscription_status !== "active" || row.first_failure_at
-      || !row.period_ends_at || row.period_ends_at <= now
-      || !row.billing_allowed_until || row.billing_allowed_until <= now) blockers.push("billing");
+    if ((row.commercial?.privateOffer && (Date.parse(row.commercial.startedAt)>+now||row.owner_id!==row.commercial.privateOffer.owner)) || row.subscription_status !== "active" || row.first_failure_at
+      || (!row.commercial?.proposal?.pendingPublication && (!row.period_ends_at || row.period_ends_at <= now
+      || !row.billing_allowed_until || row.billing_allowed_until <= now))) blockers.push("billing");
     if (store.cashAllowed === false && !(row.connect_ready && row.connect_account_id)) blockers.push("stripe");
     blockers.push(...missingStoreRequirements(store));
     if (!agreements?.receipt) blockers.push("agreements");
@@ -76,6 +77,7 @@ export async function synchronizeRestaurantStore(connection: PoolClient, { befor
   }
   // A concurrent billing operation may hold this lock past the end of the paid period.
   await connection.query("SELECT 1 FROM pizzaos_restaurant_onboarding WHERE store_id=$1 FOR UPDATE", [storeId]);
+  await beginPrivateTrial(connection,storeId,new Date(Math.max(+now,Date.now())));
   await attestRegister(connection, storeId, selection.actorId, selection.agreementApproval);
   const updated = await connection.query(`UPDATE pizzaos_restaurant_onboarding SET published_at=clock_timestamp()
     WHERE store_id=$1 AND provisioned AND (paid_initial OR commercial IS NOT NULL) AND subscription_status='active'

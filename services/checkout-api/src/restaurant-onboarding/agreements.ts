@@ -68,6 +68,17 @@ async function archive(sql: PoolClient, actor: IndividualActor, edition: Edition
 async function lock(sql: PoolClient) {
   await sql.query("SELECT pg_advisory_xact_lock(hashtext(current_schema()),hashtext('restaurant-agreements'))");
 }
+export async function proposalEdition(sql: PoolClient, actor?: IndividualActor, origin?: string) {
+  await lock(sql);
+  let current = await latest(sql);
+  if (!current && actor) {
+    current = { ...await source(origin), edition: 1 };
+    await archive(sql, actor, current);
+  }
+  if (!current) throw unavailable();
+  return { version: version(current), documents: current.documents };
+}
+
 export async function agreementSummaries(sql: Sql, actor: IndividualActor, storeId?: string) {
   const rows = await sql.query<Evidence & Edition & {
     store_id: string; owner_id: string; owner_email: string; announced_at: Date; effective_at: Date | null;

@@ -1,3 +1,5 @@
+import { availableProposals, reserveProposal } from "./proposal-registration";
+import { createProposals } from "./proposals";
 import { agreementSummaries, restaurantAgreements } from "./agreements";
 import { transferDemo, type TransferAdapter } from "./demo-transfer";
 import { simulateCards } from "../restaurant-order-access";
@@ -38,7 +40,7 @@ const initialVisibility = { hidden: false, revision: "0" };
 
 function registrationView(row?: RegistrationRow): RestaurantRegistrationView {
   return {
-    plan: row?.commercial ? { ...growPlan, name: row.commercial.names[row.commercial.plan],
+    plan: row?.commercial ? { ...growPlan, name: row.commercial.names[row.commercial.plan] ?? "Complete",
       amountCents: row.commercial.amountCents } : growPlan,
     ...(row?.commercial ? { trialEndsAt: row.commercial.trialEndsAt, trialRequestId: row.id, initialPlan: row.commercial.initialPlan } : {}),
     registration: row ? {
@@ -71,6 +73,7 @@ function registrationDetails(input: RestaurantRegistrationInput): RestaurantRegi
 
 export function createRestaurantOnboarding(options: {
   adminOrigin?: string;
+  proposalSecret?: string;
   releaseTarget?: ReleaseTarget;
   transfers?: TransferAdapter;
   demoStores?: ReadonlySet<string>;
@@ -118,7 +121,7 @@ export function createRestaurantOnboarding(options: {
       email: canManage ? row?.owner_email ?? null : null, billingStatus: status, connectStatus: row?.connect_status ?? null,
       renews: canManage ? row?.renews ?? null : null, periodEndsAt: canManage ? iso(row?.period_ends_at) : null,
       ...(canManage && terms ? { commercial: {
-        revision: terms.revision, names: terms.names, plan: terms.plan, amountCents: terms.amountCents,
+        revision: terms.revision, awaitingVerification:terms.awaitingVerification, proposal:terms.proposal, names: terms.names, plan: terms.plan, amountCents: terms.amountCents,
         alternativeCents: terms.prices[terms.plan === "grow" ? "essential" : "grow"], method: terms.method, trialEndsAt: terms.trialEndsAt,
         nextPlan: terms.nextPlan, nextCents: terms.nextPlan && terms.prices[terms.nextPlan],
         adjustmentCents: terms.adjustmentCents, checkoutPending: Boolean(row?.customer_id && terms.method !== "stripe"),
@@ -148,11 +151,18 @@ export function createRestaurantOnboarding(options: {
     };
   }
   const port: RestaurantOnboardingPort = {
+    proposals: createProposals({ ...options, superadmin, checkout: billing.checkout }),
     ...restaurantAgreements(pool, options.adminOrigin ?? configuration?.adminOrigin, superadmin, isSuper,
       async (actor, storeId) => (await ordering.session(actor)).storeIds.includes(storeId)),
     async transfer(actor, demoId, input) {
       superadmin(actor);
       return transferDemo(transfers, actor.id, demoId, input);
+    },
+    async claimProposal(actor,id){
+      requireRegistration();
+      const r=await reserveProposal(pool,actor,id);
+      if(!r.provisioned) await provisionRestaurant(repository,{storeId:r.store_id,email:r.owner_email,name:r.details.restaurantName});
+      return registrationView(await registrationBy(pool,"id",id));
     },
     async registration(actor, trialId) {
       const row = trialId ? await inTransaction(pool, async connection => {
@@ -161,7 +171,8 @@ export function createRestaurantOnboarding(options: {
         return found?.owner_id === actor.id && found.commercial ? found : undefined;
       }) : (await pool.query<RegistrationRow>(`SELECT * FROM pizzaos_restaurant_onboarding
         WHERE owner_id=$1 ORDER BY created_at DESC,id LIMIT 1`, [actor.id])).rows[0];
-      return { ...registrationView(row), offer: restaurantOffer(await readPublishedSite(pool)) };
+      const proposals=options.proposalSecret&&environment!=="sandbox"?await availableProposals(pool,actor):[];
+      return { ...registrationView(row), offer: restaurantOffer(await readPublishedSite(pool)),...(proposals.length?{privateProposals:proposals}:{}) };
     },
     async trial(actor, input) {
       requireRegistration();
@@ -173,7 +184,7 @@ export function createRestaurantOnboarding(options: {
         await connection.query("SELECT pg_advisory_xact_lock(hashtext($1))", ["trial-request:" + input.requestId]);
         const existing = await registrationBy(connection, "id", input.requestId);
         if (existing) {
-          if (existing.owner_id !== actor.id || existing.commercial?.initialPlan !== input.plan
+          if (existing.commercial?.awaitingVerification || existing.commercial?.proposal || existing.owner_id !== actor.id || existing.commercial?.initialPlan !== input.plan
             || Object.entries(details).some(([key, value]) => existing.details[key as keyof RestaurantRegistrationInput] !== value)) {
             throw new OrderingError("revision_conflict", "La richiesta di registrazione è cambiata.");
           }

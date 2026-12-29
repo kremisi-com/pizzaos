@@ -6,6 +6,18 @@ export async function middleware(request: NextRequest) {
   const host = resolveOperationalHost(request);
   if (!host) return new NextResponse("Indirizzo non disponibile.", { status: 404 });
   const path = request.nextUrl.pathname;
+  if (path === "/proposta" || path === "/piattaforma/proposte") {
+    if (host.surface !== "admin") return NextResponse.redirect(new URL("/", host.origin));
+    if (path === "/proposta" || await getExperienceMode(request.headers, request.headers.get("cookie") ?? "", host.origin) !== "demo") {
+      const headers = new Headers(request.headers);
+      headers.set("x-pizzaos-private-page","1");
+      const response=NextResponse.next({request:{headers}});
+      response.headers.set("Referrer-Policy","no-referrer");
+      response.headers.set("X-Frame-Options","DENY");
+      response.headers.set("Cache-Control","private, no-store");
+      return response;
+    }
+  }
   const operations = path === "/operazioni" || path.startsWith("/operazioni/");
   const onboarding = path === "/registrazione" || path === "/piattaforma" || path.startsWith("/piattaforma/");
   const tester = path === "/tester/rider-path";
@@ -19,4 +31,4 @@ export async function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/", "/accesso", "/registrazione", "/piattaforma/:path*", "/operazioni/:path*", "/rider/:path*", "/tester/rider-path"] };
+export const config = { matcher: ["/proposta", "/", "/accesso", "/registrazione", "/piattaforma/:path*", "/operazioni/:path*", "/rider/:path*", "/tester/rider-path"] };
