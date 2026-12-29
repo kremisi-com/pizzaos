@@ -145,6 +145,34 @@ La copia contiene solo il pubblicato. Non trasferisce contatti, accessi, storico
 
 Verifiche locali in `store-promotions.postgres.contract.test.ts`, `http-app.test.ts` e `restaurant-onboarding-ui.contract.test.tsx`. La duplicazione è riservata al pannello.
 
+## Copia selettiva fra ambienti operativi
+
+In Pizzerie il SuperAdmin vede **Copia in Sandbox** e **Copia in Produzione** dal Pilot,
+solo **Copia in Produzione** dalla Sandbox operativa. In Produzione rimane la duplicazione
+locale. Senza collegamento configurato l'azione remota è disattivata. Il simulatore
+Sandbox non contiene questa funzione. L'ambiente di destinazione deve consentire
+l'accesso a un SuperAdmin verificato con la stessa email. Nessuna sessione viene copiata.
+
+Scegliere il nome e almeno un gruppo di **Duplica sede**. Valgono le stesse dipendenze
+ed esclusioni. Controllare direzione e conteggi, poi confermare. Cambiare nome o scelte
+richiede una nuova anteprima. Cambiamenti ai contenuti selezionati o ai media
+invalidano la conferma. La copia nasce nascosta e a ordini sospesi, con nuovi ID
+e senza titolare. In Sandbox il gestionale, il cliente e il rider usano il normale
+percorso di test dopo la configurazione degli accessi, dell'indirizzo e del dominio
+e la riattivazione esplicita. In Produzione restano necessarie le condizioni
+di apertura della sede. La copia non equivale alla conversione commerciale.
+
+Se la risposta manca, **Verifica esito** interroga la ricevuta della destinazione.
+Il collegamento diretto apre Pizzerie nell'altro ambiente con la sua sessione e legge
+solo la ricevuta. Se assente, riprovare dalla scheda di origine con la stessa richiesta.
+La disattivazione della sorgente impedisce nuove copie. Nessun aggiornamento automatico
+delle copie già create.
+
+[Specifica](../../design/2026-12-29-store-environment-copy/design.md).
+Prove locali in demo-transfer-adapter.postgres.test.ts, restaurant-onboarding-ui.contract.test.tsx
+e restaurant-proposal.spec.ts con risposte simulate del pannello. T024 resta aperta per
+l'abilitazione e il collaudo degli ambienti reali.
+
 ## Conversione demo commerciale
 
 Nell’admin di produzione, **Pizzerie** mostra le registrazioni locali come

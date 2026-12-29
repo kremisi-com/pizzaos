@@ -160,3 +160,34 @@ test("SuperAdmin prepara Complete e il titolare conferma da telefono senza login
   await expect(details).toBeHidden();
   await phone.close();
 });
+
+test("SuperAdmin copia in Sandbox solo i gruppi confermati da telefono", async ({ page, context }) => {
+  if (!host) throw new Error("Missing admin origin");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: host, httpOnly: true, sameSite: "Lax" }]);
+  await page.route(/\/platform(?:\?.*)?$/, route => route.fulfill({ json: {
+    releaseTarget: "pilot", copyDestinations: ["sandbox"], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0,
+    restaurants: [{ storeId: "sede-a", registrationId: null, name: "Sede di prova", invoices: [], canManage: true }]
+  } }));
+  const requests: unknown[] = [];
+  await page.route("**/stores/sede-a/duplicate", route => {
+    const body = route.request().postDataJSON();
+    requests.push(body);
+    return route.fulfill({ json: body.mode === "preview"
+      ? { status: "preview", revision: "a".repeat(64), products: 4, promotions: 0 }
+      : { status: "created", name: body.name, storeId: "nuova" } });
+  });
+  await page.goto(host + "/piattaforma/pizzerie");
+  await page.getByText("Sede di prova", { exact: true }).first().click();
+  await expect(page.getByRole("button", { name: /Copia in Produzione/ })).toBeDisabled();
+  await page.getByRole("button", { name: "Copia in Sandbox" }).click();
+  await page.getByLabel("Nome della nuova sede").fill("Nuova");
+  await page.getByLabel("Promozioni", { exact: true }).uncheck();
+  await page.getByRole("button", { name: "Aggiorna anteprima" }).click();
+  await expect(page.getByText("4 prodotti · 0 promozioni pubblicate")).toBeVisible();
+  await page.getByRole("button", { name: "Crea copia" }).click();
+  await expect(page.getByText(/Copia in Sandbox completata/)).toBeVisible();
+  expect(requests).toHaveLength(2);
+  expect(requests[1]).toMatchObject({ destination: "sandbox", mode: "apply", name: "Nuova",
+    revision: "a".repeat(64), options: { menu: true, promotions: false } });
+});

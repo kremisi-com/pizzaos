@@ -54,12 +54,12 @@ const envelope = z.strictObject({ body: z.string(), signature: z.string() });
 type Envelope = z.infer<typeof envelope>;
 export type TransferChannel = (request: Envelope) => Promise<unknown>;
 
-function seal(key: KeyObject, value: unknown): Envelope {
+export function seal(key: KeyObject, value: unknown): Envelope {
   const body = JSON.stringify(value);
   return { body, signature: sign(null, Buffer.from(body), key).toString("base64") };
 }
 
-function open(key: KeyObject, value: unknown): unknown {
+export function open(key: KeyObject, value: unknown): unknown {
   const parsed = envelope.safeParse(value);
   if (!parsed.success || !verify(null, Buffer.from(parsed.data.body), key,
     Buffer.from(parsed.data.signature, "base64"))) unavailable();

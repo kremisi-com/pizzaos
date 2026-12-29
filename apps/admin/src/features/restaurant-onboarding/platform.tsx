@@ -17,7 +17,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { SignOutButton } from "../identity/components/sign-in-screen";
 import { CommercialControls, type CommercialActions } from "./commercial-controls";
 import { DemoTransfer, type TransferActions } from "./demo-transfer";
-import { DuplicateStore, type CopyActions } from "./duplicate-store";
+import { copyDestinations } from "@pizzaos/domain";
+import { CopyReceipt, DuplicateStore, type CopyActions } from "./duplicate-store";
 import { RestaurantInvoices } from "./restaurant-invoices";
 import { ProposalCenter } from "./proposal-center";
 import { billingLabels, errorMessage, formatDate, formatMoney, invoiceStatuses, openStripePage, stripeLabels } from "./presentation";
@@ -396,7 +397,7 @@ function DemoDetail({ row, drafts }: { row: Demo; drafts: TransferDrafts }) {
   </section>;
 }
 
-function RestaurantDetail({ detail, environment }: { detail: RestaurantStoreOverview; environment: Environment }) {
+function RestaurantDetail({ detail, environment, source, connected }: { connected?: RestaurantPlatformOverview["copyDestinations"]; source?: import("@pizzaos/domain").ReleaseTarget; detail: RestaurantStoreOverview; environment: Environment }) {
   const { actorId, api, refresh, busy, reading, readError, feedback, drafts, setDrafts, mutate, inviteStripe, startGrowCheckout } = usePlatform();
   const heading = useRef<HTMLHeadingElement>(null);
   const displayed = useRef(false);
@@ -513,6 +514,10 @@ function RestaurantDetail({ detail, environment }: { detail: RestaurantStoreOver
       <Button type="submit" disabled={disabled}>Pubblica pizzeria</Button>
     </form>}
     {detail.storeId && <DuplicateStore actorId={actorId} key={JSON.stringify([actorId, detail.storeId])} storeId={detail.storeId} api={api} disabled={disabled} refresh={refresh} />}
+    {source && detail.storeId && copyDestinations(source).map(destination =>
+      <DuplicateStore key={JSON.stringify([actorId, detail.storeId, source, destination])}
+        actorId={actorId} storeId={detail.storeId ?? ""} api={api} disabled={disabled}
+        source={source} destination={destination} connected={connected?.includes(destination) ?? false} refresh={refresh} />)}
     {detail.registrationId && <RestaurantInvoices invoices={detail.invoices} />}
     {detail.storeId && <Link className={styles.primaryLink}
       href={`/operazioni?${new URLSearchParams({ sede: detail.storeId })}`}>Entra nella pizzeria</Link>}
@@ -553,6 +558,7 @@ function Restaurants({ view, selected, demo }: { view: RestaurantPlatformOvervie
 
   return <div className={detail || demoDetail ? consoleStyles.split : undefined}>
     <section className={consoleStyles.card} aria-label="Pizzerie">
+      <CopyReceipt key={actorId} api={api} target={view.releaseTarget} />
       {api.agreementNotice && <AgreementUpdates action={api.agreementNotice} refresh={refresh} />}
       <div className={`${styles.filters} ${consoleStyles.filterGrid}`}>
         <label>Cerca<input ref={search} type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
@@ -573,7 +579,7 @@ function Restaurants({ view, selected, demo }: { view: RestaurantPlatformOvervie
       </div>
       <RestaurantsTable rows={rows} selected={selected} environment={view.environment} demos={visibleDemos} demo={demo} />
     </section>
-    {detail && <RestaurantDetail key={rowKey(detail)} detail={detail} environment={view.environment} />}
+    {detail && <RestaurantDetail connected={view.copyDestinations} source={view.releaseTarget} key={rowKey(detail)} detail={detail} environment={view.environment} />}
     {demoDetail && <DemoDetail key={JSON.stringify([actorId, demoDetail.id])} row={demoDetail} drafts={transferDrafts} />}
     {selection && !detail && !demoDetail && <p role="status">Nessuna pizzeria trovata.</p>}
   </div>;

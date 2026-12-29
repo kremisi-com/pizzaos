@@ -258,6 +258,7 @@ export interface AgentReport {
 }
 
 export interface RestaurantPlatformOverview {
+  copyDestinations?: import("./store-duplication").StoreCopyDestination[];
   /** Deployment serving this console. Absent for an unclassified local runtime. */
   releaseTarget?: import("./release-target").ReleaseTarget;
   /** Authoritative environment of restaurants. The technical pilot has no commercial environment. */

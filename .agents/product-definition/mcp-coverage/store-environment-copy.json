@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Copia selettiva tra ambienti operativi",
+      "reason": "Il SuperAdmin sceglie i contenuti e conferma la destinazione nel pannello. Il canale fra servizi richiede identità verificate nei due ambienti.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/duplicate-store.tsx",
+          "digest": "102b6a3cca67a24c2b372e244aca52c6a8f5d4e3f06e3223f63f783e71ffa16e"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "c90c1f56826663c5baa13daa563a893620f04d880ee21c327117e147e0410e2b"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "2920a0b5e886182397c3a87a46b3aca43e7f5f8d5f0f21645a9d3d347b23732a"
+        },
+        {
+          "path": "packages/domain/src/store-duplication.ts",
+          "digest": "ecdde1d59f3138c4aba4723d7aed99a142c30297a1934928f346ced685adc98c"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-repository.ts",
+          "digest": "f2c478e42b9fe68cfb4035dd7aac1c2c3b13260a3ea051a510e6e5d2ad8938b9"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "83cd4e2b267c73188de469cd87189f6e11034ec5a4e90f082d09c937540e05ed"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/copy-network.ts",
+          "digest": "d120cbeb3a9636e44373893c2b81f2e1f1869a926bc81f92e81d4c0543095d0c"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/environment-copy.ts",
+          "digest": "8d51ff372b6c10523dda6b631ed272ad2a9105563e2ebabcebfc2d8d7672097f"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "c0fa66425f3c8bf0bb7d8c92fd68d9801e55da1fe8ba4e374a1acd7d5b603970"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/transfer-production.ts",
+          "digest": "5cba6b1557d5583e70e461c18ae7fd6942d36baa2c617373755390711f2cf8ec"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/transfer-source.ts",
+          "digest": "6ca88b7a4e5e310c22033990e54dbe20ec237ea568f72b7406eda58acf4112ac"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "1f5b1e2ae7fb7f0aad447b7954d186a1643da5c92967015a426aef63e9974d1a"
+        }
+      ]
+    }
+  ]
+}
