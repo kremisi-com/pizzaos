@@ -28,7 +28,7 @@
         },
         {
           "path": "services/checkout-api/src/restaurant-onboarding/agent-runs.ts",
-          "digest": "f5fd5860e7a3a0ba70da0f926c73be4795cb66da060155a9d2f61efb3d37f42a"
+          "digest": "676872c6769b41bb6ffd2d5767999ba87a5333602201f3f9bf900120dd13e7af"
         },
         {
           "path": "services/checkout-api/src/restaurant-onboarding/execution-delegation.ts",

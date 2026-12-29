@@ -203,6 +203,8 @@ it("isola il mandato, accorpa gli avvii e conserva rapporti e conferme", async (
       { tasks: [...tasks.slice(1), { ...tasks[0], title: "reader@example.test" }] },
       { tasks: [...tasks.slice(1), { ...tasks[0], criterion: "Recapito 02000000" }] },
       { tasks: [...tasks.slice(1), { ...tasks[0], criterion: "Recapito 02/000000" }] },
+      { tasks: [...tasks.slice(1), { ...tasks[0], criterion: "Recapito 02 / 000000" }] },
+      { tasks: [...tasks.slice(1), { ...tasks[0], criterion: "Recapito 333\u202f000–0000" }] },
       { tasks: [...tasks.slice(1), { ...tasks[0], criterion: "Recapito +39 333 000 0000" }] }, { approved: true }]) {
       expect((await call("agents_roadmap_sync", { ...input, ...bad })).json().result.isError).toBe(true);
     }

@@ -24,7 +24,8 @@ class Transfer(unittest.TestCase):
         self.assertEqual(row["title"], "Assistente email AI PizzaOS")
         self.assertEqual(row["criterion"], "Inoltro o escalation all’assistenza umana, deduplica.")
         for value in ["a info@pizzaos.app.invalid", "a info@pizzaos.app-alt", "a altro@example.test",
-                      "Recapito +39 333 000 0000", "Telefono 333-000-0000", "02000000", "02/000000"]:
+                      "Recapito +39 333 000 0000", "Telefono 333-000-0000", "02000000", "02/000000",
+                      "02 / 000000", "02/ 000000", "333\u202f000\u202f0000", "333–000–0000"]:
             self.payload["rows"][-1][3] = value
             with self.assertRaises(ValueError):
                 project(self.payload, self.current)

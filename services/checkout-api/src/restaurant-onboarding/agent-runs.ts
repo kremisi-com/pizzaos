@@ -75,8 +75,10 @@ const sheetTask = task.extend({
   id: z.string().regex(/^T(?:\d{3}|[1-9]\d{3,})$/).refine(id => id !== "T000"),
   priority: z.enum(["P0", "P1", "Futuro"])
 }).refine(item => new Set([item.owner, ...item.collaborators]).size === item.collaborators.length + 1
-  && ![item.title, item.criterion, item.dependencies].some(value =>
-    /@|(?:\d(?:[ ().\u00a0-]*|\/)){7}\d|(?:sk-|Bearer |postgres(?:ql)?:\/\/)\S+|[a-f0-9]{64}/i.test(value)));
+  && ![item.title, item.dependencies, item.id === "T052"
+    ? item.criterion.replaceAll("50 / 200 / 500", "#").replaceAll("500 / 2.500 / 10.000", "#")
+    : item.criterion].some(value =>
+    /@|(?:\d[\s()./\u2010-\u2015-]*){7}\d|(?:sk-|Bearer |postgres(?:ql)?:\/\/)\S+|[a-f0-9]{64}/i.test(value)));
 export const roadmapInput = z.strictObject({
   expected: z.string().regex(/^[a-f0-9]{64}$/),
   modifiedAt: z.iso.datetime({ precision: 3 }),

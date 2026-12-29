@@ -7,9 +7,10 @@ import runpy
 import sys
 
 
-def contains_contact(value):
-    # A slash inside a phone number differs from the spaced separators of plan quotas.
-    return bool(re.search(r"@|(?:[0-9](?:[ ().\u00a0-]*|/)){7}[0-9]", value))
+def contains_contact(value, plan_quotas=False):
+    if plan_quotas:
+        value = value.replace("50 / 200 / 500", "#").replace("500 / 2.500 / 10.000", "#")
+    return bool(re.search(r"@|(?:[0-9][\s()./\u2010-\u2015-]*){7}[0-9]", value))
 
 
 def project(payload, current):
@@ -32,7 +33,8 @@ def project(payload, current):
         if key == "T078":
             title = title.removesuffix(" (agent@pizzaos.app)")
             criterion = criterion.replace("escalation a info@pizzaos.app,", "escalation all’assistenza umana,")
-        if any(contains_contact(field) for field in (key, priority, title, criterion, dependencies, status)):
+        if (contains_contact(criterion, key == "T052")
+                or any(contains_contact(field) for field in (key, priority, title, dependencies, status))):
             raise ValueError()
         if key in known:
             owner, collaborators = known[key]["owner"], known[key]["collaborators"]
