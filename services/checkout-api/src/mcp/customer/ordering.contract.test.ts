@@ -162,7 +162,7 @@ describe.skipIf(!databaseUrl)("Contratto PostgreSQL del carrello assistito", () 
     expect(await second.read(customer.id, storeId, receipt.id)).toBe(missing);
   });
 
-  it("prepara una consegna con il prezzo dei prodotti e senza effetti sull’ordinazione", async () => {
+  it("prepara consegne anche a saldo zero senza creare ordini, pagamenti o riserve", async () => {
     const { first } = await setup();
     const payments = new TestPayments();
     const service = createOrderingService({
@@ -178,7 +178,7 @@ describe.skipIf(!databaseUrl)("Contratto PostgreSQL del carrello assistito", () 
       id: "menu-servizio",
       name: "Menu",
       sections: [{ id: "pizze", name: "Pizze", productIds: ["a", "b", "cent"] }],
-      products: savedStore.products
+      products: savedStore.products.map(product => product.id === "cent" ? { ...product, priceCents: 0 } : product)
     });
     await service.menu.publish(root, storeId, draft.revision, "menu-servizio");
     const catalogBefore = await service.catalog(storeId);
@@ -204,6 +204,12 @@ describe.skipIf(!databaseUrl)("Contratto PostgreSQL del carrello assistito", () 
     const preview = await first.read(customer.id, storeId, receipt.id);
     expect(preview?.cart).toMatchObject({ storeId, mode: "delivery", slotId: "slot" });
     expect(preview?.cart).not.toHaveProperty("address");
+    const free = await assisted.prepare(customer, {
+      ...input, requestId: randomUUID(), lines: [{ productId: "cent", quantity: 1, optionIds: [] }]
+    });
+    expect(free.subtotalCents).toBe(0);
+    expect(new URL(free.url).hostname).toBe(`${orderingSubdomain}.ordering.example.test`);
+    expect(await first.read(customer.id, storeId, free.id)).toMatchObject({ subtotalCents: 0 });
     expect(await service.orders(customer)).toEqual([]);
     expect(payments.creates).toEqual([]);
     expect((await service.catalog(storeId)).slots).toEqual(catalogBefore.slots);
