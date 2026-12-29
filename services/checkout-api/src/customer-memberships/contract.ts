@@ -1,8 +1,10 @@
+import type { CustomerWithdrawals, WithdrawalConfirmation, WithdrawalContract, WithdrawalReceipt } from "@pizzaos/domain";
 import type { CustomerMembership, CustomerMembershipPurchase, CustomerPlan, CustomerPlanInput, IndividualActor } from "@pizzaos/domain";
 import type { OrderingRepository, OrderingState } from "../ordering-contract";
 import type { JobOutcome } from "../jobs/contract";
 
 export interface MembershipProviderState {
+  initialPaymentAbandoned?: boolean;
   reference: string; status: CustomerMembership["status"]; startsAt: string | null; endsAt: string | null;
   cancelAtPeriodEnd: boolean; clientSecret?: string; stripeAccount?: string;
   refundFailed?: boolean;
@@ -17,6 +19,10 @@ export interface MembershipServiceOptions {
   repository: OrderingRepository; provider: MembershipProvider; superadminEmails: string[]; now?: () => Date; id?: () => string;
 }
 export interface CustomerMembershipService {
+  withdrawalStores(actor: IndividualActor | null, assignedStore?: string): Promise<string[]>;
+  withdrawals(actor: IndividualActor | null, storeId: string): Promise<CustomerWithdrawals>;
+  withdraw(actor: IndividualActor | null, storeId: string, membershipId: string, input: WithdrawalConfirmation): Promise<WithdrawalReceipt>;
+  withdrawalNotices(actor: IndividualActor | null, storeId: string): Promise<(WithdrawalReceipt & { customerId: string })[]>;
   plans(actor: IndividualActor | null, storeId: string, admin?: boolean): Promise<CustomerPlan[]>;
   savePlan(actor: IndividualActor | null, storeId: string, input: CustomerPlanInput): Promise<CustomerPlan>;
   publish(actor: IndividualActor | null, storeId: string, planId: string, revision: number): Promise<CustomerPlan>;
@@ -30,6 +36,10 @@ export interface CustomerMembershipService {
 }
 export interface StoredCustomerPlan extends CustomerPlan { storeId: string; creationRequestId?: string; creationInputHash?: string; createdBy?: string; publishedPlan?: CustomerPlan; }
 export interface StoredCustomerMembership {
+  /** A later payment reconciliation may be pending even for a purchased subscription. */
+  contractEstablished?: boolean;
+  previousContracts?: WithdrawalContract[];
+  withdrawal?: WithdrawalReceipt;
   id: string; storeId: string; customerId: string; email: string; plan: CustomerPlan; status: CustomerMembership["status"];
   startsAt: string | null; endsAt: string | null; cancelAtPeriodEnd: boolean; reference: string | null;
   purchaseRequestId: string; cancelRequestId?: string; refundRequestId?: string;

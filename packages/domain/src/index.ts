@@ -47,6 +47,7 @@ export * from "./review-request";
 export * from "./marketing-automations";
 export * from "./customer-classification";
 export * from "./customer-memberships";
+export * from "./customer-withdrawals";
 
 export * from "./sandwich-types";
 export * from "./service-calendar";

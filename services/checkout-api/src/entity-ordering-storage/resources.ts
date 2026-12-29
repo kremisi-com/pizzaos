@@ -23,7 +23,7 @@ export function selectionIsValid(input: OrderingSelection | undefined): asserts 
     "customer-of-month": ["rank", "award"],
     classification: ["read", "write"],
     "store-offers": ["read", "write", "activate"],
-    identity: ["session"], preferences: ["read", "save"], "customer-membership": ["plans", "save-plan", "publish", "current", "purchase", "reconcile", "cancel", "memberships", "refund"], site: ["lookup"], stores: ["catalogs", "boundaries"],
+    identity: ["session", "withdrawal-stores"], preferences: ["read", "save"], "customer-membership": ["plans", "save-plan", "publish", "current", "purchase", "reconcile", "cancel", "memberships", "refund"], site: ["lookup"], stores: ["catalogs", "boundaries"],
     store: ["catalog", "menu-read", "workspace", "save", "save-draft", "remove-draft", "publish", "update-published", "update-suggestions", "ingredient-preview", "ingredient-remove", "access", "image", "image-upload", "invite", "site-visibility", "duplicate"],
     pricing: ["quote", "preflight", "cart-prices"], checkout: ["lookup", "reserve"], order: ["read", "authorize", "notes", "transition", "reconcile", "addition-quote", "addition", "refund"],
     "operational-board": ["read", "setup", "settings", "work", "depart", "reschedule"],

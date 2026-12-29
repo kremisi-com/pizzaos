@@ -37,6 +37,7 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "customer-of-month"; operation: "award"; storeId: string; period: MonthlyEvaluation; customerId?: string }
   | { kind: "classification"; operation: "read" | "write"; storeId: string; targetCustomerId?: string }
   | { kind: "store-offers"; operation: "read" | "write" | "activate"; storeId: string; activationId?: string; groupId?: string; offerAwardList?: true }
+  | { kind: "identity"; operation: "withdrawal-stores"; customerId: string; assignedStore?: string }
   | { kind: "identity"; operation: "session"; superadmin?: boolean }
   | { kind: "preferences"; operation: "read" | "save"; customerId: string }
   | { kind: "customer-membership"; operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund"; storeId: string; customerId?: string }

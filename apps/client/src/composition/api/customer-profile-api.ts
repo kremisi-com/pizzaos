@@ -39,6 +39,9 @@ export function createCustomerEngagementApi(): CustomerEngagementApi {
 export function createCustomerMembershipApi(): CustomerMembershipApi {
   const path = (id: string, resource: string) => `stores/${encodeURIComponent(id)}/${resource}`;
   return {
+    withdrawalStores: () => request("customer-withdrawal-stores"),
+    withdrawals: id => request(path(id, "customer-withdrawals")),
+    withdraw: (id, membershipId, input) => request(path(id, `customer-membership/${encodeURIComponent(membershipId)}/withdraw`), "POST", input),
     plans: id => request(path(id, "customer-plans")), current: id => request(path(id, "customer-membership")),
     purchase: (id, planId, requestId) => request(path(id, "customer-membership/purchase"), "POST", { planId, requestId }),
     reconcile: (id, membershipId) => request(path(id, `customer-membership/${encodeURIComponent(membershipId)}/reconcile`), "POST", {}),

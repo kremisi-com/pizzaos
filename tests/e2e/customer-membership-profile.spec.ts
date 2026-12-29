@@ -54,6 +54,31 @@ test("profilo abbonamento: recupero risposta persa, sconto canonico, disdetta e 
     expect((await list.json() as (CustomerMembership & { customerId: string })[]).filter(item => item.customerId === "alice")).toHaveLength(1);
     await page.reload(); await page.locator("#abbonamento > summary").click();
     await expect(panel.getByText("Attivo", { exact: true })).toBeVisible();
+    await panel.getByRole("button", { name: "Recedere dal contratto qui" }).click();
+    await expect(panel.getByLabel("Nome e cognome")).toHaveValue(/.+/);
+    await panel.getByRole("button", { name: "Indietro", exact: true }).click();
+    const notices = `${base}/stores/roma/customer-withdrawals/admin`;
+    expect(await (await operator.request.get(notices)).json()).toEqual([]);
+    const endpoint = `${base}/stores/roma/customer-membership/${membership.id}/withdraw`;
+    const command = { expectedActorId: "alice", name: "Alice", channel: "profile", confirm: true };
+    for (const data of [{ ...command, confirm: false }, { ...command, customerId: "alice" }, { ...command, channel: null }]) {
+      expect((await page.request.post(endpoint, { headers: { origin }, data })).status()).toBe(400);
+    }
+    await panel.getByRole("button", { name: "Recedere dal contratto qui" }).click();
+    const download = page.waitForEvent("download");
+    await panel.getByRole("button", { name: "Conferma recesso" }).click();
+    await expect(panel.getByText("Dichiarazione di recesso ricevuta", { exact: true })).toBeVisible();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("ricevuta-recesso.txt");
+    const receipt = await (await file.createReadStream()).toArray();
+    const content = Buffer.concat(receipt).toString("utf8");
+    expect(content).toContain(membership.id);
+    expect(content).toContain("dichiaro di recedere");
+    expect(await (await operator.request.get(notices)).json()).toEqual([expect.objectContaining({ text: content, customerId: "alice" })]);
+    expect((await page.request.get(notices)).status()).toBe(403);
+    await page.reload(); await page.locator("#abbonamento > summary").click();
+    await expect(panel.getByRole("link", { name: "Scarica ricevuta di recesso" })).toBeVisible();
+    await expect(panel.getByText("Attivo", { exact: true })).toBeVisible();
     page.once("dialog", dialog => { void dialog.accept(); });
     await panel.getByRole("button", { name: "Disdici rinnovo", exact: true }).click();
     await expect(panel.getByText("Il rinnovo è disattivato.", { exact: true })).toBeVisible();

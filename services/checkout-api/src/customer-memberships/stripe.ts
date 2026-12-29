@@ -54,6 +54,7 @@ export function createStripeMembershipProvider(stripe: StripeMembershipGateway):
     const charge = typeof intent.latest_charge === "object" ? intent.latest_charge : null;
     const start = charge?.created ?? intent.created;
     return { reference: stripeReference(`pi:${intent.id}`, account), status: charge?.refunded ? "refunded" : intent.status === "succeeded" ? "active" : intent.status === "canceled" ? "expired" : "pending",
+      ...(intent.status === "canceled" ? { initialPaymentAbandoned: true } : {}),
       startsAt: intent.status === "succeeded" ? new Date(start * 1000).toISOString() : null,
       endsAt: intent.status === "succeeded" ? addMonths(start, Number(intent.metadata.months)) : null,
       cancelAtPeriodEnd: true, ...(intent.client_secret && intent.status !== "succeeded" && intent.status !== "canceled" ? { clientSecret: intent.client_secret, ...(account ? { stripeAccount: account } : {}) } : {}) };
@@ -64,6 +65,7 @@ export function createStripeMembershipProvider(stripe: StripeMembershipGateway):
     const intent = invoice && typeof invoice.payment_intent === "object" ? invoice.payment_intent : null;
     const active = subscription.status === "active" && invoice?.paid === true;
     return { reference: stripeReference(`sub:${subscription.id}${invoice ? `:${invoice.id}` : ""}`, account), status: active ? "active" : ["canceled", "incomplete_expired"].includes(subscription.status) ? "expired" : ["past_due", "unpaid", "paused"].includes(subscription.status) ? "past_due" : "pending",
+      ...(subscription.status === "incomplete_expired" ? { initialPaymentAbandoned: true } : {}),
       startsAt: active || subscription.status !== "incomplete" ? new Date(subscription.current_period_start * 1000).toISOString() : null,
       endsAt: active || subscription.status !== "incomplete" ? new Date(subscription.current_period_end * 1000).toISOString() : null,
       cancelAtPeriodEnd: subscription.cancel_at_period_end,

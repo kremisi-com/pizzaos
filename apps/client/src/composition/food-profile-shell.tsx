@@ -14,7 +14,7 @@ import { createOrderPushApi } from "./api/order-push-api";
 import { createPhoneVerificationApi } from "./api/phone-verification-api";
 import { PromotionWalletPanel } from "../features/promotions";
 import { RIDER_SIMULATION_LABEL, setRiderSimulation, useRiderSimulation } from "../features/orders";
-import { ProfilePrivacy, ProfileBilling, ProfileCommunications, ProfileCoupons, ProfileMemberships, ProfileMonthlyOffers, ProfileOrderPush, ProfilePersonal, SaveStatus, useProfileEditor } from "../features/customer-profile";
+import { ProfilePrivacy, WithdrawalAccess, ProfileBilling, ProfileCommunications, ProfileCoupons, ProfileMemberships, ProfileMonthlyOffers, ProfileOrderPush, ProfilePersonal, SaveStatus, useProfileEditor } from "../features/customer-profile";
 import { SignOutButton } from "../features/identity/components/sign-in-screen";
 import { readSharedCartStoreId } from "./shared-cart-bootstrap";
 import { usePilotUpdates } from "./use-pilot-updates";
@@ -55,6 +55,7 @@ function AuthenticatedProfile({ actor, session }: { actor: IndividualActor; sess
   const pushApi = useMemo(() => createOrderPushApi(), []);
   const verificationApi = useMemo(() => createPhoneVerificationApi(), []);
   const [stores, setStores] = useState<IndividualStore[]>([]); const [storeId, setStoreId] = useState("");
+  const [catalogRead, setCatalogRead] = useState(false);
   const [storeError, setStoreError] = useState(""); const [retry, setRetry] = useState(0);
   const [refreshVersion, setRefreshVersion] = useState(0); const [wallet, setWallet] = useState<LoyaltyWallet | null>(null);
   const [membership, setMembership] = useState<CustomerMembership | null>(null);
@@ -70,7 +71,8 @@ function AuthenticatedProfile({ actor, session }: { actor: IndividualActor; sess
       if (!active || !Array.isArray(value)) return;
       const requested = new URLSearchParams(window.location.search).get("sede") ?? readSharedCartStoreId();
       setStores(value); setStoreId(current => value.some(store => store.id === current) ? current : value.find(store => store.id === requested)?.id ?? value[0]?.id ?? ""); setStoreError("");
-    }).catch(() => { if (active) setStoreError("Non è stato possibile caricare la pizzeria. Riprova."); });
+    }).catch(() => { if (active) setStoreError("Non è stato possibile caricare la pizzeria. Riprova."); })
+      .finally(() => { if (active) setCatalogRead(true); });
     return () => { active = false; };
   }, [api, retry, refreshVersion]);
   useEffect(() => { const refresh = () => setRefreshVersion(version => version + 1); window.addEventListener("focus", refresh); return () => window.removeEventListener("focus", refresh); }, []);
@@ -101,10 +103,14 @@ function AuthenticatedProfile({ actor, session }: { actor: IndividualActor; sess
         {storePromotionsApi.awards && <ProfileMonthlyOffers key={`offers:${storeId}`} readAwards={storePromotionsApi.awards}
           storeId={storeId} timeZone={selectedStore?.timeZone} refreshVersion={refreshVersion} />}
       </ProfileSection>
-      <ProfileSection id="abbonamento" title="Abbonamento" description="Card mensili, benefici e rinnovo" icon="card">
-        <ProfileMemberships key={storeId} api={membershipApi} storeId={storeId} actorId={actor.id} refreshVersion={refreshVersion}
-          stripeAccount={selectedStore?.checkoutCard ?? undefined} acceptingCards={selectedStore?.acceptingCards} onMembership={setMembership} />
-      </ProfileSection>
+    </>}
+    {catalogRead && <ProfileSection id="abbonamento" title="Abbonamento" description="Card mensili, benefici, rinnovo e recesso" icon="card">
+        {storeId && <ProfileMemberships key={storeId} api={membershipApi} storeId={storeId} actorId={actor.id} refreshVersion={refreshVersion}
+          stripeAccount={selectedStore?.checkoutCard ?? undefined} acceptingCards={selectedStore?.acceptingCards} onMembership={setMembership} />}
+        <WithdrawalAccess api={membershipApi} actorId={actor.id} stores={stores} selectedId={storeId}
+          refreshVersion={refreshVersion} purchaseId={membership?.status === "pending" ? undefined : membership?.id} />
+      </ProfileSection>}
+    {storeId && <>
       <ProfileSection id="comunicazioni" title="Notifiche e comunicazioni" icon="bell">
         <ProfileOrderPush key={`push:${storeId}`} api={pushApi} storeId={storeId} />
         <ProfileCommunications createMarketingPush={createOrderPushApi} customerId={actor.id} storeName={storeName} key={`marketing:${storeId}`} api={engagementApi} storeId={storeId} refreshVersion={refreshVersion} onPending={setCommunicationsPending} />

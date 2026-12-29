@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { CustomerPlanInput, IndividualActor } from "@pizzaos/domain";
+import type { CustomerPlanInput, IndividualActor, WithdrawalConfirmation } from "@pizzaos/domain";
+import { assignedWithdrawalStore } from "../ordering-sites";
 import { OrderingError } from "../ordering-service";
 import type { CustomerMembershipService } from "./contract";
 
@@ -20,6 +21,13 @@ export function registerCustomerMembershipRoutes(app: FastifyInstance, options: 
     };
     type Store = { id: string }; type Member = Store & { membershipId: string }; type Plan = Store & { planId: string };
     const base = "/v1/pilot/stores/:id"; const service = options.memberships;
+    routes.get("/v1/pilot/customer-withdrawal-stores", async request =>
+      service.withdrawalStores(await options.authenticate(request), assignedWithdrawalStore(request)));
+    routes.get<{ Params: Store }>(`${base}/customer-withdrawals`, async request => service.withdrawals(await options.authenticate(request), request.params.id));
+    routes.get<{ Params: Store }>(`${base}/customer-withdrawals/admin`, async request => service.withdrawalNotices(await options.authenticate(request), request.params.id));
+    routes.post<{ Params: Member }>(`${base}/customer-membership/:membershipId/withdraw`, async request =>
+      service.withdraw(await options.authenticate(request), request.params.id, request.params.membershipId,
+        body<WithdrawalConfirmation>(request, ["expectedActorId", "name", "channel", "confirm"])));
     routes.get<{ Params: Store }>(`${base}/customer-plans`, async request => service.plans(await options.authenticate(request), request.params.id));
     routes.get<{ Params: Store }>(`${base}/customer-plans/admin`, async request => service.plans(await options.authenticate(request), request.params.id, true));
     routes.put<{ Params: Store; Body: CustomerPlanInput }>(`${base}/customer-plans/admin`, async request => service.savePlan(await options.authenticate(request), request.params.id, request.body));

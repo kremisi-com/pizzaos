@@ -192,6 +192,11 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     }
   }
   if (selection.kind === "preferences") await loadMap("foodPreferences", selection.customerId);
+  else if (selection.kind === "identity" && selection.operation === "withdrawal-stores") {
+    if (!reading || !selection.customerId) throw orderingSelectionError();
+    if (selection.assignedStore) await loadMap("customerMemberships", customerMembershipKey(selection.customerId, selection.assignedStore));
+    else await loadRows("ordering-customerMemberships", "customer_id=$2", [selection.customerId]);
+  }
   else if (selection.kind === "identity") {
     if (selection.superadmin && reading) await projectStores(["id", "siteVisibility"]);
     else if (selection.superadmin) await loadRows("ordering-stores");

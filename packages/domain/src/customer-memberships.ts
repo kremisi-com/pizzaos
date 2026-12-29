@@ -1,3 +1,5 @@
+import type { CustomerWithdrawalApi, StoreWithdrawalApi } from "./customer-withdrawals";
+
 export interface CustomerPlan {
   id: string; revision: number; name: string; priceCents: number; months: number; recurring: boolean;
   kind: "percent" | "fixed"; value: number; productIds: string[]; orderLimit: number | null; published: boolean;
@@ -10,14 +12,15 @@ export interface CustomerMembership {
   refundFailed?: boolean;
 }
 export interface CustomerMembershipPurchase { membership: CustomerMembership; clientSecret?: string; stripeAccount?: string; }
-export interface CustomerMembershipApi {
+export interface CustomerMembershipApi extends CustomerWithdrawalApi {
+  withdrawalStores(): Promise<string[]>;
   plans(storeId: string): Promise<CustomerPlan[]>;
   current(storeId: string): Promise<CustomerMembership | null>;
   purchase(storeId: string, planId: string, requestId: string): Promise<CustomerMembershipPurchase>;
   reconcile(storeId: string, membershipId: string): Promise<CustomerMembershipPurchase>;
   cancelRenewal(storeId: string, membershipId: string, requestId: string): Promise<CustomerMembership>;
 }
-export interface CustomerPlansAdminApi {
+export interface CustomerPlansAdminApi extends StoreWithdrawalApi {
   plans(storeId: string): Promise<CustomerPlan[]>;
   savePlan(storeId: string, input: CustomerPlanInput): Promise<CustomerPlan>;
   publish(storeId: string, planId: string, revision: number): Promise<CustomerPlan>;

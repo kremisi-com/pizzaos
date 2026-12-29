@@ -3,13 +3,14 @@
 import type { CustomerDirectoryEntry, CustomerMembership, CustomerPlansAdminApi } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
 import { useAdminToast } from "../notifications";
+import { WithdrawalNotices } from "./withdrawal-notices";
 import { failureMessage } from "./draft";
 import styles from "./customer-marketing.module.css";
 
 const currency = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 const statuses = { pending: "Pagamento da completare", active: "Attivo", past_due: "Rinnovo da pagare", expired: "Scaduto", refunded: "Rimborsato" };
-export function CustomerMembershipsPanel({ api, storeId, memberships, customers, onUpdated }: {
-  api: CustomerPlansAdminApi; storeId: string; memberships: (CustomerMembership & { customerId: string })[];
+export function CustomerMembershipsPanel({ api, storeId, memberships, customers, onUpdated, refreshVersion }: {
+  api: CustomerPlansAdminApi; refreshVersion: number; storeId: string; memberships: (CustomerMembership & { customerId: string })[];
   customers: CustomerDirectoryEntry[]; onUpdated(value: CustomerMembership & { customerId: string }): void;
 }) {
   const [busy, setBusy] = useState(""); const [error, setError] = useState(""); const [notice, setNotice] = useState("");
@@ -37,6 +38,7 @@ export function CustomerMembershipsPanel({ api, storeId, memberships, customers,
     finally { if (mounted.current) setBusy(""); }
   }
   return <section className={styles.card} aria-label="Piani acquistati"><h3>Piani acquistati</h3>
+    <WithdrawalNotices refreshVersion={refreshVersion} key={storeId} api={api} storeId={storeId} />
     {!memberships.length ? <p>Nessun piano acquistato nella sede.</p> : <div className={styles.table}><table><thead><tr><th>Cliente e piano</th><th>Stato</th><th>Periodo</th><th>Utilizzi</th><th>Azioni</th></tr></thead><tbody>{memberships.map(membership => <tr key={membership.id}>
       <td>{customers.find(customer => customer.id === membership.customerId)?.name ?? membership.customerId}<br />{membership.plan.name}
         <p className={styles.small}>{membership.plan.recurring ? "Abbonamento" : "Card prepagata"} · Prezzo del periodo {currency.format(membership.plan.priceCents / 100)} · {membership.plan.months} {membership.plan.months === 1 ? "mese" : "mesi"}</p>

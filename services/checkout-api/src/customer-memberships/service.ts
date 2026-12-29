@@ -4,6 +4,7 @@ import type { OrderingSelection } from "../ordering-selection";
 import { OrderingError } from "../ordering-service";
 import { readOrdering } from "../ordering-read";
 import { requireRestaurantOrderAccess } from "../restaurant-order-access";
+import { recordWithdrawal, withdrawalContracts } from "./withdrawals";
 import { customerMembershipKey, membershipView } from "./benefits";
 import type { CustomerMembershipService, MembershipOrderingState, MembershipProviderState, MembershipServiceOptions, StoredCustomerMembership, StoredCustomerPlan } from "./contract";
 
@@ -53,6 +54,9 @@ export function createCustomerMembershipService(options: MembershipServiceOption
       const current = member(state, customerId, storeId, membershipId);
       if (current.cancelRequestId !== observed.cancelRequestId || current.refundRequestId !== observed.refundRequestId) return { membership: membershipView(current, now()) };
       if (current.status !== "refunded" && !(current.startsAt && remote.startsAt && Date.parse(current.startsAt) > Date.parse(remote.startsAt))) {
+        // A later invoice can be pending. Preserve evidence of a prior purchase through provider transitions.
+        const established = current.contractEstablished ?? current.status !== "pending";
+        current.contractEstablished = established || (remote.status !== "pending" && !remote.initialPaymentAbandoned);
         current.reference = remote.reference; current.status = remote.status; current.startsAt = remote.startsAt; current.endsAt = remote.endsAt;
         current.cancelAtPeriodEnd = remote.cancelAtPeriodEnd;
         if (remote.refundFailed !== undefined || remote.status === "refunded") current.refundFailed = remote.status === "refunded" ? false : remote.refundFailed;
@@ -69,6 +73,39 @@ export function createCustomerMembershipService(options: MembershipServiceOption
     return apply(current.customerId, current.storeId, current.id, remote, current);
   }
   const service: CustomerMembershipService = {
+    withdrawalStores: async (input, assignedStore) => {
+      const user = actor(input);
+      return readOrdering(options.repository, state => Object.values((state as MembershipOrderingState).customerMemberships ?? {})
+        .filter(item => item.customerId === user.id && (assignedStore === undefined || item.storeId === assignedStore)
+          && withdrawalContracts(item).length > 0)
+        .map(item => item.storeId),
+      { kind: "identity", operation: "withdrawal-stores", customerId: user.id, actorId: user.id, assignedStore });
+    },
+    withdrawals: async (input, storeId) => {
+      const user = actor(input);
+      return readOrdering(options.repository, state => {
+        identity(storeId);
+        const current = (state as MembershipOrderingState).customerMemberships?.[customerMembershipKey(user.id, storeId)];
+        const contracts = current?.customerId === user.id && current.storeId === storeId ? withdrawalContracts(current) : [];
+        return { actorId: user.id, name: user.name, storeId, storeName: contracts.length ? store(state, storeId).name : "", contracts: structuredClone(contracts) };
+      }, selection(storeId, "current", user));
+    },
+    withdraw: async (input, storeId, membershipId, command) => {
+      const user = actor(input);
+      identity(membershipId);
+      return options.repository.transact(state => {
+        const current = member(state, user.id, storeId);
+        if (current.customerId !== user.id || current.storeId !== storeId) return fail("not_found", "Contratto non trovato.");
+        return recordWithdrawal(current, store(state, storeId).name, membershipId, command, now);
+      }, selection(storeId, "current", user));
+    },
+    withdrawalNotices: (user, storeId) => readOrdering(options.repository, state => {
+      operator(state, user, storeId);
+      return Object.values((state as MembershipOrderingState).customerMemberships ?? {})
+        .filter(item => item.storeId === storeId)
+        .flatMap(item => withdrawalContracts(item).flatMap(({ receipt }) => receipt ? [{ ...receipt, customerId: item.customerId }] : []))
+        .sort((a, b) => b.transmittedAt.localeCompare(a.transmittedAt));
+    }, selection(storeId, "memberships", user)),
     plans: (user, storeId, admin = false) => readOrdering(options.repository, state => { store(state, storeId); if (admin) operator(state, user, storeId); return Object.values((state as MembershipOrderingState).customerPlans ?? {}).filter(plan => plan.storeId === storeId && (admin || plan.published || plan.publishedPlan)).map(plan => !admin && plan.publishedPlan ? structuredClone(plan.publishedPlan) : viewPlan(plan)); }, selection(storeId, "plans", user)),
     savePlan: (user, storeId, input) => options.repository.transact(state => {
       operator(state, user, storeId); validate(input); const typed = state as MembershipOrderingState; const catalog = store(state, storeId);
@@ -106,6 +143,7 @@ export function createCustomerMembershipService(options: MembershipServiceOption
         const plan = typed.customerPlans?.[planId]; if (!plan || plan.storeId !== storeId || !plan.published && !plan.publishedPlan) return fail("not_found", "Piano non disponibile.");
         const stripeAccount = requireRestaurantOrderAccess(state, storeId, "card");
         const next: StoredCustomerMembership = { id: id(), storeId, customerId: user.id, email: user.email, plan: structuredClone(plan.publishedPlan ?? viewPlan(plan)), status: "pending", startsAt: null, endsAt: null, cancelAtPeriodEnd: false, reference: null, purchaseRequestId: requestId, uses: {}, ...(stripeAccount ? { stripeAccount } : {}) };
+        if (existing) next.previousContracts = withdrawalContracts(existing).map(item => ({ ...item, previous: true }));
         identity(next.id); records[key] = next; return structuredClone(next);
       }, selection(storeId, "purchase", user));
       try { return await recover(current); } catch (error) { if (error instanceof OrderingError) throw error; return fail("payment_unresolved", "L'esito dell'acquisto è da verificare. Riprova per recuperare lo stesso pagamento."); }

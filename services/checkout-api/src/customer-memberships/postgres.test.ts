@@ -49,6 +49,20 @@ afterAll(async () => {
   await admin.end();
 }, 10000);
 describe("piani nel writer canonico PostgreSQL, due pool indipendenti", () => {
+  it("serializza la conferma del recesso tra pool e conserva la ricevuta nel riacquisto", async () => {
+    const f = await setup();
+    const { membership } = await f.a.memberships.purchase(customer, "store-a", f.plan.id, "purchase");
+    const command = { expectedActorId: customer.id, name: customer.name, channel: "profile", confirm: true } as const;
+    expect(await f.b.memberships.withdrawalStores(customer)).toEqual(["store-a"]);
+    expect(await f.b.memberships.withdrawalStores(otherCustomer)).toEqual([]);
+    const receipts = await Promise.all([f.a, f.b].map(({ memberships }) =>
+      memberships.withdraw(customer, "store-a", membership.id, command)));
+    expect(receipts[0]).toEqual(receipts[1]);
+    expect(await f.b.memberships.withdrawalNotices(operator, "store-a")).toEqual([{ ...receipts[0], customerId: customer.id }]);
+    await f.b.memberships.refund(operator, "store-a", membership.id, "refund-first");
+    await f.a.memberships.purchase(customer, "store-a", f.plan.id, "purchase-second");
+    expect((await f.b.memberships.withdrawals(customer, "store-a")).contracts.map(item => item.receipt)).toEqual([null, receipts[0]]);
+  });
   it("persiste il piano e serializza l'ultimo utilizzo nella transazione dell'ordine", async () => {
     const f = await setup(); await f.a.memberships.purchase(customer, "store-a", f.plan.id, "purchase");
     expect((await f.b.memberships.current(customer, "store-a"))?.status).toBe("active");

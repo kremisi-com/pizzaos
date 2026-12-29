@@ -25,6 +25,7 @@ function fixture(verificationEnabled = false) {
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input); const method = init?.method ?? "GET";
     if (url === `${base}/session`) return reply({ actor: state.guest ? null : { id: "alice", name: state.profile.name, email: state.profile.email }, superadmin: false, storeIds: [] });
+    if (url === `${base}/customer-withdrawal-stores`) return reply([]);
     if (url === `${base}/stores`) return reply([{ id: "store-a", name: "Sede A" }, { id: "store-b", name: "Sede B" }]);
     if (url === `${base}/phone-verifications` && method === "POST") {
       const request = JSON.parse(String(init?.body)) as PhoneVerificationStart;
@@ -78,6 +79,7 @@ function fixture(verificationEnabled = false) {
       return reply({ ...current });
     }
     if (url.endsWith("/customer-plans")) return reply([]);
+    if (url.endsWith("/customer-withdrawals")) return reply({ actorId: "alice", storeId: url.split("/").at(-2), name: "Alice", contracts: [] });
     if (url.endsWith("/customer-membership")) return reply(null);
     if (url.includes("/push?")) return reply({ enabled: false, publicKey: null, subscribed: false });
     throw new Error(`Unexpected request: ${method} ${url}`);

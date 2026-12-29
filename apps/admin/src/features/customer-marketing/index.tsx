@@ -131,7 +131,7 @@ function CustomerMarketingStorePanel({ api, plansApi, promotionsApi, offersApi, 
       {resources.plans && <div className={styles.grid}><ul className={styles.list}>{resources.plans.map(plan => <li key={plan.id}><button type="button" className={styles.secondary} onClick={() => { if (confirmNavigation()) setPlanId(plan.id); }}>{plan.name}</button><p className={styles.small}>{plan.published ? "Pubblicato" : "Bozza"} · {(plan.priceCents / 100).toLocaleString("it-IT", { style: "currency", currency: "EUR" })} · {plan.months} mesi</p></li>)}{!resources.plans.length && <li>Nessun piano configurato.</li>}</ul>
         {planId && <CustomerPlanEditor key={planId} api={plansApi} storeId={storeId} initial={resources.plans.find(plan => plan.id === planId) ?? null} products={products} onSaved={savedPlan} />}
       </div>}
-      {resources.memberships && <CustomerMembershipsPanel api={plansApi} storeId={storeId} memberships={resources.memberships} customers={customers} onUpdated={value => {
+      {resources.memberships && <CustomerMembershipsPanel refreshVersion={refreshVersion} api={plansApi} storeId={storeId} memberships={resources.memberships} customers={customers} onUpdated={value => {
         epoch.current++; setLoading(false); setResources(current => ({ ...current, memberships: current.memberships?.map(membership => membership.id === value.id ? value : membership) ?? null }));
       }} />}
     </section>

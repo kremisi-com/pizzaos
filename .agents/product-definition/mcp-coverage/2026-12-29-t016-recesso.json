@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Recesso online per card e abbonamenti",
+      "reason": "Il cliente conferma personalmente nel profilo e riceve il documento. La sede consulta gli avvisi nel pannello autorizzato. Nessuna delega a strumenti MCP.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/api/customer-marketing-api.ts",
+          "digest": "d1b59dc88ad9914d1668a29d8a45b4ae0171ebd636ccd5df5c9c88e2169902b4"
+        },
+        {
+          "path": "apps/admin/src/features/customer-marketing/index.tsx",
+          "digest": "784fbfeb10cf1df3ca0976d7aa3036715339c1b2eb13b2ceb5bfd44aa86f8d8a"
+        },
+        {
+          "path": "apps/admin/src/features/customer-marketing/memberships-panel.tsx",
+          "digest": "3bfb3499d76cd7bd6f671188f8cfd8bf82491a95bba2a0f99de5ff1900c8c28d"
+        },
+        {
+          "path": "apps/admin/src/features/customer-marketing/withdrawal-notices.tsx",
+          "digest": "88c3da9f3ce831f1e4311503861074df75e0f96cf9b79cdb10042b37aa6debd8"
+        },
+        {
+          "path": "apps/client/src/composition/api/customer-profile-api.ts",
+          "digest": "ea392b69bb48c61faedb60f9dc0316f71379e21eda5c3168b8bc0f3187caa2d6"
+        },
+        {
+          "path": "apps/client/src/composition/food-profile-shell.tsx",
+          "digest": "d4fbe00d28eb70fa4776eed9c9ee38aae0b0de2b2e9b87938e79974caed1c391"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/index.ts",
+          "digest": "e4eae7f57b1bbd14db3594f117ec43fc317ae67f87d995a714627c09ae7a393f"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/withdrawals.tsx",
+          "digest": "44c03ee4bea127f41b6eb1a88e8c72eb7ab36c338be441db1c681fe33dd26657"
+        },
+        {
+          "path": "packages/domain/src/customer-memberships.ts",
+          "digest": "6ab1ec8e1a5e7ac49695f19408a64e7ab0363067e6aab05eeb6bc8df14410cc0"
+        },
+        {
+          "path": "packages/domain/src/customer-withdrawals.ts",
+          "digest": "4b12e6d396613536f1ca58fe2091901899cbdc7b3a0a7e76f0fc377644d044e5"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "ea381ab16769424f1748294d3efba5070a3bf34a089d9cf53ac22750f54b5003"
+        },
+        {
+          "path": "services/checkout-api/src/customer-memberships/contract.ts",
+          "digest": "7d99f3d9904ee4882ddb1c89dd5f94eb1e88dd39d1394ff88d14bbff251068cc"
+        },
+        {
+          "path": "services/checkout-api/src/customer-memberships/http.ts",
+          "digest": "689becf6aea327bb9dba6729d59227d333ada7ef34c1fc54a6a07a46058fb421"
+        },
+        {
+          "path": "services/checkout-api/src/customer-memberships/service.ts",
+          "digest": "087b2e21c85f9892e330256fdb58ccf11bfd986db1601784253b5a5c917fa57d"
+        },
+        {
+          "path": "services/checkout-api/src/customer-memberships/stripe.ts",
+          "digest": "f6b57bccb2610cbda153a93b8c6e61d990912a9331d907c973041d6807360d31"
+        },
+        {
+          "path": "services/checkout-api/src/customer-memberships/withdrawals.ts",
+          "digest": "9a2e07bf806f274509bbad97114e45ff049f292a2d851b70ed6daf339f396bc2"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "e877f70945b363e503a8a4e6e8ee333cef83966d79afee6610bf22b2cea6bfca"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "ec2f95a6c11a3b67bac5fbfb66f2f940c0a3016376531081ca77ec20c66c5221"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "4f112979effad24a5207f43a14388e7c99c65d5bf6d49d6b6d9fb8e5b2cf6699"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-sites.ts",
+          "digest": "e0732fffd06f44140bd8ee74aaa2fe7a3999e5043d1bba9a1e341aa746dc49c2"
+        }
+      ]
+    }
+  ]
+}

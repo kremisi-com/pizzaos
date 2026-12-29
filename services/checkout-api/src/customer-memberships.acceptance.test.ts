@@ -1,9 +1,11 @@
 // @vitest-environment node
 // Independent acceptance tests: approved requirements/public contracts only.
+import Fastify from "fastify";
+import { authorizeOrderingSiteRoute } from "./ordering-sites";
 import { describe, expect, it, vi } from "vitest";
 import type { CustomerPlanInput, IndividualActor } from "@pizzaos/domain";
 import type { OrderingRepository, OrderingState } from "./ordering-contract";
-import { createCustomerMembershipService, type MembershipProvider, type MembershipProviderState } from "./customer-memberships";
+import { createCustomerMembershipService, registerCustomerMembershipRoutes, type MembershipProvider, type MembershipProviderState } from "./customer-memberships";
 
 const alice: IndividualActor = { id: "alice", name: "Alice", email: "alice@example.test" };
 const bob: IndividualActor = { id: "bob", name: "Bob", email: "bob@example.test" };
@@ -40,8 +42,126 @@ function fixture() {
   const service = createCustomerMembershipService({ repository, provider, superadminEmails: [], now: () => new Date("2026-12-04T12:00:00Z"), id: () => `generated-${++serial}` });
   async function published(input: CustomerPlanInput = offer) { const draft = await service.savePlan(admin, "store-a", input); return service.publish(admin, "store-a", draft.id, draft.revision); }
   function activate() { remote = { reference: "provider-1", status: "active", startsAt: "2026-12-04T12:00:00Z", endsAt: "2027-01-04T12:00:00Z", cancelAtPeriodEnd: false }; }
-  return { service, provider, published, activate, dump: () => structuredClone(state), setRemote: (value: MembershipProviderState) => { remote = value; }, loseCreateResponse: () => { createUncertain = true; } };
+  return { repository, service, provider, published, activate, dump: () => structuredClone(state), setRemote: (value: MembershipProviderState) => { remote = value; }, loseCreateResponse: () => { createUncertain = true; } };
 }
+
+describe("recesso online", () => {
+  const command = { expectedActorId: alice.id, name: alice.name, channel: "profile", confirm: true } as const;
+  it("limita l’elenco al sottodominio anche a catalogo nascosto e respinge origine diversa", async () => {
+    const f = fixture();
+    f.activate();
+    const plan = await f.published();
+    const { membership } = await f.service.purchase(alice, "store-a", plan.id, "purchase");
+    const app = Fastify();
+    const origin = "https://store-a.example.test";
+    app.addHook("preHandler", async request => {
+      const storeId = request.headers["x-pizzaos-origin"] === origin ? "store-a" : "store-b";
+      await authorizeOrderingSiteRoute(request, { storeId, name: storeId, hidden: true },
+        { repository: f.repository, origins: [], domain: "example.test" }, async () => alice.id);
+    });
+    registerCustomerMembershipRoutes(app, { memberships: f.service, authenticate: async () => alice });
+    try {
+      const list = "/v1/pilot/customer-withdrawal-stores";
+      const headers = { origin, "x-pizzaos-origin": origin };
+      expect((await app.inject({ url: list, headers })).json()).toEqual(["store-a"]);
+      const other = { "x-pizzaos-origin": "https://store-b.example.test" };
+      expect((await app.inject({ url: list, headers: other })).json()).toEqual([]);
+      const path = "/v1/pilot/stores/store-a";
+      expect((await app.inject({ url: path + "/customer-withdrawals", headers: other })).statusCode).toBe(404);
+      expect((await app.inject({ url: path + "/customer-withdrawals/admin", headers })).statusCode).toBe(404);
+      const url = path + "/customer-membership/" + membership.id + "/withdraw";
+      expect((await app.inject({ url, method: "POST", headers: { ...headers, origin: other["x-pizzaos-origin"] }, payload: command })).statusCode).toBe(403);
+      expect((await app.inject({ url, method: "POST", headers, payload: { ...command, name: null } })).statusCode).toBe(400);
+      expect((await app.inject({ url, method: "POST", headers, payload: command })).statusCode).toBe(200);
+    } finally { await app.close(); }
+  });
+
+  it.each([false, true])("una ricevuta stabile, senza effetti economici, rinnovo %s", async recurring => {
+    const f = fixture();
+    const plan = await f.published({ ...offer, recurring });
+    f.activate();
+    const { membership } = await f.service.purchase(alice, "store-a", plan.id, "purchase");
+    if (recurring) await f.service.cancelRenewal(alice, "store-a", membership.id, "cancel-first");
+    const before = await f.service.current(alice, "store-a");
+    const cancelCalls = vi.mocked(f.provider.cancel).mock.calls.length;
+    const submit = () => f.service.withdraw(alice, "store-a", membership.id, command);
+    const [first, second] = await Promise.all([submit(), submit()]);
+    expect(first).toEqual(second);
+    expect(first.transmittedAt).toBe("2026-12-04T12:00:00.000Z");
+    for (const field of [alice.name, "dichiaro di recedere", membership.id, "Sede A", plan.name, first.transmittedAt]) expect(first.text).toContain(field);
+    expect(first.text).not.toContain("provider-1");
+    expect(await f.service.withdrawalNotices(admin, "store-a")).toEqual([{ ...first, customerId: alice.id }]);
+    expect((await f.service.withdrawals({ ...alice, name: "Nuovo nome" }, "store-a")).contracts[0]?.receipt).toEqual(first);
+    await expect(f.service.withdraw(alice, "store-a", membership.id, { ...command, name: "Altro" })).rejects.toMatchObject({ code: "idempotency_conflict" });
+    expect(await f.service.current(alice, "store-a")).toEqual(before);
+    expect(f.provider.cancel).toHaveBeenCalledTimes(cancelCalls);
+    expect(f.provider.refund).not.toHaveBeenCalled();
+    f.setRemote({ reference: "provider-1", status: "refunded", startsAt: null, endsAt: null, cancelAtPeriodEnd: true });
+    await f.service.refund(admin, "store-a", membership.id, "refund");
+    f.activate();
+    const next = await f.service.purchase(alice, "store-a", plan.id, "again");
+    expect(next.membership.id).not.toBe(membership.id);
+    expect(await submit()).toEqual(first);
+    const { contracts } = await f.service.withdrawals(alice, "store-a");
+    expect(contracts.map(item => item.receipt)).toEqual([null, first]);
+    expect(contracts.map(item => item.previous)).toEqual([false, true]);
+    expect(await f.service.withdrawalNotices(admin, "store-a")).toHaveLength(1);
+  });
+
+  it.each([false, true])("non archivia pagamenti iniziali abbandonati, rinnovo %s", async recurring => {
+    const f = fixture();
+    const plan = await f.published({ ...offer, recurring });
+    const first = await f.service.purchase(alice, "store-a", plan.id, "attempt");
+    f.setRemote({ reference: "provider-1", status: "expired", startsAt: recurring ? "2026-12-04T12:00:00Z" : null,
+      endsAt: recurring ? "2027-01-04T12:00:00Z" : null, cancelAtPeriodEnd: true, initialPaymentAbandoned: true });
+    await f.service.reconcile(alice, "store-a", first.membership.id);
+    expect((await f.service.withdrawals(alice, "store-a")).contracts).toEqual([]);
+    f.activate();
+    await f.service.purchase(alice, "store-a", plan.id, "paid");
+    await expect(f.service.withdraw(alice, "store-a", first.membership.id, command)).rejects.toMatchObject({ code: "not_found" });
+    expect((await f.service.withdrawals(alice, "store-a")).contracts).toHaveLength(1);
+  });
+
+  it("un successivo pending non oscura il contratto acquisito né la dichiarazione", async () => {
+    const f = fixture();
+    f.activate();
+    const plan = await f.published();
+    const { membership: { id } } = await f.service.purchase(alice, "store-a", plan.id, "purchase");
+    f.setRemote({ reference: "provider-1", status: "pending", startsAt: null, endsAt: null, cancelAtPeriodEnd: false });
+    await f.service.reconcile(alice, "store-a", id);
+    const receipt = await f.service.withdraw(alice, "store-a", id, command);
+    await f.service.reconcile(alice, "store-a", id);
+    expect(await f.service.withdraw(alice, "store-a", id, command)).toEqual(receipt);
+    expect((await f.service.withdrawals(alice, "store-a")).contracts[0]?.receipt).toEqual(receipt);
+    expect(await f.service.withdrawalNotices(admin, "store-a")).toEqual([{ ...receipt, customerId: alice.id }]);
+  });
+
+  it("esclude il pending iniziale, conserva i contratti scaduti e isola account, sede e operatore", async () => {
+    const f = fixture();
+    const plan = await f.published();
+    const { membership: { id } } = await f.service.purchase(alice, "store-a", plan.id, "purchase");
+    await expect(f.service.withdraw(alice, "store-a", id, command)).rejects.toMatchObject({ code: "not_found" });
+    f.setRemote({ reference: "provider-1", status: "expired", startsAt: "2025-01-01T12:00:00Z", endsAt: "2025-02-01T12:00:00Z", cancelAtPeriodEnd: true });
+    await f.service.reconcile(alice, "store-a", id);
+    await expect(f.service.withdraw(null, "store-a", id, command)).rejects.toMatchObject({ code: "unauthorized" });
+    await expect(f.service.withdraw(bob, "store-a", id, command)).rejects.toMatchObject({ code: "not_found" });
+    await expect(f.service.withdraw(alice, "store-b", id, command)).rejects.toMatchObject({ code: "not_found" });
+    await expect(f.service.withdraw(alice, "store-a", id, { ...command, expectedActorId: bob.id })).rejects.toMatchObject({ code: "forbidden" });
+    for (const name of ["", " ", "nome\nora", "a".repeat(151)]) {
+      await expect(f.service.withdraw(alice, "store-a", id, { ...command, name })).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    expect(await f.service.withdrawalNotices(admin, "store-a")).toEqual([]);
+    await f.service.purchase(alice, "store-a", plan.id, "next");
+    await f.service.withdraw(alice, "store-a", id, command);
+    expect(await f.service.withdrawalStores(alice)).toEqual(["store-a"]);
+    expect(await f.service.withdrawalStores(alice, "store-b")).toEqual([]);
+    expect(await f.service.withdrawalStores(bob)).toEqual([]);
+    expect(await f.service.withdrawals(bob, "store-a")).toMatchObject({ contracts: [], storeName: "" });
+    expect((await f.service.withdrawals(alice, "store-b")).contracts).toEqual([]);
+    await expect(f.service.withdrawalNotices(alice, "store-a")).rejects.toMatchObject({ code: "forbidden" });
+    await expect(f.service.withdrawalNotices(admin, "store-b")).rejects.toMatchObject({ code: "forbidden" });
+  });
+});
 
 describe("piani cliente: contratto indipendente", () => {
   it("mantiene private le bozze e pubblica solo con permesso e revisione corrente", async () => {

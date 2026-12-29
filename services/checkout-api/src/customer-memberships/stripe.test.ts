@@ -37,6 +37,15 @@ describe("adapter Stripe piani, senza rete", () => {
     expect(await provider.read(first.reference)).toMatchObject({ status: "active", startsAt: "2027-01-31T12:00:00.000Z", endsAt: "2027-02-28T12:00:00.000Z" });
     expect(await provider.read(first.reference)).not.toHaveProperty("clientSecret");
   });
+  it("identifica i tentativi iniziali mai perfezionati per card e abbonamenti", async () => {
+    const stripe = client();
+    vi.spyOn(stripe.paymentIntents, "retrieve").mockResolvedValue(intent("canceled"));
+    vi.spyOn(stripe.subscriptions, "retrieve").mockResolvedValue({ ...subscription(), status: "incomplete_expired" });
+    const provider = createStripeMembershipProvider(stripe);
+    for (const reference of ["pi:pi_membership", "sub:sub_membership:in_initial"]) {
+      expect(await provider.read(reference)).toMatchObject({ status: "expired", initialPaymentAbandoned: true });
+    }
+  });
   it("congela il prezzo ricorrente e prepara un PaymentIntent confermabile con Stripe Elements", async () => {
     const stripe = client();
     vi.spyOn(stripe.customers, "create").mockResolvedValue({ id: "cus_membership" });
