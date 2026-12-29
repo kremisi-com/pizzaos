@@ -22,7 +22,7 @@ import { agentRun } from "./agent-runs";
 import { canReadAgents, readAgentReports } from "./agent-reports";
 import { readPlatformAiUsage } from "../ai-usage";
 import { lockedPublishedSite, readPublishedSite, recordSiteRegistration } from "../site-cms";
-import { changeCommercial, commercialStatus, newTerms, restaurantOffer, trialLocation } from "./commercial";
+import { changeCommercial, commercialStatus, newTerms, registrationDetails, restaurantOffer, trialLocation } from "./commercial";
 import { createRestaurantBilling, growPlan } from "./billing";
 import { createRestaurantBillingProfile } from "./billing-profile";
 import { billingStatus } from "./billing-state";
@@ -58,17 +58,6 @@ function rangeOf(range: { from?: string; to?: string }, now: Date) {
   const to = range.to ?? today;
   if (!valid(from) || !valid(to) || from > to) throw new OrderingError("invalid_input", "Periodo non valido.");
   return { from, to };
-}
-
-function registrationDetails(input: RestaurantRegistrationInput): RestaurantRegistrationInput {
-  const details = {
-    firstName: input.firstName.trim(), lastName: input.lastName.trim(), phone: input.phone.trim(),
-    restaurantName: input.restaurantName.trim(), address: input.address.trim()
-  };
-  if (Object.values(details).some(value => !value || [...value].some(character => character.charCodeAt(0) < 32))
-    || !/^\+?[\d ().-]{6,32}$/.test(details.phone)
-    || details.phone.replace(/\D/g, "").length < 6) throw new OrderingError("invalid_input", "Controlla i dati della pizzeria e il numero di telefono.");
-  return details;
 }
 
 export function createRestaurantOnboarding(options: {
@@ -170,7 +159,7 @@ export function createRestaurantOnboarding(options: {
         const found = await registrationBy(connection, "id", trialId);
         return found?.owner_id === actor.id && found.commercial ? found : undefined;
       }) : (await pool.query<RegistrationRow>(`SELECT * FROM pizzaos_restaurant_onboarding
-        WHERE owner_id=$1 ORDER BY created_at DESC,id LIMIT 1`, [actor.id])).rows[0];
+        WHERE owner_id=$1 AND NOT transferred ORDER BY created_at DESC,id LIMIT 1`, [actor.id])).rows[0];
       const proposals=options.proposalSecret&&environment!=="sandbox"?await availableProposals(pool,actor):[];
       return { ...registrationView(row), offer: restaurantOffer(await readPublishedSite(pool)),...(proposals.length?{privateProposals:proposals}:{}) };
     },

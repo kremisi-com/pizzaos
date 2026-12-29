@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Trasferimento commerciale da Sandbox a Produzione",
+      "reason": "Il SuperAdmin verifica titolarità e promozioni nel pannello. Il canale privato tra servizi e le ricevute non espongono azioni MCP.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/database-schema/contract.ts",
+          "digest": "fe7bb9306882e8a38f5e1111dfa0a247236abef4c3d844be6254038194fb8a2f"
+        },
+        {
+          "path": "services/checkout-api/src/database-schema/index.ts",
+          "digest": "780cf98a5f94d20fd198cb57c8728703fbdfa43cf889a4c32a35864566e539a0"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-repository.ts",
+          "digest": "37dea32af25b51aac221ab7f9189c93413a7122cdf4f8bba4c94d1677c9b0286"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/reset.ts",
+          "digest": "457f50ceea298c07616b25180fe143335b316cbd67dfc16fc2a880b3bd62d62d"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/commercial.ts",
+          "digest": "eb34df513e5279299740a0699402130bd6e905cc4ea224ee97098a4ca8c29d08"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/demo-transfer.ts",
+          "digest": "585dade4af8f40702b3cdec8cb98d63d70eb5e97db2f43e0e21c2d3adaed02ea"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/repository.ts",
+          "digest": "1d201c3dff78952f303109e77d755ec93e6719cf051a12bdcb65c8fa3d0ba6a1"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "8666d0d425c3ee2637b239a09f7ed8a22c03c8338f86a15c972c8536dc5bd6b8"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/transfer-production.ts",
+          "digest": "b2dbdfaaa787b9f47f0e8d02e36eb8f0b51988f043efd420861d7ed6f6556fa6"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/transfer-source.ts",
+          "digest": "fcf44dc30377a1f4115daffd66c81eab25d4d51da1f5c9251490b1381799b9c3"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/transfer-transaction.ts",
+          "digest": "26a43b68fd8cab73f4ddec7862db957d1ff40b412f1f6c89984f0c788dcd839d"
+        },
+        {
+          "path": "services/checkout-api/src/schema.sql",
+          "digest": "a7a4f140bbf2e14b7bcb63f32e85319fd6c877d021e398e0ffb0ba4c8ace3028"
+        },
+        {
+          "path": "services/checkout-api/src/store-duplication.ts",
+          "digest": "eba28de7e1b76181781cf5534dc551b9424c4f2dd1717acec37ac21302ef040d"
+        }
+      ]
+    }
+  ]
+}

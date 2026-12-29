@@ -42,6 +42,46 @@ retry identico solo se assente. Cambio contesto isola bozza e risposte tardive.
 
 Riutilizzare il proiettore di Duplica sede. L'adattatore fidato fornisce solo
 dati commerciali autorizzati e revisionati. Nessun accesso diretto fra database.
-T024 non verificato, adattatore reale assente, nessuna variabile abilita il percorso.
+T024 non verificato, nessuna variabile abilita il percorso.
 Verificare con transazioni isolate, race con registrazione e due richieste distinte,
 revoche, fault injection e UI. Nessun rilascio commerciale.
+
+## Adattatore disconnesso · accettazione critica
+
+Due archivi isolati con ID coincidenti. Un operatore privo di uno dei due
+permessi non legge la demo. Attestazioni scadute, ripetute su un'altra richiesta,
+di un ambiente diverso o alterate anche in un byte devono fallire. Una foto di
+un'altra sede con lo stesso ID non sostituisce una foto mancante. Una modifica
+di contenuto, titolare, indirizzo, permessi, prove o media tra anteprima e
+conferma annulla il salvataggio. Verificare anche la revoca durante la scrittura.
+Una ricevuta persa si recupera in produzione senza dipendere dalla disponibilità
+del canale. Provare collisioni su richiesta e demo, rollback dopo l'installazione,
+writer sospeso e collegamento che non cambia dati o scadenze.
+
+### Contratto server
+
+Il contratto HTTP resta invariato. Checkout API riceve dal server di ciascun
+ambiente la prova T024 della stessa versione, chiavi Ed25519 distinte, identità
+SuperAdmin e associazioni commerciali autorizzate. Nessuna deduzione da un
+contatto pubblico. La produzione vincola ID e indirizzo email verificati e
+anagrafica locale. La sandbox verifica autonomamente il SuperAdmin e la propria
+associazione del titolare alla demo. Nessuna sessione inoltrata. Richieste
+e risposte firmate e vincolate a una sfida effimera su trasporto privato.
+La firma autentica il contenuto, la riservatezza richiede TLS. Nessun endpoint
+o collegamento al runtime in questa fase.
+
+Anteprima senza scritture. Conferma sotto lock di demo, UUID, identità e
+indirizzo. Per una nuova sede si riserva la registrazione senza avviare prova,
+pagamento o pubblicazione. Si installano solo contenuti scelti e immagini
+con nuovi ID, concedendo accesso al solo titolare locale. L'eventuale conflitto
+di registrazione non si risolve sostituendo un'altra sede. Il collegamento
+scrive soltanto la ricevuta. Status e ripetizione identica usano il registro
+locale con controllo operatore e titolare. Nessun retry con revisione aggiornata
+implicitamente. La demo resta indipendente dopo l'ultima attestazione.
+
+### Implementazione prevista
+
+Usare la proiezione di Duplica sede, il writer a entità e il deposito immagini
+nella stessa transazione della ricevuta append-only. Verificare la versione
+della sorgente con una nuova sfida prima della conferma. Nessuna transazione
+distribuita, replica, accesso incrociato ai database o chiamata a provider.
