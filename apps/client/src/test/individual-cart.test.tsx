@@ -1,3 +1,4 @@
+import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupDom, domFireEvent, domScreen, domWaitFor, renderDom } from "@pizzaos/testing";
 import { emptyPizzaCatalog, materializePizzaMenu, type IndividualApi, type IndividualCart, type IndividualProduct, type IndividualStore } from "@pizzaos/domain";
@@ -38,6 +39,32 @@ beforeEach(() => { cleanupDom(); window.localStorage.clear(); });
 afterEach(cleanupDom);
 
 describe("contratto della vista carrello individuale", () => {
+  it("salta il secondo polling mentre la lettura del carrello dura dodici secondi", async () => {
+    const { api } = fixture();
+    api.session = async () => ({ actor: { id: "cliente", name: "Cliente", email: "cliente@example.test" }, superadmin: false, storeIds: [] });
+    const orders = vi.spyOn(api, "orders");
+    seed();
+    const view = renderDom(<IndividualOrderingScreen api={api} view="cart" />);
+    await domScreen.findByText("Margherita");
+    vi.useFakeTimers();
+    try {
+      orders.mockImplementationOnce(async () => {
+        await new Promise(resolve => setTimeout(resolve, 12000));
+        return [];
+      });
+      const poll = (version: number) => view.rerender(<IndividualOrderingScreen api={api} view="cart" orderPoll={version} />);
+      poll(1);
+      expect(orders).toHaveBeenCalledTimes(2);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+      poll(2);
+      expect(orders).toHaveBeenCalledTimes(2);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+      poll(3);
+      expect(orders).toHaveBeenCalledTimes(3);
+      expect(persistedCart().lines[0].quantity).toBe(2);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("il polling degli ordini conserva quantità e note del carrello senza ricaricare il menu", async () => {
     const { api } = fixture();
     api.session = async () => ({ actor: { id: "cliente", name: "Cliente", email: "cliente@example.test" }, superadmin: false, storeIds: [] });

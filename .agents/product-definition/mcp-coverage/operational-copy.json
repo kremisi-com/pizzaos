@@ -101,7 +101,7 @@
         },
         {
           "path": "apps/client/src/composition/use-customer-order-updates.ts",
-          "digest": "764da73cccf2c220321bfa7d5b2b7c024e6c73ca5289828c288a4a46981e1b9c"
+          "digest": "fbd4c281c6ed6e81c38822fa74450e046f8b76eb8a3bca52eb36170aa4a51372"
         },
         {
           "path": "apps/client/src/composition/use-pilot-updates.ts",
@@ -109,7 +109,11 @@
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
-          "digest": "2b67dfc5d73d951e903707303746b8cb14b810895c27d8d1d333aeabad425654"
+          "digest": "2c58b24cd8bd3e53176972648ecd1bc9214bf80180e014fbf3868252963420b1"
+        },
+        {
+          "path": "apps/client/src/features/orders/components/operational-orders-screen.tsx",
+          "digest": "d21a9f872890bcceb8a2ee8bfa61bf2f6f7e4716a24e6b797cf94d465bafd67d"
         },
         {
           "path": "apps/landing/app/layout.tsx",

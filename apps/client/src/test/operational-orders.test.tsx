@@ -62,6 +62,25 @@ beforeEach(() => { cleanup(); window.localStorage.clear(); window.history.replac
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("pagina ordini operativa: contratto pubblico", () => {
+  it("il polling non scarta la lettura iniziale se dura più dell’intervallo", async () => {
+    vi.useFakeTimers();
+    try {
+      const { api } = ports();
+      vi.mocked(api.orders).mockImplementationOnce(async () => {
+        await new Promise(resolve => setTimeout(resolve, 12000));
+        return [orderFixture()];
+      });
+      const view = render(<OperationalOrdersScreen api={api} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+      view.rerender(<OperationalOrdersScreen api={api} orderPoll={1} />);
+      expect(api.orders).toHaveBeenCalledTimes(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(screen.getAllByText(/Pizza acquistata/).length).toBeGreaterThan(0);
+      view.rerender(<OperationalOrdersScreen api={api} orderPoll={2} />);
+      expect(api.orders).toHaveBeenCalledTimes(2);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("mostra l'accesso all'ospite senza leggere ordini riservati", async () => {
     const { api, onReorder } = ports([orderFixture()]);
     vi.mocked(api.session).mockResolvedValue({ actor: null, superadmin: false, storeIds: [] });

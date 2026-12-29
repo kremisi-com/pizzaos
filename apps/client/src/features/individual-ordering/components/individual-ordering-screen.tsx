@@ -180,6 +180,7 @@ export function IndividualOrderingScreen({ orderPoll = 0, view = "all", api, con
   const sending = useRef(false);
   const loadRequest = useRef(0);
   const ordersRequest = useRef(0);
+  const pendingOrderRead = useRef<number | null>(null);
   const screenMounted = useRef(true);
   const retireScreen = useCallback(() => {
     screenMounted.current = false; quoteRequest.current++; loadRequest.current++; ordersRequest.current++; priceRequest.current++;
@@ -229,12 +230,17 @@ export function IndividualOrderingScreen({ orderPoll = 0, view = "all", api, con
 
   const reloadOrders = useCallback(async (poll = false) => {
     const request = ++ordersRequest.current;
-    const next = await api.orders();
-    if (poll && orderingValueSnapshot(ordersRef.current) === orderingValueSnapshot(next)) return next;
-    if (request === ordersRequest.current) {
-      ordersRef.current = next; setOrders(next); ordersReadyRef.current = true; setOrdersReady(true); setBenefitsRefresh(value => value + 1);
+    pendingOrderRead.current = request;
+    try {
+      const next = await api.orders();
+      if (poll && orderingValueSnapshot(ordersRef.current) === orderingValueSnapshot(next)) return next;
+      if (request === ordersRequest.current) {
+        ordersRef.current = next; setOrders(next); ordersReadyRef.current = true; setOrdersReady(true); setBenefitsRefresh(value => value + 1);
+      }
+      return next;
+    } finally {
+      if (pendingOrderRead.current === request) pendingOrderRead.current = null;
     }
-    return next;
   }, [api]);
   const load = useCallback(async () => {
     const request = ++loadRequest.current;
@@ -287,10 +293,12 @@ export function IndividualOrderingScreen({ orderPoll = 0, view = "all", api, con
     return () => { active = false; };
   }, [reloadOrders, refreshVersion, session?.actor]);
   useEffect(() => {
-    if (!session?.actor || !orderPoll || !ordersReadyRef.current || sending.current) return;
-    let active = true;
-    void reloadOrders(true).catch(failure => { if (active) setError(errorText(failure)); });
-    return () => { active = false; };
+    if (!session?.actor || !orderPoll || !ordersReadyRef.current || sending.current || pendingOrderRead.current !== null) return;
+    const read = reloadOrders(true);
+    const version = ordersRequest.current;
+    void read.catch(failure => {
+      if (screenMounted.current && ordersRequest.current === version) setError(errorText(failure));
+    });
   }, [reloadOrders, orderPoll, session?.actor]);
 
   useEffect(() => {

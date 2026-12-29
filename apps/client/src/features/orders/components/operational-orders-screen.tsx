@@ -23,6 +23,7 @@ export interface OperationalOrdersScreenProps {
   tipApi?: CustomerTipApi;
   trackingRefreshVersion?: number;
   refreshVersion?: number;
+  orderPoll?: number;
   connection?: string;
   onReorder?: (order: IndividualOrder) => Promise<void>;
   renderPreferences?: (customerId: string, store: Pick<IndividualStore, "id" | "name">) => ReactNode;
@@ -63,7 +64,7 @@ function orderDate(order: IndividualOrder) {
   return `${day} - ${time}`;
 }
 
-export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, trackingRefreshVersion = 0, refreshVersion = 0, connection = "", onReorder, renderPreferences, renderAdditions, renderPaymentRecovery }: OperationalOrdersScreenProps) {
+export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, trackingRefreshVersion = 0, refreshVersion = 0, orderPoll = 0, connection = "", onReorder, renderPreferences, renderAdditions, renderPaymentRecovery }: OperationalOrdersScreenProps) {
   const [session, setSession] = useState<IndividualSession | null>(null);
   const [orders, setOrders] = useState<IndividualOrder[]>([]);
   const [storeReadFailed, setStoreReadFailed] = useState(false);
@@ -151,6 +152,10 @@ export function OperationalOrdersScreen({ api, pushApi, trackingApi, tipApi, tra
     lastRefresh.current = refreshVersion;
     void readOrders();
   }, [refreshVersion, readOrders]);
+  useEffect(() => {
+    if (!orderPoll || pendingReads.current.size || commandInFlight.current) return;
+    void readOrders();
+  }, [orderPoll, readOrders]);
   useEffect(() => {
     const sync = () => setSelectedId(referenceFromHash());
     sync(); window.addEventListener("hashchange", sync); window.addEventListener("popstate", sync);
