@@ -201,7 +201,7 @@
         },
         {
           "path": "services/checkout-api/src/database-schema/index.ts",
-          "digest": "09b8ef02842ce2ccb2c2aa083f7e1284432a86b236b465da00b24e7d2fdcf983"
+          "digest": "89678c95d06e3fb0ecdb2fdffaed824d8a88f3f4fbc376d3a299baae1ee65daf"
         },
         {
           "path": "services/checkout-api/src/demo-access.ts",
