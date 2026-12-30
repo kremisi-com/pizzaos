@@ -101,7 +101,7 @@ jobs:
         run: node scripts/release-control-command.mjs claim
         env:
           GH_TOKEN: ${{ github.token }}
-          PIZZAOS_RELEASE_AUTH: ${{ secrets[inputs.target == 'sandbox' && 'PIZZAOS_SANDBOX_RELEASE_AUTH' || 'PIZZAOS_PRODUCTION_RELEASE_AUTH'] }}
+          PIZZAOS_RELEASE_AUTH: ${{ format('{0}{1}', inputs.target == 'sandbox' && secrets.PIZZAOS_SANDBOX_RELEASE_AUTH || '', inputs.target == 'production' && secrets.PIZZAOS_PRODUCTION_RELEASE_AUTH || '') }}
       - if: inputs.operation != 'verify'
         run: npm install --global vercel@68.6.0
       - name: Prepara deployment
@@ -109,7 +109,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_BYPASS_API: ${{ secrets[inputs.target == 'sandbox' && 'VERCEL_BYPASS_SANDBOX_API' || 'VERCEL_BYPASS_PRODUCTION_API'] }}
+          VERCEL_BYPASS_API: ${{ format('{0}{1}', inputs.target == 'sandbox' && secrets.VERCEL_BYPASS_SANDBOX_API || '', inputs.target == 'production' && secrets.VERCEL_BYPASS_PRODUCTION_API || '') }}
       - name: Pubblica e verifica
         id: publication
         run: node scripts/release-control-command.mjs publish
@@ -117,11 +117,11 @@ jobs:
           VERCEL_BYPASS_PRODUCTION_API: ${{ inputs.target == 'production' && secrets.VERCEL_BYPASS_PRODUCTION_API || '' }}
           GH_TOKEN: ${{ github.token }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          PIZZAOS_RELEASE_AUTH: ${{ secrets[inputs.target == 'sandbox' && 'PIZZAOS_SANDBOX_RELEASE_AUTH' || 'PIZZAOS_PRODUCTION_RELEASE_AUTH'] }}
+          PIZZAOS_RELEASE_AUTH: ${{ format('{0}{1}', inputs.target == 'sandbox' && secrets.PIZZAOS_SANDBOX_RELEASE_AUTH || '', inputs.target == 'production' && secrets.PIZZAOS_PRODUCTION_RELEASE_AUTH || '') }}
       - name: Registra esito
         if: always() && steps.claim.outcome == 'success'
         run: node scripts/release-control-command.mjs result
         env:
           PUBLICATION: ${{ steps.publication.outcome }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          PIZZAOS_RELEASE_AUTH: ${{ secrets[inputs.target == 'sandbox' && 'PIZZAOS_SANDBOX_RELEASE_AUTH' || 'PIZZAOS_PRODUCTION_RELEASE_AUTH'] }}
+          PIZZAOS_RELEASE_AUTH: ${{ format('{0}{1}', inputs.target == 'sandbox' && secrets.PIZZAOS_SANDBOX_RELEASE_AUTH || '', inputs.target == 'production' && secrets.PIZZAOS_PRODUCTION_RELEASE_AUTH || '') }}
