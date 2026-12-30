@@ -26,6 +26,7 @@ import { storeAddressLimit } from "./store-address";
 import { authorizeOrderingSiteRoute, findOrderingSite, orderingSubdomainForOrigin, type OrderingSite, type OrderingSites } from "./ordering-sites";
 
 export interface OrderingHttpOptions {
+  releaseControl?: ReturnType<typeof import("./release-control").configureReleases>;
   requestLimits?: ReturnType<typeof requestLimits>;
   environmentCopy?: ReturnType<typeof import("./restaurant-onboarding/environment-copy").environmentCopy>;
   service: OrderingService;
@@ -175,6 +176,7 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   app.addHook("onRequest", async (request, reply) => {
     const route = request.routeOptions.url ?? "";
     if (options.environmentCopy && route === "/v1/internal/store-copy/:from") return;
+    if (options.releaseControl && route === "/v1/internal/releases/:action") return;
     if (["/v1/stripe/webhook", "/v1/stripe/connect-webhook", "/health", "/v1/site/images/:id"].includes(route) || options.mcpPublicRoutes?.has(route)) return;
     if (options.authorizeProxy && !options.authorizeProxy(request)) {
       return reply.code(403).send({ code: "forbidden", message: "Accesso non consentito." });
@@ -214,6 +216,30 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
     }
     return service.duplicateStore(actor, request.params.id, request.body);
   });
+  const releases = options.releaseControl;
+  if (releases) {
+    const requireAdmin = async (request: FastifyRequest) => {
+      const origin = request.headers["x-pizzaos-origin"];
+      if ((origin !== "https://admin.pilot.pizzaos.app" && origin !== "https://admin.pizzaos.app")
+        || (request.method !== "GET" && request.headers.origin !== origin)) throw new OrderingError("forbidden", "Origine non ammessa.");
+      const actor = await authenticateOperator(request);
+      if (!actor || !(await service.session(actor)).superadmin) throw new OrderingError("forbidden", "Accesso riservato.");
+      return actor.id;
+    };
+    app.get("/v1/pilot/platform/releases", async (request,reply) => {
+      reply.header("cache-control","no-store");
+      await requireAdmin(request);
+      return releases.read();
+    });
+    app.post("/v1/pilot/platform/releases", async (request,reply) => {
+      reply.header("cache-control","no-store");
+      return releases.start(await requireAdmin(request),request.body);
+    });
+    app.post<{ Params: { action:string } }>("/v1/internal/releases/:action", async (request,reply) => {
+      reply.header("cache-control","no-store");
+      return releases.internal(request.params.action,request.headers.authorization,request.body);
+    });
+  }
   const copies = options.environmentCopy;
   if (copies) app.post("/v1/pilot/sandbox-access", async (request, reply) => {
     reply.header("cache-control", "no-store");

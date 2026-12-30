@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { migrateDatabase } from "./database-schema";
 import { hasDeliveryPoint, createDefaultWeeklyOrderSchedule, type IndividualOrder, type IndividualStore } from "@pizzaos/domain";
 import { Pool } from "pg";
+import Stripe from "stripe";
+import { createSandboxStripe } from "./sandbox-stripe";
 import { expect, it, vi } from "vitest";
 import { activateOrderingEntityStorage, convertOrderingStorage } from "./entity-ordering-repository";
 import { createSandboxBootstrapInvite } from "./sandbox-invites";
@@ -20,20 +22,86 @@ const store: IndividualStore = {
   } },
 };
 
-it("riapre la copia, isola i ruoli e completa una consegna in contanti senza invii", async () => {
+const stripeEnv = {
+  PIZZAOS_RELEASE_TARGET: "sandbox", PIZZAOS_SANDBOX_MODE: "operational", PIZZAOS_ENVIRONMENT: "test",
+  PIZZAOS_SANDBOX_RECONCILE_AUTH: randomUUID(),
+  PIZZAOS_SANDBOX_STRIPE_ACCOUNT_ID: "acct_platformSandbox",
+  PIZZAOS_SANDBOX_STRIPE_SECRET_KEY: "sk_test_" + "a".repeat(32),
+  PIZZAOS_SANDBOX_STRIPE_WEBHOOK_SECRET: "whsec_" + "b".repeat(32),
+};
+
+function testProvider() {
+  let wrongPlatform = true, status = "requires_payment_method", creates = 0, refunds = 0, accounts = 0;
+  let losePaymentRead = false, refundKey = "", cancelled = 0;
+  let metadata: Record<string, string> = {};
+  const account = { id: "acct_testStore", type: "custom", country: "IT", metadata: { pizzaosSandbox: "" },
+    charges_enabled: true, capabilities: { card_payments: "active" } };
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    const { origin, pathname } = new URL(url);
+    const method = init.method;
+    const headers = new Headers(init.headers);
+    const params = new URLSearchParams(String(init.body));
+    if (origin !== "https://api.stripe.com" ||
+      headers.get("Authorization") !== "Bearer " + stripeEnv.PIZZAOS_SANDBOX_STRIPE_SECRET_KEY) throw new Error("Wrong target");
+    const path = method + " " + pathname;
+    if (path === "GET /v1/account") return Response.json({ id: wrongPlatform ? "acct_wrong" : stripeEnv.PIZZAOS_SANDBOX_STRIPE_ACCOUNT_ID });
+    if (path === "POST /v1/accounts") {
+      accounts++;
+      if (accounts === 2) return Response.json({ ...account, id: "acct_second", metadata: { pizzaosSandbox: params.get("metadata[pizzaosSandbox]") } });
+      account.metadata.pizzaosSandbox = params.get("metadata[pizzaosSandbox]") ?? "";
+      throw new Error("Response lost after creation");
+    }
+    if (path === "GET /v1/accounts") return Response.json({ object: "list", data: [account], has_more: false });
+    if (path === "GET /v1/accounts/" + account.id) return Response.json(account);
+    if (headers.get("Stripe-Account") !== account.id) throw new Error("Wrong account");
+    if (path === "POST /v1/payment_intents") {
+      metadata = { individualOrderId: params.get("metadata[individualOrderId]") ?? "" };
+      creates++;
+      return Response.json({ id: "pi_test", status, metadata, client_secret: "pi_test_secret_mock" });
+    }
+    if (path === "GET /v1/payment_intents/pi_test") {
+      if (losePaymentRead) { losePaymentRead = false; throw new Error("Read timeout"); }
+      return Response.json({ id: "pi_test", status, metadata });
+    }
+    if (path === "POST /v1/payment_intents/pi_test/cancel") {
+      cancelled++;
+      status = "canceled";
+      return Response.json({ id: "pi_test", status, metadata });
+    }
+    if (path === "GET /v1/refunds") return Response.json({ data: refundKey ? [
+      { id: "re_test", status: "succeeded", metadata: { pizzaosOperationKey: refundKey } },
+    ] : [], has_more: false });
+    if (path === "POST /v1/refunds") {
+      refunds++;
+      refundKey = params.get("metadata[pizzaosOperationKey]") ?? "";
+      throw new Error("Refund committed, response lost");
+    }
+    throw new Error("Unexpected request");
+  });
+  return { fetch, account, cancelCount: () => cancelled, challenge: () => { status = "requires_action"; },
+    wrong: () => { wrongPlatform = true; }, verify: () => { wrongPlatform = false; }, pay: () => { status = "succeeded"; losePaymentRead = true; },
+    counts: () => ({ accounts, creates, refunds }) };
+}
+
+it.each(["cash", "card", "abandoned", "mismatch", "addition"])("riapre la copia, isola i ruoli e verifica il checkout (%s)", async scenario => {
+  const cards = scenario !== "cash";
   const target = new URL(db);
   expect(["127.0.0.1", "localhost", "[::1]"]).toContain(target.hostname);
   expect(target.pathname).toBe("/pizzaos_individual_test");
   const schema = "sandbox_" + randomUUID().replaceAll("-", "");
   const pool = new Pool({ connectionString: db, options: "-c search_path=" + schema });
-  const app = await buildOperationalSandbox(pool, config, {});
   const network = vi.fn(() => { throw new Error("Chiamata esterna"); });
-  vi.stubGlobal("fetch", network);
+  const provider = testProvider();
+  vi.stubGlobal("fetch", cards ? provider.fetch : network);
+  const app = await buildOperationalSandbox(pool, config, cards ? stripeEnv : {
+    PIZZAOS_SANDBOX_RECONCILE_AUTH: stripeEnv.PIZZAOS_SANDBOX_RECONCILE_AUTH,
+  });
   try {
     await pool.query("CREATE SCHEMA " + schema);
     await migrateDatabase(pool);
     await pool.query("INSERT INTO individual_ordering_state(id,snapshot) VALUES(1,$1)", [{
-      stores: { copia: { ...store, pendingCopySetup: true, siteVisibility: { hidden: true, revision: "0" } } },
+      stores: { copia: { ...store, products: scenario === "addition"
+        ? [...store.products, { ...store.products[0]!, id: "free", priceCents: 0 }] : store.products, pendingCopySetup: true, siteVisibility: { hidden: true, revision: "0" } } },
       orders: {}, memberships: [], idempotency: {}, events: [], cursor: 0,
     }]);
 
@@ -90,16 +158,132 @@ it("riapre la copia, isola i ruoli e completa una consegna in contanti senza inv
     const { actor } = (await call(customer, "GET", "session")).json<{ actor: { id: string } }>();
     await call(customer, "PUT", "customer-documents", { expectedCustomerId: actor.id, termsVersion: "1", privacyVersion: "1", termsAccepted: true, privacyRead: true });
     const { phone } = (await call(customer, "GET", "customer-contact")).json<{ phone: string }>();
+    if (cards) {
+      const connect = createSandboxStripe(pool, stripeEnv)!;
+      await connect.ensure(store.id);
+      expect(provider.counts().accounts).toBe(0);
+      provider.verify();
+      await connect.ensure(store.id);
+      expect(provider.counts().accounts).toBe(1);
+      await Promise.all([connect.ensure(), connect.ensure(store.id)]);
+      await connect.ensure(store.id);
+      expect(provider.counts().accounts).toBe(1);
+      if (scenario === "mismatch") provider.wrong();
+      await expect(connect.payments.read("pi_unscoped")).rejects.toThrow();
+      await expect(connect.payments.read("acct_other:pi_test")).rejects.toThrow();
+    }
     const catalog = (await call(customer, "GET", path)).json<IndividualStore>();
-    expect(catalog.acceptingCards).toBe(false);
+    const available = cards && scenario !== "mismatch";
+    expect(catalog.acceptingCards).toBe(available);
+    expect((await call(root, "GET", "restaurant-onboarding/platform")).json()).toMatchObject({
+      restaurants: [{ storeId: store.id, connectStatus: available ? "ready" : cards ? "verifying" : null }],
+    });
+    expect((await call(operator, "GET", "restaurant-onboarding/stores/copia")).json()).toMatchObject({
+      connectStatus: available ? "ready" : cards ? "verifying" : null,
+    });
     const [suggestion] = (await call(customer, "POST", path + "/delivery-address-search", { query: "Via della Prova 2" })).json<{ text: string; latitude: number; longitude: number; coordinatesAt: number }[]>();
     const { text, latitude, longitude, coordinatesAt } = suggestion!;
     expect(hasDeliveryPoint({ text, latitude: 0, longitude: 0 })).toBe(false);
     expect(hasDeliveryPoint({ text, latitude, longitude })).toBe(true);
     const cart = { storeId: store.id, mode: "delivery", slotId: catalog.slots.find(slot => slot.service === "delivery")!.id, notes: "",
-      address: { text, latitude, longitude, coordinatesAt }, lines: [{ productId: "pizza", quantity: 1, notes: "", optionIds: [] }] };
+      address: { text, latitude, longitude, coordinatesAt }, lines: [{ productId: scenario === "addition" ? "free" : "pizza", quantity: 1, notes: "", optionIds: [] }] };
     const { fingerprint } = (await call(customer, "POST", "quote", { cart })).json<{ fingerprint: string }>();
     const input = { cart, fingerprint, phone, method: "cash", idempotencyKey: randomUUID() };
+    if (cards) {
+      const card = { ...input, method: "card" };
+      const tick = async (token = stripeEnv.PIZZAOS_SANDBOX_RECONCILE_AUTH, params = "") =>
+        (await app.inject({ method: "POST", url: "/v1/internal/sandbox-reconcile" + params,
+          headers: { authorization: "Bearer " + token } })).statusCode;
+      expect(await tick(randomUUID())).toBe(403);
+      expect(await tick(undefined, "?storeId=copia")).toBe(400);
+      if (scenario === "mismatch") {
+        await call(customer, "POST", "checkouts", card, 409);
+        expect((await pool.query("SELECT id FROM ordering_entity_records WHERE namespace='ordering-orders'")).rowCount).toBe(0);
+        expect(provider.counts().creates).toBe(0);
+        expect((await call(customer, "POST", "checkouts", input)).json()).toMatchObject({ order: { method: "cash" } });
+        return;
+      }
+      await call(customer, "POST", "checkouts", { ...card, wallet: "satispay" }, 409);
+      await call(customer, "POST", "checkouts", { ...card, simulation: "paid" }, 409);
+      const { order, clientSecret } = (await call(customer, "POST", "checkouts", card)).json<{ order: IndividualOrder; clientSecret: string }>();
+      if (scenario === "addition") {
+        expect(order).toMatchObject({ method: "card", payment: "paid", providerIntentId: null });
+        expect(order.stripeAccount).toBeUndefined();
+        await call(operator, "POST", "orders/" + order.id + "/actions", { action: "accept" });
+        const cold = await buildOperationalSandbox(pool, config, stripeEnv);
+        const additions = "orders/" + order.id + "/additions";
+        const lines = [{ ...cart.lines[0]!, productId: "pizza" }];
+        try {
+          const quote = await cold.inject({ method: "POST", url: "/v1/pilot/" + additions + "/quote", headers: customer, payload: { lines } });
+          expect(quote.statusCode, quote.body).toBe(200);
+          const result = await call(customer, "POST", additions, {
+            lines, fingerprint: quote.json<{ fingerprint: string }>().fingerprint, idempotencyKey: randomUUID(),
+          });
+          expect(result.json()).toMatchObject({ stripeAccount: provider.account.id, clientSecret: "pi_test_secret_mock" });
+          provider.challenge();
+          vi.setSystemTime(new Date(Date.now() + 15 * 60_000));
+          expect(await tick()).toBe(204);
+          expect(await tick()).toBe(204);
+          expect(provider.cancelCount()).toBe(1);
+        } finally { await cold.close(); }
+        return;
+      }
+      expect(order).toMatchObject({ status: "pending_payment", method: "card" });
+      expect(clientSecret).toBe("pi_test_secret_mock");
+      expect((await call(customer, "POST", "checkouts", card)).json()).toMatchObject({ order: { id: order.id } });
+      if (scenario === "abandoned") {
+        provider.challenge();
+        expect(await tick()).toBe(204);
+        expect(provider.cancelCount()).toBe(0);
+        vi.setSystemTime(new Date(Date.parse(order.reservationExpiresAt!) + 1000));
+        expect(await tick()).toBe(204);
+        expect(await tick()).toBe(204);
+        expect(provider.cancelCount()).toBe(1);
+        expect((await call(customer, "GET", "orders")).json()).toMatchObject([{ id: order.id, status: "cancelled", payment: "failed" }]);
+        return;
+      }
+      const stripe = new Stripe(stripeEnv.PIZZAOS_SANDBOX_STRIPE_SECRET_KEY);
+      const send = async (change: object, secret = stripeEnv.PIZZAOS_SANDBOX_STRIPE_WEBHOOK_SECRET) => {
+        const payload = JSON.stringify({ id: "evt_1", type: "payment_intent.succeeded", account: provider.account.id,
+          livemode: false, data: { object: { id: "pi_test", object: "payment_intent" } }, ...change });
+        const signature = stripe.webhooks.generateTestHeaderString({ payload, secret });
+        return app.inject({ method: "POST", url: "/v1/stripe/connect-webhook", payload,
+          headers: { "content-type": "application/json", "stripe-signature": signature } });
+      };
+      provider.pay();
+      expect((await send({}, "other")).statusCode).toBe(400);
+      expect((await send({ livemode: true })).statusCode).toBe(400);
+      expect((await send({ account: "acct_other" })).statusCode).toBe(400);
+      expect((await send({})).statusCode).toBe(503);
+      expect((await pool.query("SELECT id FROM runtime_stripe_events WHERE id='evt_1'")).rowCount).toBe(0);
+      expect((await send({})).statusCode).toBe(204);
+      expect((await send({})).statusCode).toBe(204);
+      expect((await call(operator, "GET", "orders?storeId=copia")).json()).toMatchObject([{ id: order.id, payment: "paid" }]);
+      await call(operator, "POST", "orders/" + order.id + "/actions", { action: "cancel" });
+      expect((await pool.query("SELECT document->'value'->>'payment' as payment FROM ordering_entity_records WHERE namespace='ordering-orders'")).rows[0].payment).toBe("refund_pending");
+      expect(await tick()).toBe(204);
+      expect(await tick()).toBe(204);
+      expect((await call(customer, "GET", "orders")).json()).toMatchObject([{ id: order.id, payment: "refunded" }]);
+      expect((await send({})).statusCode).toBe(204);
+      expect(provider.counts()).toEqual({ accounts: 1, creates: 1, refunds: 1 });
+      expect((await pool.query("SELECT id FROM runtime_stripe_events WHERE id='evt_1'")).rowCount).toBe(1);
+      const update = { id: "evt_account", type: "account.updated" };
+      provider.account.charges_enabled = false;
+      expect((await send(update)).statusCode).toBe(204);
+      expect((await call(customer, "GET", path)).json<IndividualStore>().acceptingCards).toBe(false);
+      provider.account.charges_enabled = true;
+      expect((await send({ ...update, id: "evt_reactivated" })).statusCode).toBe(204);
+      expect((await call(customer, "GET", path)).json<IndividualStore>().acceptingCards).toBe(true);
+      await pool.query("INSERT INTO ordering_entity_records(namespace,id,version,document) VALUES('ordering-stores','second',1,'{}')");
+      const connect = createSandboxStripe(pool, stripeEnv)!;
+      await connect.ensure("second");
+      const accounts = await connect.accounts(pool, [store.id, "second"], false);
+      expect(accounts.get(store.id)).toBe(provider.account.id);
+      expect(accounts.get("second")).toBe("acct_second");
+      await expect(connect.payments.create({ orderId: order.id, totalCents: 800, key: "blocked", stripeAccount: "acct_second" })).rejects.toThrow();
+      expect(provider.counts().creates).toBe(1);
+      return;
+    }
     await call(customer, "POST", "checkouts", { ...input, method: "card" }, 409);
     await call(customer, "POST", "checkouts", { ...input, phone: "+12025550124" }, 400);
     const { order } = (await call(customer, "POST", "checkouts", input)).json<{ order: IndividualOrder }>();
@@ -125,8 +309,11 @@ it("riapre la copia, isola i ruoli e completa una consegna in contanti senza inv
     await call(rider, "POST", complete, { collection: { method: "external", expectedRevision: ready!.revision + 1 } }, 409);
     await call(rider, "POST", complete, {}, 204);
     expect((await call(customer, "GET", "orders")).json()).toMatchObject([{ id: order.id, status: "completed", payment: "cash_paid", providerIntentId: null }]);
+    expect((await app.inject({ method: "POST", url: "/v1/internal/sandbox-reconcile",
+      headers: { authorization: "Bearer " + stripeEnv.PIZZAOS_SANDBOX_RECONCILE_AUTH } })).statusCode).toBe(204);
     expect(network).not.toHaveBeenCalled();
   } finally {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     await app.close();
     try { await pool.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); } finally { await pool.end(); }

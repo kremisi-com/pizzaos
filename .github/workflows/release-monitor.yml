@@ -1,0 +1,50 @@
+name: Monitoraggio ambienti
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '8,23,38,53 * * * *'
+  workflow_run:
+    workflows: ["Rilascio pilota verificato", "Pubblicazione controllata"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pizzaos-release-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    if: >-
+      github.repository == 'kremisi-com/pizzaos' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'schedule' || vars.PIZZAOS_RELEASE_MONITOR_ENABLED == 'true') &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.head_repository.full_name == 'kremisi-com/pizzaos' &&
+         github.event.workflow_run.head_branch == 'main' &&
+         (github.event.workflow_run.path == '.github/workflows/pilot-release.yml' ||
+          github.event.workflow_run.path == '.github/workflows/release-control.yml')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment:
+      name: Production
+      deployment: false
+    steps:
+      # No source, artifacts or caches from the triggering workflow are used.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Controlla domini, applicazioni e backup
+        run: node scripts/release-monitor.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_BYPASS_PRODUCTION_API: ${{ secrets.VERCEL_BYPASS_PRODUCTION_API }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          PIZZAOS_RELEASE_MONITOR_AUTH: ${{ secrets.PIZZAOS_RELEASE_MONITOR_AUTH }}

@@ -14,7 +14,7 @@ import { emptyOrderingState } from "../postgres-repository";
 import type { OfferOrderingState } from "../store-promotions/state";
 import { transferDemo } from "./demo-transfer";
 import { commercialTransferAdapter } from "./transfer-production";
-import { sandboxExporter, type TransferChannel } from "./transfer-source";
+import { open, sandboxExporter, seal, type TransferChannel } from "./transfer-source";
 
 const connectionString = process.env.PIZZAOS_TEST_DATABASE_URL ?? "postgresql://postgres:postgres@127.0.0.1:55438/pizzaos_individual_test";
 const url = new URL(connectionString);
@@ -326,7 +326,12 @@ it.each([["pilot", "sandbox"], ["pilot", "production"], ["sandbox", "production"
     const b = generateKeyPairSync("ed25519");
     const release = "a".repeat(40);
     const first: CopyNetwork = { target: origin, key: a.privateKey, release, admins: new Set([admin]), peers: {} };
-    const last: CopyNetwork = { target: destination, key: b.privateKey, release, admins: new Set([admin]), peers: {} };
+    const last: CopyNetwork = { target: destination, key: b.privateKey, release: "b".repeat(40), admins: new Set([admin]), peers: {} };
+    const committed = new Set<string>();
+    last.onSandboxCreated = async id => {
+      expect((await target.query("SELECT 1 FROM ordering_entity_records WHERE namespace='ordering-stores' AND id=$1", [id])).rowCount).toBe(1);
+      committed.add(id);
+    };
     const from = environmentCopy(source, first);
     const to = environmentCopy(target, last);
     const unexpected = async (): Promise<never> => { throw Error("Pagamento inatteso"); };
@@ -363,9 +368,11 @@ it.each([["pilot", "sandbox"], ["pilot", "production"], ["sandbox", "production"
       };
       await expect(from.invite("11", invitation)).rejects.toThrow();
       await expect(from.invite("10", invitation)).resolves.toEqual({ url });
-      last.release = "b".repeat(40);
+      last.release = "invalid";
       await expect(from.invite("10", invitation)).rejects.toThrow();
-      last.release = release;
+      last.release = "c".repeat(40);
+      await expect(to.receive(origin, seal(first.key, { protocol: "pizzaos-sandbox-access-2", actor: admin,
+        ...invitation, release, issued: Date.now(), nonce: randomUUID() }))).rejects.toThrow();
       last.issue = async () => { throw new OrderingError("revision_conflict", "Invito scaduto"); };
       await expect(from.invite("10", invitation)).rejects.toMatchObject({ code: "revision_conflict" });
     } else await expect(from.invite("10", invitation)).rejects.toThrow();
@@ -376,6 +383,22 @@ it.each([["pilot", "sandbox"], ["pilot", "production"], ["sandbox", "production"
     const preview = await send(draft);
     if (preview.status !== "preview") throw Error();
     const apply = { ...draft, mode: "apply", revision: preview.revision, requestId: randomUUID() };
+    last.release = "d".repeat(40);
+    const command = { protocol: "pizzaos-copy-1", actor: admin, origin, store: "demo", input: apply, release,
+      nonce: randomUUID(), issued: Date.now() };
+    for (const change of [{ protocol: "pizzaos-copy-2" }, { release: "" }, { issued: 0 }]) {
+      await expect(to.receive(origin, seal(first.key, { ...command, ...change }))).rejects.toThrow();
+    }
+    const callback = last.peers[origin].send;
+    last.peers[origin].send = async payload => {
+      const signed = open(a.publicKey, await callback(payload)) as { data: { source: Record<string, unknown> } };
+      signed.data.source.unsupported = true;
+      return seal(a.privateKey, signed);
+    };
+    await expect(send(apply)).rejects.toThrow();
+    last.peers[origin].send = callback;
+    expect(await send({ mode: "status", destination, requestId: apply.requestId })).toEqual({ status: "absent" });
+    expect(committed.size).toBe(0);
     last.admins.clear();
     await expect(send(apply)).rejects.toThrow();
     last.admins.add(admin);
@@ -386,9 +409,15 @@ it.each([["pilot", "sandbox"], ["pilot", "production"], ["sandbox", "production"
     const [result, again] = await Promise.all([send(apply), send(apply)]);
     expect(again).toEqual(result);
     if (result.status !== "created") throw Error();
+    const expected = destination === "sandbox" ? [result.storeId] : [];
+    expect([...committed]).toEqual(expected);
+    committed.clear();
     last.peers[origin].send = async () => { throw Error(); };
     expect(await to.start("20", "demo", { mode: "status", destination, origin, requestId: apply.requestId })).toEqual(result);
+    expect([...committed]).toEqual(expected);
+    committed.clear();
     expect(await send({ mode: "status", destination, requestId: apply.requestId })).toEqual(result);
+    expect([...committed]).toEqual(expected);
     await expect(send({ ...apply, name: "Altra" })).rejects.toThrow();
     const state = await createEntityOrderingRepository(target).read!(s => s,
       { kind: "store", operation: "duplicate", storeId: result.storeId });

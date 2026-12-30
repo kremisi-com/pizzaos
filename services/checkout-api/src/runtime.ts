@@ -1,4 +1,5 @@
 import { configureEnvironmentCopy } from "./restaurant-onboarding/copy-network";
+import { configureReleases } from "./release-control";
 import { pilotOrigin } from "@pizzaos/domain";
 import { requestLimits } from "./request-limits";
 import { registerOrderPushRoutes } from "./order-push/http";
@@ -112,6 +113,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     const deliveryAddressAutocomplete = config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined;
     const app = buildOrderingApp({ service, ...auth,
       environmentCopy,
+      releaseControl: configureReleases(pool,config.releaseTarget,environmentCopy?.probe,env),
       suggestQuantities: createQuantitySuggestions(pool, env.OPENAI_API_KEY),
       suggestAllergens: createAllergenSuggestions(pool, env.OPENAI_API_KEY), requestLimits: requestLimits(env), mcpPublicRoutes: publicMcpRoutes, assistedCarts: assistedOrdering,
       customerOrigin: config.orderingAuthOrigin,

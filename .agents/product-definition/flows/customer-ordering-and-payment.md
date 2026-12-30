@@ -410,3 +410,32 @@ la sede simulata usa questa origine, il suggerimento è circa un metro a nord.
 Il server applica comunque il raggio configurato, senza consultare geocodificatori.
 La prova sandbox-operational.contract.test.ts applica lo stesso controllo del
 client prima di preventivo, invio, assegnazione e chiusura in contanti.
+
+## Carte Stripe nella Sandbox operativa
+
+L'ordine individuale ammette contanti e, con un conto Connect di test pronto,
+carta di prova. Il cliente invitato digita uno dei tre numeri ufficiali nei
+campi Stripe Elements della sede e usa data futura e CVC di tre cifre.
+La guida ricorda di non usare carte reali. Riuscita, rifiuto e challenge 3DS
+dipendono dal [provider di prova](https://docs.stripe.com/testing).
+Né il numero né il CVC transitano nell'API PizzaOS. Il servizio riconcilia
+l'intento usando il conto registrato con il tentativo. Il webhook Connect
+firmato funziona anche a pagina chiusa e il rimborso dopo annullamento usa
+lo stesso conto. Un esito incerto richiede il recupero del tentativo.
+La simulazione senza Stripe del POC resta distinta.
+
+[Specifica](../../design/2026-12-30-stripe-sandbox/design.md).
+Contratti locali sandbox-operational.contract.test.ts con PostgreSQL e trasporto
+Stripe sostitutivo, sandbox-operational.test.tsx e operational-checkout-payment.test.tsx.
+Il collaudo con chiavi di prova e webhook pubblici resta una verifica separata.
+
+L'API confronta la chiave di test con la piattaforma prevista prima di offrire
+la carta o impegnare un ordine con quel metodo. Un errore mantiene i contanti
+disponibili. Il [recupero periodico](../../../.github/workflows/sandbox-reconcile.yml)
+riprende i rimborsi incerti e verifica le prenotazioni dopo l'abbandono del
+3D Secure, anche a pagina chiusa. Nessun timer esegue un incasso o una conferma
+per conto del cliente.
+Il recupero considera anche il conto delle aggiunte pagate separatamente
+quando il totale iniziale è zero. Il preventivo di aggiunta può essere la
+prima richiesta di un nuovo processo API e verifica la piattaforma prima
+della lettura del conto.

@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import Fastify, { type FastifyInstance } from "fastify";
 import { Pool } from "pg";
 import { configureEnvironmentCopy } from "./restaurant-onboarding/copy-network";
+import { sandboxStripeConfig } from "./sandbox-stripe-config";
 import { validateDatabaseTarget } from "./database-schema";
 
 const bindings = {
@@ -36,6 +37,7 @@ export function copyRuntimeConfiguration(env: NodeJS.ProcessEnv) {
     || !env.PIZZAOS_COPY_PRIVATE_KEY || !env.PIZZAOS_COPY_PILOT_PUBLIC_KEY
     || env.STRIPE_SECRET_KEY || env.SMTP_URL || env.OPERATIONAL_SMTP_URL || env.AUTH_GOOGLE_SECRET
     || env.PIZZAOS_MCP_ENABLED === "true" || env.ORDER_PUSH_ENABLED === "true") invalid();
+  sandboxStripeConfig(env);
   return { target, database, authSecret, proxySecret, superadminEmails } as const;
 }
 

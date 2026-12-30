@@ -29,4 +29,15 @@ it("richiede una sessione valida anche sul dominio generale, senza wildcards", a
   expect(allowed.headers.get("x-middleware-request-x-pizzaos-sandbox-actor")).toBe("test");
   expect((await visit("/invito")).headers.has("x-middleware-request-x-pizzaos-sandbox-actor")).toBe(false);
   expect(read).toHaveBeenCalledTimes(3);
+  expect(allowed.headers.get("content-security-policy")).toContain("frame-src 'none'");
+  vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "pk_test_example");
+  expect((await visit("/invito")).headers.get("content-security-policy")).toContain("frame-src 'none'");
+  read.mockResolvedValueOnce(Response.json({ user: { id: "test" } }));
+  const withCards = (await visit("/ordina")).headers.get("content-security-policy");
+  expect(withCards).toContain("connect-src 'self' https://api.stripe.com");
+  expect(withCards).toContain("frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com");
+  expect(withCards).not.toContain("google");
+  vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "pk_live_invalid");
+  read.mockResolvedValueOnce(Response.json({ user: { id: "test" } }));
+  expect((await visit("/ordina/checkout")).headers.get("content-security-policy")).toContain("frame-src 'none'");
 });

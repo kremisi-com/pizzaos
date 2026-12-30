@@ -1,6 +1,8 @@
 on:
   workflow_call:
     outputs:
+      documentation:
+        value: ${{ jobs.detect.outputs.documentation }}
       scope:
         value: ${{ jobs.detect.outputs.scope }}
       verified:
@@ -15,6 +17,7 @@ jobs:
   detect:
     runs-on: ubuntu-24.04
     outputs:
+      documentation: ${{ steps.diff.outputs.documentation }}
       scope: ${{ steps.diff.outputs.scope }}
       verified: ${{ steps.evidence.outputs.verified }}
       tree: ${{ steps.diff.outputs.tree }}

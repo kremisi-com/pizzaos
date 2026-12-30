@@ -1,0 +1,49 @@
+{
+  "decisions": [
+    {
+      "feature": "Carte Stripe nella Sandbox operativa",
+      "coverage": "panel",
+      "tools": [],
+      "reason": "Il cliente invitato compila Stripe Elements con una carta di prova. Il SuperAdmin osserva il collegamento del conto di test automatico. I webhook firmati e le credenziali della piattaforma dedicata restano interni al servizio e non sono strumenti MCP. Il recupero automatico è riservato al workflow di main con autenticazione dedicata.",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "a966efd6aba380122f4f7485baf32555887bc7ea54d2d0b5f522a7732aedb4a7"
+        },
+        {
+          "path": "services/checkout-api/src/sandbox-operational.ts",
+          "digest": "8a8e6ffeb1146b3a5ba689776ec25c4d15ec0bdd26e289707bdcb9107856492b"
+        },
+        {
+          "path": "services/checkout-api/src/sandbox-stripe-config.ts",
+          "digest": "a0be9f30dc5a5fa9854f8ed9511e15ab9751237535025c30846290e17d47424b"
+        },
+        {
+          "path": "services/checkout-api/src/sandbox-stripe.ts",
+          "digest": "54e57b1b0e930306940c01a2c104699abc2c00dcee333e83b2d0e8d6bc83bb3b"
+        },
+        {
+          "path": "services/checkout-api/src/jobs/webhook.ts",
+          "digest": "1ee181d4265ef80070e219aba8481a724b1fc967bce8914a6499e2552135deb2"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-checkout.module.css",
+          "digest": "557868b5b5470696e89d1805941f3e2735ca554344b340cb86ef4c0ef49a9e53"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-stripe-fields.tsx",
+          "digest": "1b1edfb4b2c272b92f3a961d0e378db285059607f7e932e3286e616d9a4b104b"
+        },
+        {
+          "path": "services/checkout-api/src/copy-runtime.ts",
+          "digest": "d582db16c57148c973cd326ee29975c0b3f538bfa2b23bd865f2c16512985aeb"
+        },
+        {
+          "path": "services/checkout-api/src/sandbox-stripe-fixture.ts",
+          "digest": "4312db12a4726fd9b432d0dad59f1a9ffa1d98122a3f6c384d8f77a71b53d9b2"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 1
+}

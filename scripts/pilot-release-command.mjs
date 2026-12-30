@@ -1,6 +1,7 @@
 import { assertPilot, pilotLandingArgs } from "./release-isolation.mjs";
 import { releaseTargets, checkTargets } from "./sentry-gate.mjs";
 import { scope } from "./change-scope.mjs";
+import { publishedRun } from "./pilot-history.mjs";
 import { spawn } from "node:child_process";
 import { monitoredPublish, verifyBaseline, smoke, readLedger, recoveryLedger } from "./pilot-online.mjs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -112,17 +113,15 @@ const ports = {
 };
 
 async function lastVerified(phase) {
-  const previous = JSON.parse(await run("gh", ["api",
-    "repos/kremisi-com/pizzaos/actions/workflows/pilot-release.yml/runs?branch=main&status=success&per_page=1",
-    "--jq", ".workflow_runs[0] | {id,run_attempt,head_sha}"]));
-  if (!previous.id || !previous.run_attempt || !/^[a-f0-9]{40}$/.test(previous.head_sha)) throw new Error("Base assente.");
+  const { run: previous, checked } = await publishedRun(async endpoint =>
+    JSON.parse(await run("gh", ["api", "repos/kremisi-com/pizzaos/" + endpoint])));
   const attempt = previous.id + "-" + previous.run_attempt;
   const destination = path.join(process.env.RUNNER_TEMP, "ledger-" + phase);
   await run("gh", ["run", "download", String(previous.id), "--repo", "kremisi-com/pizzaos",
     "--name", "release-" + attempt, "--dir", destination], { env: {
     PATH: process.env.PATH, GH_TOKEN: process.env.GH_TOKEN, HOME: process.env.HOME
   } });
-  return readLedger(await readFile(path.join(destination, "release.jsonl"), "utf8"), previous.head_sha, attempt);
+  return { ...readLedger(await readFile(path.join(destination, "release.jsonl"), "utf8"), previous.head_sha, attempt), checked };
 }
 
 try {
@@ -135,7 +134,7 @@ try {
     ? recoveryLedger(process.env.RECONCILED_BASELINE, process.env.GITHUB_EVENT_NAME, app, process.env.GITHUB_SHA)
     : await lastVerified(phase);
   if (app !== "full") {
-    if (ports.previous.sha !== process.env.RELEASE_BASE || scope(ports.previous.sha, process.env.GITHUB_SHA) !== app)
+    if (ports.previous.checked !== process.env.RELEASE_BASE || scope(ports.previous.checked, process.env.GITHUB_SHA) !== app)
       throw new Error("Serve un rilascio completo.");
     ports.plan = { app, base: ports.previous.sha, reuse: {} };
   }

@@ -1,0 +1,127 @@
+name: Pubblicazione controllata
+run-name: release-${{ inputs.request_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [sandbox, production]
+        required: true
+      operation:
+        type: choice
+        options: [publish, restore, verify]
+        required: true
+      source_run:
+        type: string
+        description: ID rilascio Pilot verificato
+        required: true
+      expected_sha:
+        type: string
+        description: Revisione installata alla conferma
+        required: true
+      request_id:
+        type: string
+        description: ID richiesta autorizzata dal SuperAdmin
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pizzaos-${{ inputs.target }}-release
+  queue: max
+
+env:
+  TARGET: ${{ inputs.target }}
+  OPERATION: ${{ inputs.operation }}
+  SOURCE_RUN: ${{ inputs.source_run }}
+  EXPECTED_SHA: ${{ inputs.expected_sha }}
+  REQUEST_ID: ${{ inputs.request_id }}
+
+jobs:
+  preflight:
+    if: >-
+      github.ref == 'refs/heads/main' && github.repository == 'kremisi-com/pizzaos' &&
+      github.run_attempt == 1 && (inputs.target == 'sandbox' || inputs.target == 'production')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment:
+      name: pizzaos-${{ inputs.target }}
+      deployment: false
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+      attempt: ${{ steps.check.outputs.attempt }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: node --test scripts/release-control.test.mjs
+      - run: pnpm install --frozen-lockfile
+      - name: Controlla origine, compatibilità e schema
+        id: check
+        run: node scripts/release-control-command.mjs preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PIZZAOS_RELEASE_BINDING: ${{ vars.PIZZAOS_RELEASE_BINDING }}
+          PIZZAOS_DATABASE_APPLICATION_ROLE: ${{ vars.PIZZAOS_DATABASE_APPLICATION_ROLE }}
+          DATABASE_URL: ${{ secrets.PIZZAOS_RUNTIME_DATABASE_URL }}
+
+  release:
+    needs: preflight
+    if: >-
+      github.ref == 'refs/heads/main' && github.repository == 'kremisi-com/pizzaos' &&
+      github.run_attempt == 1 && (inputs.target == 'sandbox' || inputs.target == 'production')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment:
+      name: Production
+      deployment: false
+    env:
+      SELECTED_SHA: ${{ needs.preflight.outputs.sha }}
+      SOURCE_ATTEMPT: ${{ needs.preflight.outputs.attempt }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Autorizza rilascio
+        id: claim
+        run: node scripts/release-control-command.mjs claim
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PIZZAOS_RELEASE_AUTH: ${{ format('{0}{1}', inputs.target == 'sandbox' && secrets.PIZZAOS_SANDBOX_RELEASE_AUTH || '', inputs.target == 'production' && secrets.PIZZAOS_PRODUCTION_RELEASE_AUTH || '') }}
+      - if: inputs.operation != 'verify'
+        run: npm install --global vercel@68.6.0
+      - name: Prepara deployment
+        run: node scripts/release-control-command.mjs stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_BYPASS_API: ${{ format('{0}{1}', inputs.target == 'sandbox' && secrets.VERCEL_BYPASS_SANDBOX_API || '', inputs.target == 'production' && secrets.VERCEL_BYPASS_PRODUCTION_API || '') }}
+      - name: Pubblica e verifica
+        id: publication
+        run: node scripts/release-control-command.mjs publish
+        env:
+          VERCEL_BYPASS_PRODUCTION_API: ${{ inputs.target == 'production' && secrets.VERCEL_BYPASS_PRODUCTION_API || '' }}
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          PIZZAOS_RELEASE_AUTH: ${{ format('{0}{1}', inputs.target == 'sandbox' && secrets.PIZZAOS_SANDBOX_RELEASE_AUTH || '', inputs.target == 'production' && secrets.PIZZAOS_PRODUCTION_RELEASE_AUTH || '') }}
+      - name: Registra esito
+        if: always() && steps.claim.outcome == 'success'
+        run: node scripts/release-control-command.mjs result
+        env:
+          PUBLICATION: ${{ steps.publication.outcome }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          PIZZAOS_RELEASE_AUTH: ${{ format('{0}{1}', inputs.target == 'sandbox' && secrets.PIZZAOS_SANDBOX_RELEASE_AUTH || '', inputs.target == 'production' && secrets.PIZZAOS_PRODUCTION_RELEASE_AUTH || '') }}

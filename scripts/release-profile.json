@@ -1,0 +1,5 @@
+{
+  "sandbox": "operational-stripe-test-v1",
+  "production": "private-receiver-v1",
+  "protocol": 1
+}

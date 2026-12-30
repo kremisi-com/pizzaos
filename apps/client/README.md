@@ -8,7 +8,14 @@ segreto proxy dedicato e API https://api.sandbox.pizzaos.app.
 Il cliente apre /invito dal link privato, conferma la maggiore età ed entra.
 Una risposta incerta richiede di verificare la sessione prima di riaprire
 il link. La sede si sceglie sul dominio generale senza wildcard o dominio
-rider. Gli ordini individuali si pagano in contanti di prova.
+rider. Oltre ai contanti di prova, il checkout individuale ammette Stripe
+Elements se la sede ha il proprio conto di prova pronto e la build usa
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY di test della piattaforma dedicata.
+La guida mostra i tre numeri ufficiali da inserire nei campi Stripe, Link
+è disabilitato. La policy del documento ammette Stripe.js e 3DS solo
+nelle pagine operative con sessione verificata. L'invito privato e il
+profilo senza chiave restano chiusi a script e frame esterni.
+[Configurazione del servizio](../../services/checkout-api/README.md#stripe-di-prova-dedicato).
 
 Gli ordini si aggiornano ogni dieci secondi con pagina visibile e al
 ritorno in primo piano, senza invalidare il carrello. Se la verifica

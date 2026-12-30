@@ -41,6 +41,11 @@
 .summary:focus-visible { outline: 3px solid var(--pizzaos-color-focus); outline-offset: -3px; }
 .promotions { padding: 20px; border-top: 1px solid var(--pizzaos-color-border); }
 .stripe { margin-top: 20px; padding: 18px 12px; border: 1px solid var(--pizzaos-color-border); border-radius: 12px; background: var(--pizzaos-color-background-accent); }
+.testCards { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--pizzaos-color-border); font-size: .88rem; line-height: 1.5; }
+.testCards p { margin: 4px 0 0; }
+.testCards dl { display: grid; gap: 6px; margin: 12px 0; }
+.testCards dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.testCards dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 650; user-select: all; }
 .summary { scroll-margin-top: 16px; }
 .lines { padding: 0; margin: 0; list-style: none; }
 .lines > li { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--pizzaos-color-border); }

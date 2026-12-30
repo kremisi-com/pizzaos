@@ -58,6 +58,22 @@ Il backend usa Fastify in Nitro con route Vercel Workflow generate prima del cat
 
 ## Verifiche di rilascio e prossimi ambienti
 
+Per una modifica soltanto documentale con base verificata il job
+`documentation` registra il salto del rilascio. La [strategia di verifica](../../../docs/testing/strategy.md#verifiche-mirate)
+mantiene separati i controlli in coda e il rilascio effettivo.
+
+Dopo una pubblicazione effettiva il [registro versioni](../../../.github/workflows/release-registry.yml)
+controlla sul repository di origine il ramo, il run, il tentativo e il job
+`release`. Verifica il registro di quel tentativo, con ID, revisioni e
+provenienza di ciascun deployment riusato. Il servizio Pilot riceve i dati
+di versione all'endpoint privato con PIZZAOS_RELEASE_MONITOR_AUTH del profilo
+Production di GitHub. Se la conferma manca, controllare la versione dal
+SuperAdmin e ripetere soltanto l'ingestione con
+`gh workflow run release-registry.yml --ref main -f source_run=<ID_RUN_PILOT>`.
+L'artefatto deve essere disponibile e la versione deve avere profilo e
+contratto di schema. Non reinviare una pubblicazione per recuperare un
+inserimento nel registro. Prove in `scripts/release-registry.test.mjs`.
+
 Il [workflow di rilascio](../../../.github/workflows/pilot-release.yml) richiede sulla stessa revisione sia la verifica del servizio sia la [verifica web del pilota](../../../docs/testing/strategy.md#verifica-del-pilota). Nel percorso completo entrambe precedono la migrazione del database del pilota. Nel [percorso mirato](../../../docs/testing/strategy.md#verifiche-mirate) i job possono confermare prove GitHub già superate sullo stesso albero. Il rilascio riconcilia la base, prepara e promuove soltanto la superficie cambiata e conserva le verifiche di schema e dei cinque domini. I job Production installano le dipendenze senza ripristinare lo store pnpm dei controlli. Se una fallisce o viene saltata, migrazione e pubblicazione restano bloccate. Le pull request eseguono la verifica web accanto al contratto MCP senza accesso all'ambiente di rilascio. Una verifica automatica superata attesta solo la candidata provata.
 
 Le verifiche online sono registrate nel documento del servizio, inclusi mapping degli host, Google, cookie e permessi, flusso contanti/consegna, Stripe sandbox e riavvio. Il [verbale client](../../../services/checkout-api/online-client-verification.md) documenta Stripe Elements/3DS e tre email Delivered per quella prova. Il 23 novembre le email operative sono passate a `test_open` nel solo pilota: l'allowlist iniziale non è l'ultima modalità registrata. Prima dell'attivazione commerciale completare prove su dispositivi fisici distinti e controlli tra sedi e ambienti della versione candidata. D16/D31 e i criteri della roadmap restano aperti.

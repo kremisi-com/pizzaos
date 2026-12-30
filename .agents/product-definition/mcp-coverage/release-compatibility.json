@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Compatibilità della copia selettiva e dell'accesso Sandbox",
+      "reason": "Il SuperAdmin usa il pannello per le copie e le verifiche di rilascio. I protocolli firmati restano riservati ai servizi.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/copy-compatibility.ts",
+          "digest": "d95a748ea25158c3f09e626cede6363b61d67c2be9180bbc995c02e2f2d82073"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/copy-network.ts",
+          "digest": "e3ba1c6ac91671612111738eb6757232bb3b181d64d7c01ac3c0b38a0beb1706"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/environment-copy.ts",
+          "digest": "7c45d28ef368b4e48f4c4a27716e5462ed749c492a0ce259460d309f0a565ff3"
+        }
+      ]
+    }
+  ]
+}
