@@ -529,3 +529,8 @@ richiedono verifica del conto per metadati prima di qualsiasi intervento.
 Non azzerare le ricevute o cambiare piattaforma su un archivio già associato.
 Controllare separatamente il catalogo, gli eventi ricevuti e un pagamento
 riconciliato sul conto giusto. La prova in locale sostituisce il trasporto HTTP.
+
+Il profilo Sandbox operational-stripe-test-v2 impedisce di ripristinare il
+lettore Custom dopo la prima operazione sul nuovo conto. Il registro confronta
+il profilo completo, quindi anche una futura pubblicazione privata deve usare
+una fonte compatibile. Il ricevitore installato e il protocollo restano invariati.
