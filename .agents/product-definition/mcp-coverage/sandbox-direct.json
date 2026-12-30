@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Addebiti diretti Stripe nella Sandbox operativa",
+      "coverage": "panel",
+      "tools": [],
+      "reason": "Il SuperAdmin verifica il conto della sede nel pannello. La conferma di test avviene sulla pagina riservata di Stripe e il cliente compila Stripe Elements. La creazione e il recupero dei conti restano interni al servizio. Nessun nuovo strumento MCP.",
+      "changes": [
+        {
+          "path": "services/checkout-api/src/sandbox-stripe-fixture.ts",
+          "digest": "ac0519de5b7f7c211ebdab0ffd95cb0276844a17fdc9d41ddc9dc0242623ad00"
+        },
+        {
+          "path": "services/checkout-api/src/sandbox-stripe.ts",
+          "digest": "44c4d18f80db26277bea98b3c0a7a256f116265cc2b2ecda2c0decdddd502c14"
+        }
+      ]
+    }
+  ]
+}

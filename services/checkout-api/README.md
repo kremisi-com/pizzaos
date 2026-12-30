@@ -475,7 +475,35 @@ Nel solo Client Sandbox impostare NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY (pk_test_)
 della stessa piattaforma alla build. Assenza di tutte le chiavi mantiene i soli
 contanti. Configurazioni parziali API o credenziali ordinarie sono escluse.
 
-La piattaforma deve consentire la creazione di conti Custom italiani di prova.
+#### Conti Connect per addebiti diretti di prova
+
+Abilitare Connect nella piattaforma Stripe dedicata alla Sandbox prima della
+prima copia. Per ogni sede italiana il servizio usa un conto di test con
+`controller.fees.payer=account`, `controller.losses.payments=stripe`,
+`controller.requirement_collection=stripe` e `controller.stripe_dashboard.type=none`.
+Stripe addebita le commissioni simulate al conto connesso.
+La configurazione segue le [proprietà del controller](https://docs.stripe.com/connect/migrate-to-controller-properties)
+senza richiedere esenzioni per i conti Custom.
+
+Per ogni nuovo conto completare una volta la registrazione ospitata da Stripe
+in modalità test. Fino alla conferma restano disponibili gli ordini in contanti.
+
+1. Verificare che il conto associato alla sede appartenga alla piattaforma
+   dedicata e che il metadato `pizzaosSandbox` coincida con l'impronta della sede.
+2. Se la dashboard Stripe non offre il collegamento, generare un
+   [Account Link](https://docs.stripe.com/api/account_links/create) con il solo
+   SDK server e la chiave di test della piattaforma. Usare
+   `stripe.accountLinks.create` con `account` pari all'ID verificato,
+   `type` pari a `account_onboarding` e sia `refresh_url` sia `return_url`
+   impostati su `https://admin.sandbox.pizzaos.app`. Aprire il link riservato
+   nella sessione di collaudo senza copiarlo nei log. Se scade, generarne uno nuovo.
+3. Controllare l'indicazione di account di test e i dati fittizi. Scegliere
+   «Usa numero di telefono di test» e «Usa codice di test». Completare la
+   simulazione su Stripe. Non inviare `tos_acceptance` dall'API.
+4. Al ritorno, verificare lo stato della sede dopo l'evento `account.updated`
+   o un nuovo ingresso dal Pilot. La carta richiede `charges_enabled` vero e
+   `card_payments` attivo. Il ritorno al gestionale da solo non attesta l'esito.
+
 Configurare gli eventi Connect di test su https://api.sandbox.pizzaos.app/v1/stripe/connect-webhook
 per account.updated, payment_intent.*, refund.* e charge.refunded. Il corpo
 originale viene verificato prima della riconciliazione. Solo i conti locali con
@@ -485,8 +513,17 @@ e la [simulazione di registrazione](https://docs.stripe.com/connect/testing-veri
 solo in questa piattaforma. Nessun documento, conto bancario reale o dato del titolare.
 
 In caso di errore verificare lo stato Stripe per la sede e la ricevuta
-sandbox-stripe-connect in ordering_entity_records. Una verifica esito della
-copia recupera il conto. L'ingresso SuperAdmin dal Pilot tenta tre sedi
+`sandbox-stripe-direct` in `ordering_entity_records`. Il namespace entra
+nell'impronta dei metadati insieme a piattaforma e sede. Le ricevute
+`sandbox-stripe-connect` restano archiviate. Prima del passaggio verificare
+che i tentativi sui conti Custom non abbiano prodotto PaymentIntent. In caso
+contrario sospendere il passaggio per preservarne la riconciliazione.
+Conservare lo storico e non spostare ricevute fra i due namespace.
+
+La verifica dell'esito della copia recupera il conto. Prima di crearne uno
+il servizio cerca un conto con la stessa impronta anche se manca la ricevuta
+locale. Se trova più corrispondenze, sospende l'associazione.
+L'ingresso SuperAdmin dal Pilot tenta tre sedi
 pendenti per volta. Le richieste scadute oltre la finestra di sicurezza
 richiedono verifica del conto per metadati prima di qualsiasi intervento.
 Non azzerare le ricevute o cambiare piattaforma su un archivio già associato.
