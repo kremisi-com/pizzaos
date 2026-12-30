@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import Stripe from "stripe";
@@ -6,6 +7,8 @@ import { createCustomerDocuments } from "./customer-documents";
 import { createEntityOrderingRepository } from "./entity-ordering-repository";
 import { createGroupOrderingService } from "./group/group-service";
 import { buildOrderingApp } from "./http-app";
+import { createTargetedStripeWebhook } from "./jobs/webhook";
+import { createSandboxStripe } from "./sandbox-stripe";
 import { createPostgresMenuImages } from "./menu-images";
 import { OrderingError } from "./ordering-error";
 import { assertNewCheckoutContacts } from "./phone-verification/ordering";
@@ -18,6 +21,14 @@ import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
 import { loadRestaurantOrderAccess } from "./restaurant-order-access";
 import { createSandboxAuth, createSandboxBootstrapInvite } from "./sandbox-invites";
 import { registerStorePromotionRoutes } from "./store-promotions/http";
+
+const reconcilePath = "/v1/internal/sandbox-reconcile";
+function authorizeReconcile(request: FastifyRequest, token?: string) {
+  if (!token || token.trim().length < 32 || request.headers.origin || request.headers.cookie) return false;
+  const expected = Buffer.from("Bearer " + token);
+  const given = Buffer.from(request.headers.authorization ?? "");
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
 
 const adminOrigin = "https://admin.sandbox.pizzaos.app";
 const customerOrigin = "https://client.sandbox.pizzaos.app";
@@ -42,7 +53,7 @@ function unavailable(): never {
   throw new OrderingError("payment_method_unavailable", "Sono disponibili solo contanti di prova.");
 }
 
-function scopeRequest(request: FastifyRequest, route: string) {
+function scopeRequest(request: FastifyRequest, route: string, cards: boolean) {
   const origin = request.headers["x-pizzaos-origin"];
   if (request.method !== "GET" && request.headers.origin !== origin) throw new OrderingError("forbidden", "Origine non consentita.");
   const rider = route.startsWith("/v1/pilot/rider/");
@@ -61,25 +72,33 @@ function scopeRequest(request: FastifyRequest, route: string) {
   }
   const body = request.body as { method?: unknown; wallet?: unknown; simulation?: unknown;
     collection?: { method?: unknown }; collectedExternally?: unknown; externalReturn?: unknown } | undefined;
-  if (route === "/v1/pilot/checkouts" && (origin !== customerOrigin || body?.method !== "cash"
+  if (route === "/v1/pilot/checkouts" && (origin !== customerOrigin || (body?.method !== "cash" && !(cards && body?.method === "card"))
     || body.wallet !== undefined || body.simulation !== undefined)) unavailable();
   if (body?.collectedExternally || body?.externalReturn || body?.collection && body.collection.method !== "cash") unavailable();
 }
 
-/** Separate composition: no workflow admission, outbox, push, payment transport or external geocoding. */
+/** Only the dedicated Stripe test transport is available here. Never use pilot keys or billing. */
 export async function buildOperationalSandbox(pool: Pool,
   config: { authSecret: string; proxySecret: string; superadminEmails: string[] },
   env: Record<string, string | undefined>): Promise<FastifyInstance> {
   const { superadminEmails } = config;
   const auth = createSandboxAuth(pool, config);
+  const cards = createSandboxStripe(pool, env);
   const environmentCopy = configureEnvironmentCopy(pool, { releaseTarget: "sandbox", superadminEmails }, env,
-    (actor, requestId) => createSandboxBootstrapInvite(pool, config, actor, requestId));
+    async (actor, requestId) => {
+      const invite = await createSandboxBootstrapInvite(pool, config, actor, requestId);
+      await cards?.ensure();
+      return invite;
+    }, cards?.ensure);
   const repository = createEntityOrderingRepository(pool, {
     async enrichContext(connection, state, context, write) {
       await loadRestaurantOrderAccess(connection, state, context, write);
-      context.restaurantAccess = Object.fromEntries(Object.keys(state.stores).map(id => [id, {
-        published: true, open: true, ...context.restaurantAccess?.[id], stripeAccount: null, card: false,
-      }]));
+      const ids = Object.keys(state.stores);
+      const accounts = cards && ids.length ? await cards.accounts(connection, ids, write) : undefined;
+      context.restaurantAccess = Object.fromEntries(ids.map(id => {
+        const stripeAccount = accounts?.get(id) ?? null;
+        return [id, { published: true, open: true, ...context.restaurantAccess?.[id], stripeAccount, card: !!stripeAccount }];
+      }));
     },
     beforeCommit: assertNewCheckoutContacts,
   });
@@ -88,7 +107,7 @@ export async function buildOperationalSandbox(pool: Pool,
   const operational = createPromotionsOrderingServices({
     repository, customerDocuments, superadminEmails, storeImages: images,
     operationalSandbox: true, activateOrderCalendar: true, requireServiceCalendar: true, requireCoordinateTime: true,
-    payments: { create: unavailable, read: unavailable, cancel: unavailable, refund: unavailable, readRefund: unavailable },
+    payments: cards?.payments ?? { create: unavailable, read: unavailable, cancel: unavailable, refund: unavailable, readRefund: unavailable },
     storeGeocoding: {
       signingSecret: config.authSecret,
       async search(address) { return [{ address, latitude: 0, longitude: 0 }]; },
@@ -111,8 +130,13 @@ export async function buildOperationalSandbox(pool: Pool,
     sessions.set(request, actor);
     return actor;
   }
+  const groups = createGroupOrderingService({ repository: operational.repository, ordering: service });
+  const reconcile = createTargetedStripeWebhook({ pool, service, groups, repository: operational.repository, environment: "test", requireTerminalReceipt: true });
   const app = buildOrderingApp({
+    connectWebhook: cards ? async (body, signature) => reconcile(await cards.receive(body, signature)) : undefined,
     ...auth, authenticate, service, environmentCopy, customerOrigin, customerDocuments, menuImages: images,
+    authorizeProxy: request => request.routeOptions.url === reconcilePath
+      ? authorizeReconcile(request, env.PIZZAOS_SANDBOX_RECONCILE_AUTH) : auth.authorizeProxy?.(request) ?? false,
     requestLimits: requestLimits(env),
     orderingSites: { domain: "", origins: [adminOrigin, customerOrigin, riderOrigin], repository: operational.repository },
     customerContacts: createPostgresCustomerContacts(pool, { environment: "test" }),
@@ -126,14 +150,29 @@ export async function buildOperationalSandbox(pool: Pool,
   });
   app.addHook("preValidation", async (request, reply) => {
     const route = request.routeOptions.url ?? "";
-    if (route.startsWith("/v1/stripe/")) throw new OrderingError("not_found", "Percorso non disponibile.");
+    if (route.startsWith("/v1/stripe/") && !(cards && route === "/v1/stripe/connect-webhook")) throw new OrderingError("not_found", "Percorso non disponibile.");
     if (!route.startsWith("/v1/pilot/")) return;
     reply.header("cache-control", "no-store");
     if (!await authenticate(request)) throw new OrderingError("unauthorized", "Accedi per continuare.");
-    scopeRequest(request, route);
+    scopeRequest(request, route, !!cards);
+    // Verify once for this immutable SDK client, before acquiring any economic locks.
+    if (cards && (route === "/v1/pilot/stores/:id" || route.startsWith("/v1/pilot/restaurant-onboarding/")
+      || route.endsWith("/additions") || route.endsWith("/additions/quote")
+      || route === "/v1/pilot/checkouts" && (request.body as { method: string }).method === "card")) {
+      await cards.available();
+    }
+  });
+  app.post(reconcilePath, async (request, reply) => {
+    if (request.body !== undefined || Object.keys(request.query as object).length) {
+      throw new OrderingError("invalid_input", "Nessun parametro consentito.");
+    }
+    if (cards) {
+      if (!await cards.available()) throw new OrderingError("service_unavailable", "Stripe Sandbox non disponibile.");
+      await service.tick();
+    }
+    return reply.header("cache-control", "no-store").code(204).send();
   });
   // The client and the operator read these projections even for individual orders.
-  const groups = createGroupOrderingService({ repository: operational.repository, ordering: service });
   app.get<{ Querystring: { storeId: string } }>("/v1/pilot/groups/context", async request => {
     const { storeId } = request.query;
     if (typeof storeId !== "string" || Object.keys(request.query).length !== 1) throw new OrderingError("invalid_input", "Sede non valida.");
@@ -146,7 +185,24 @@ export async function buildOperationalSandbox(pool: Pool,
   const stripe = new Stripe("disabled", { httpClient: Stripe.createFetchHttpClient(unavailable), maxNetworkRetries: 0 });
   const onboarding = createRestaurantOnboarding({ pool, stripe, adminOrigin, releaseTarget: "sandbox", superadminEmails,
     repository: operational.repository, ordering: service, copyDestinations: environmentCopy?.destinations });
-  registerRestaurantOnboardingRoutes(app, { authenticate, onboarding: onboarding.port, adminOrigin });
+  const sandboxPort: typeof onboarding.port = cards ? {
+    ...onboarding.port,
+    async platform(actor, range) {
+      const overview = await onboarding.port.platform(actor, range);
+      const ids = overview.restaurants.flatMap(row => row.storeId ? [row.storeId] : []);
+      const accounts = await cards.accounts(pool, ids, false);
+      for (const row of overview.restaurants) if (row.storeId) {
+        row.connectStatus = accounts.has(row.storeId) ? "ready" : "verifying";
+      }
+      return overview;
+    },
+    async store(actor, storeId) {
+      const overview = await onboarding.port.store(actor, storeId);
+      const accounts = await cards.accounts(pool, [storeId], false);
+      return { ...overview, connectStatus: accounts.has(storeId) ? "ready" : "verifying" };
+    },
+  } : onboarding.port;
+  registerRestaurantOnboardingRoutes(app, { authenticate, onboarding: sandboxPort, adminOrigin });
   registerPilotExtensionRoutes(app, { authenticate, delivery, analytics });
   registerPromotionRoutes(app, { authenticate, promotions });
   registerStorePromotionRoutes(app, { authenticate, offers, images });

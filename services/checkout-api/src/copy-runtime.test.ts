@@ -41,6 +41,19 @@ for (const target of ["sandbox", "production"] as const) {
         ? env.PIZZAOS_COPY_PRODUCTION_PUBLIC_KEY : env.PIZZAOS_COPY_SANDBOX_PUBLIC_KEY })).toThrow();
     } finally { await pool.end(); }
   });
+  it(target + " admits only complete, dedicated Stripe test configuration in operational Sandbox", () => {
+    const keys = { PIZZAOS_SANDBOX_RECONCILE_AUTH: "r".repeat(32), PIZZAOS_SANDBOX_STRIPE_ACCOUNT_ID: "acct_Example",
+      PIZZAOS_SANDBOX_STRIPE_SECRET_KEY: "sk_test_" + "a".repeat(32),
+      PIZZAOS_SANDBOX_STRIPE_WEBHOOK_SECRET: "whsec_" + "b".repeat(32) };
+    const load = (change: object) => () => copyRuntimeConfiguration({ ...env, ...keys, ...change });
+    if (sandbox) expect(load({})).not.toThrow();
+    else expect(load({})).toThrow();
+    for (const change of [{ PIZZAOS_SANDBOX_STRIPE_SECRET_KEY: "sk_live_" + "a".repeat(32) },
+      { PIZZAOS_SANDBOX_STRIPE_SECRET_KEY: undefined }, { PIZZAOS_SANDBOX_STRIPE_ACCOUNT_ID: undefined },
+      { PIZZAOS_SANDBOX_RECONCILE_AUTH: undefined }, { PIZZAOS_SANDBOX_RECONCILE_AUTH: env.AUTH_SECRET },
+      { PIZZAOS_SANDBOX_STRIPE_WEBHOOK_SECRET: undefined }, { STRIPE_SECRET_KEY: "other" },
+      { PIZZAOS_STRIPE_CONNECT_WEBHOOK_SECRET: "other" }]) expect(load(change)).toThrow();
+  });
   it(target + " binds isolated runtime to its own project, role, database and profile", () => {
     expect(copyRuntimeConfiguration(env).target).toBe(target);
     for (const change of [

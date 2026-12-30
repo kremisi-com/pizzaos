@@ -9,6 +9,9 @@ import { PlatformIntegrationsScreen } from "../features/platform-integrations";
 import { platformIntegrationsApi } from "./api/platform-integrations-api";
 import { UnsavedChangesProvider } from "../features/unsaved-changes";
 
+import { releaseApi } from "./api/release-api";
+
+const Releases = dynamic(() => import("../features/release-control"));
 const MarketingPage = dynamic(() => import("./site-cms-page"));
 
 export function RegistrationPage() {
@@ -21,6 +24,7 @@ export function PlatformProvider({ actorId, children, sandboxAvailable }: { acto
 
 export function PlatformPage({ section, selected, demo }: { section: PlatformSection; selected?: string; demo?: string }) {
   return <RestaurantPlatformScreen section={section} selected={selected} demo={demo}
+    releases={section === "releases" ? <Releases api={releaseApi} /> : undefined}
     marketing={section === "marketing" ? <MarketingPage /> : undefined}
     integrations={section === "integrations" ? <PlatformIntegrationsScreen api={platformIntegrationsApi} /> : undefined} />;
 }

@@ -53,6 +53,8 @@ test("quattro target, cinque domini e schema confermati", async () => {
   const f = fixture();
   await f.run();
   assert.equal(f.records.verificata.sha, sha);
+  assert.equal(f.records.precedente.deployments[0].id, "dpl_old0");
+  assert.equal(f.records.precedente.deployments[0].sha, "b".repeat(40));
   assert.equal(Object.keys(f.records.dopo).length, 9);
   assert.equal(f.records.dopo["rider.pizzaos.app"], "dpl_new1");
 });

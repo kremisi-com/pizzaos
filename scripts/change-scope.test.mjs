@@ -2,10 +2,33 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classify, scope } from "./change-scope.mjs";
+import { classify, documentationOnly, scope } from "./change-scope.mjs";
 
 const css = { mode: "100644", oldMode: "100644", status: "M",
   path: "apps/landing/src/features/showcase/showcase.css", before: " bottom: 80px;", source: " bottom: 18px;" };
+
+test("solo il rilascio della PR #99 è superfluo, senza saltare i controlli in coda", () => {
+  const base = "f3444ba01a56e263c5a49146acc4484dcd9b2fac";
+  const head = "77199b9e88b9fc10411e79fa16121501154befab";
+  assert.equal(documentationOnly(base, head), true);
+  assert.equal(scope(base, head), "full");
+  assert.equal(documentationOnly("65dabc63bc63fe415d1388fd8416483708950065", head), false);
+  assert.equal(documentationOnly(head, head), false);
+  assert.equal(documentationOnly(head, base), false);
+});
+
+test("il controllo documentale verifica percorsi e modalità oltre i primi 300 file", () => {
+  const check = raw => documentationOnly("a".repeat(40), "b".repeat(40), () => raw);
+  const changed = (path, mode = "100644") => ":100644 " + mode + " 12345 67890 M\0" + path + "\0";
+  const docs = changed("docs/testing/strategy.md").repeat(301);
+  assert.equal(check(docs + changed("apps/client/README.md")), true);
+  for (const path of [css.path, "public/manual.md", "docs/new.sql", ".github/workflows/pilot-release.yml",
+    ".agents/product-definition/mcp-coverage/guard.json", "docs/file.md\n.sql"])
+    assert.equal(check(docs + changed(path)), false);
+  for (const mode of ["120000", "100755", "160000"]) assert.equal(check(changed("README.md", mode)), false);
+  assert.equal(check(""), false);
+  assert.equal(check("bad"), false);
+});
 test("landing e priorità locali", () => {
   assert.equal(classify([css]), "landing");
   const priority = { ...css, path: css.path.replace("showcase.css", "comparison-priorities.json") };

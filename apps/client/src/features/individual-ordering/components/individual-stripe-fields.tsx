@@ -3,6 +3,8 @@
 import { CardElement, Elements, useElements, useStripe } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js/pure";
 import { useEffect, useMemo } from "react";
+import { sandboxDemoOrigins } from "@pizzaos/domain";
+import styles from "./individual-checkout.module.css";
 
 type CardConfirmationContext = { targetedOrder?: boolean; reference?: string; wallet?: "satispay"; stripeAccount?: string; authenticationRequired?: boolean };
 export type ConfirmIndividualPayment = (clientSecret: string, context?: CardConfirmationContext) => Promise<void>;
@@ -14,7 +16,8 @@ export async function confirmScopedCardPayment(confirm: ConfirmIndividualPayment
   else await confirm(clientSecret);
 }
 
-function SecureCard({ onReady, stripeAccount, authenticationRequired, wallet }: {
+function SecureCard({ onReady, stripeAccount, authenticationRequired, wallet, sandbox }: {
+  sandbox: boolean;
   onReady: (confirm: ConfirmIndividualPayment | null) => void; wallet?: "satispay"; stripeAccount?: string; authenticationRequired?: boolean;
 }) {
   const stripe = useStripe();
@@ -49,16 +52,31 @@ function SecureCard({ onReady, stripeAccount, authenticationRequired, wallet }: 
     return () => { active = false; onReady(null); };
   }, [stripe, elements, onReady, stripeAccount, authenticationRequired, wallet]);
   if (authenticationRequired || wallet) return null;
-  return <div aria-label="Dati carta sicuri"><CardElement options={{ hidePostalCode: true }} /></div>;
+  return <div aria-label="Dati carta sicuri">
+    {sandbox && <aside className={styles.testCards}>
+      <strong>Stripe Sandbox · Nessun addebito reale</strong>
+      <p>Usa solo queste carte di prova. Non inserire dati reali.</p>
+      <dl>
+        <div><dt>Pagamento riuscito</dt><dd>4242 4242 4242 4242</dd></div>
+        <div><dt>Pagamento rifiutato</dt><dd>4000 0000 0000 0002</dd></div>
+        <div><dt>3D Secure</dt><dd>4000 0000 0000 3220</dd></div>
+      </dl>
+      <p>Inserisci una scadenza futura e tre cifre qualsiasi per il CVC.</p>
+    </aside>}
+    <CardElement options={{ hidePostalCode: true, disableLink: sandbox }} />
+  </div>;
 }
 
 export function IndividualStripeFields({ onReady, stripeAccount, authenticationRequired, wallet }: {
   onReady: (confirm: ConfirmIndividualPayment | null) => void; wallet?: "satispay"; stripeAccount?: string; authenticationRequired?: boolean;
 }) {
-  const key = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+  const sandbox = typeof document !== "undefined" && (document.body.dataset.sandboxOperational === "1"
+    || document.location.origin === sandboxDemoOrigins.client);
+  const configured = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+  const key = sandbox && (!configured?.startsWith("pk_test_") || !stripeAccount || wallet) ? undefined : configured;
   const stripe = useMemo(() => key ? loadStripe(key, { locale: "it", ...(stripeAccount ? { stripeAccount } : {}) }) : null, [key, stripeAccount]);
   if (!stripe) return <p role="alert">{stripeAccount ? "Pagamento con carta temporaneamente indisponibile." : "Pagamento carta non configurato. Puoi scegliere i contanti."}</p>;
   return <Elements key={stripeAccount ?? "platform"} stripe={stripe}>
-    <SecureCard wallet={wallet} onReady={onReady} stripeAccount={stripeAccount} authenticationRequired={authenticationRequired} />
+    <SecureCard sandbox={sandbox} wallet={wallet} onReady={onReady} stripeAccount={stripeAccount} authenticationRequired={authenticationRequired} />
   </Elements>;
 }

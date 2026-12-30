@@ -6,6 +6,7 @@ import { cleanupDom, domFireEvent, domScreen, domWaitFor, renderDom } from "@piz
 import type {
   IndividualApi, IndividualCart, IndividualCheckout, IndividualOrder, IndividualQuote, IndividualStore
 } from "@pizzaos/domain";
+import { IndividualStripeFields } from "../features/individual-ordering/components/individual-stripe-fields";
 import { IndividualOrderingScreen } from "../features/individual-ordering/components/individual-ordering-screen";
 
 const provider = vi.hoisted(() =>
@@ -126,7 +127,34 @@ describe("checkout operativo: pagamento carta e recupero", () =>
     vi.clearAllMocks();
     vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "pk_test_checkout");
   });
-  afterEach(() => { cleanupDom(); vi.unstubAllEnvs(); });
+  afterEach(() => { cleanupDom(); vi.unstubAllEnvs(); delete document.body.dataset.sandboxOperational; });
+
+  it("espone solo in Sandbox i numeri ufficiali e conferma tramite Stripe Elements sul conto di prova", async () => {
+    document.body.dataset.sandboxOperational = "1";
+    const ready = vi.fn();
+    renderDom(<IndividualStripeFields onReady={ready} stripeAccount="acct_test" />);
+    expect(domScreen.getByText("4242 4242 4242 4242")).toBeTruthy();
+    expect(domScreen.getByText("4000 0000 0000 0002")).toBeTruthy();
+    expect(domScreen.getByText("4000 0000 0000 3220")).toBeTruthy();
+    expect(domScreen.getByText(/Non inserire dati reali/)).toBeTruthy();
+    expect(domScreen.getByRole("button", { name: "Inserisci carta di prova" })).toBeTruthy();
+    const confirm = ready.mock.calls.at(-1)?.[0];
+    await confirm(CLIENT_SECRET, { stripeAccount: "acct_test" });
+    expect(provider.confirmCardPayment).toHaveBeenCalledWith(CLIENT_SECRET, { payment_method: { card: provider.card } });
+    await expect(confirm(CLIENT_SECRET, { stripeAccount: "acct_other" })).rejects.toThrow();
+    expect(provider.confirmCardPayment).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(window.localStorage)).not.toContain(CLIENT_SECRET);
+  });
+
+  it("in Sandbox rifiuta carta senza conto e chiave non di prova", () => {
+    document.body.dataset.sandboxOperational = "1";
+    renderDom(<IndividualStripeFields onReady={vi.fn()} />);
+    expect(domScreen.queryByRole("button", { name: "Inserisci carta di prova" })).toBeNull();
+    cleanupDom();
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "pk_live_invalid");
+    renderDom(<IndividualStripeFields onReady={vi.fn()} stripeAccount="acct_test" />);
+    expect(domScreen.queryByRole("button", { name: "Inserisci carta di prova" })).toBeNull();
+  });
 
   it.each(["paid", "declined"] as const)("simula %s senza campi carta o chiavi Stripe", async simulation => {
     vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "");

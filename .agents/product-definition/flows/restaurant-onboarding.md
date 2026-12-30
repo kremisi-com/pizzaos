@@ -1,5 +1,29 @@
 # Onboarding pizzerie e canone PizzaOS
 
+## Ambienti e rilasci
+
+Dal Pilot, il SuperAdmin apre **Ambienti e rilasci** nella barra laterale.
+La console mostra le revisioni attive per componente, la cronologia Pilot con
+numero di esecuzione, modifiche, collegamenti alle prove, anomalie e compatibilità
+delle copie. Il Pilot resta automatico. Il comando Aggiorna apre la scelta della
+versione verificata. Per la Produzione la conferma riguarda la sola API privata.
+La pubblicazione non attiva il sito, i pagamenti o l'onboarding commerciale.
+
+Verifica non pubblica. Il controllo finale comprende il dominio e la sonda
+firmata della destinazione. L'accesso Sandbox deve risultare compatibile.
+Un problema del tratto Sandbox verso Produzione è segnalato separatamente.
+La cronologia conserva l'attore e lo stato anche a pagina chiusa. Dopo una
+risposta incerta si rilegge la richiesta. La console non invia automaticamente
+un nuovo comando. Se la versione attiva cambia occorre riconfermare la scelta.
+Un esito di promozione da chiarire blocca ulteriori pubblicazioni fino a una
+verifica positiva. Se i componenti non concordano serve un intervento tecnico.
+
+Ripristina pubblica nuovamente il sorgente di una versione già rilasciata
+con successo nella stessa destinazione e ancora compatibile. Lo schema deve
+corrispondere, nessun dato è riavvolto. Non sono disponibili versioni anteriori
+all'introduzione del registro. I controlli online e le eventuali limitazioni
+operative sono distinti dai test automatici. Vedi la [procedura di rilascio](../../../services/checkout-api/src/release-control/README.md).
+
 ## Ambiente della console
 
 Il SuperAdmin vede l'ambiente nella testata di ogni sezione di piattaforma,
@@ -175,16 +199,29 @@ accesso. La prima operazione sugli inviti dopo la scadenza elimina i dati nomina
 scaduti conservando il riferimento opaco contro i duplicati.
 
 Il cliente di prova conferma maggiore età e documenti e usa il numero simulato.
-Indirizzi e coordinate sono simulati, senza geocodifica esterna. Sono ammessi solo
-contanti di prova, senza email, notifiche push o incassi esterni. La Produzione
+Indirizzi e coordinate sono simulati, senza geocodifica esterna. Sono ammessi
+contanti di prova e, con piattaforma Stripe Sandbox dedicata, [carte di prova](customer-ordering-and-payment.md#carte-stripe-nella-sandbox-operativa).
+Restano esclusi email, notifiche push e incassi reali. Dopo la copia confermata
+o la verifica di una copia esistente si associa un conto Connect di prova per
+sede. L'ingresso autenticato del SuperAdmin da Pilot recupera le sedi ancora
+senza conto pronto. La creazione del conto è separata dalla transazione di
+copia. Se non riesce, la sede resta disponibile per i contanti. La Produzione
 riceve richieste firmate, con verifica dell'identità anche in destinazione.
-Una revisione diversa dei servizi blocca la copia e l'ingresso dal Pilot.
+Il Pilot, la Sandbox e il ricevitore privato possono utilizzare revisioni Git
+diverse. Sono distinti il protocollo di copia e quello di ingresso. Il
+SuperAdmin verifica separatamente la disponibilità dei due percorsi. Un
+formato di copia incompatibile o una proiezione che perde dati impediscono
+di completare la copia. L'ingresso resta possibile se il suo protocollo è
+compatibile. Un collegamento non verificabile richiede un controllo e non
+costituisce conferma di esito di un'operazione già inviata.
+Un cambio di formato invalida l'anteprima aperta e richiede di ripeterla.
+Le ricevute delle copie già completate restano consultabili.
 
 [Specifica](../../design/2026-12-29-store-environment-copy/design.md) e
 [profilo operativo](../../design/2026-12-29-operational-copy/design.md).
 Prove con PostgreSQL in sandbox-operational.contract.test.ts, sandbox-invites.contract.test.ts
 e initialization.contract.test.ts. Il collaudo online richiede verifiche separate per ambiente.
-Prove locali in demo-transfer-adapter.postgres.test.ts, restaurant-onboarding-ui.contract.test.tsx
+Prove locali in copy-compatibility.test.ts, demo-transfer-adapter.postgres.test.ts, restaurant-onboarding-ui.contract.test.tsx
 e restaurant-proposal.spec.ts con risposte simulate del pannello. T024 resta aperta per
 l'abilitazione e il collaudo degli ambienti reali.
 

@@ -1,4 +1,4 @@
-import { createPublicKey, randomUUID, type KeyObject } from "node:crypto";
+import { createPublicKey, randomUUID } from "node:crypto";
 import { copyDestinations, type ReleaseTarget, type StoreCopyResult } from "@pizzaos/domain";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
@@ -6,6 +6,7 @@ import { installTransferredStore, readStoreForTransfer } from "../entity-orderin
 import { materializeOrdering } from "../entity-ordering-storage/materialize";
 import { OrderingError } from "../ordering-error";
 import { exportCopy, hash, projectCopy, snapshot } from "../store-duplication";
+import { accessProtocol, copyCompatibility, copyProtocol, releaseId, type CopyNetwork } from "./copy-compatibility";
 import { transferOptions } from "./demo-transfer";
 import { inTransaction } from "./repository";
 import { installImages } from "./transfer-production";
@@ -21,27 +22,21 @@ const action = z.discriminatedUnion("mode", [
   z.strictObject({ destination, mode: z.literal("status"), requestId })
 ]);
 const command = z.strictObject({
-  protocol: z.literal("pizzaos-copy-1"), origin: z.enum(["pilot", "sandbox"]), actor: z.string(),
-  store: z.string().min(1), input: action, release: z.string(), issued: z.number(), nonce: z.uuid()
+  protocol: z.literal(copyProtocol), origin: z.enum(["pilot", "sandbox"]), actor: z.string(),
+  store: z.string().min(1), input: action, release: releaseId, issued: z.number().int(), nonce: z.uuid()
 });
 type Command = z.infer<typeof command>;
 type Envelope = ReturnType<typeof seal>;
-interface Peer { key: KeyObject; send(message: Envelope): Promise<unknown> }
 const access = z.strictObject({
-  protocol: z.literal("pizzaos-sandbox-access-1"), actor: z.email(), requestId, release: z.string().regex(/^[a-f0-9]{40}$/),
+  protocol: z.literal(accessProtocol), actor: z.email(), requestId, release: releaseId,
   issued: z.number().int(), nonce: z.uuid()
 });
 
-export interface CopyNetwork {
-  issue?: (actor: { name: string; email: string }, requestId: string) => Promise<{ url: string }>;
-  target: ReleaseTarget; release: string; key: KeyObject; admins: Set<string>;
-  peers: Partial<Record<ReleaseTarget, Peer>>;
-}
+export type { CopyNetwork };
 
 function validate(network: CopyNetwork, raw: unknown) {
   const cmd = command.parse(raw);
-  if (!/^[a-f0-9]{40}$/.test(network.release) || cmd.release !== network.release
-    || Math.abs(Date.now() - cmd.issued) > 30000) unavailable();
+  if (!releaseId.safeParse(network.release).success || Math.abs(Date.now() - cmd.issued) > 30000) unavailable();
   const { input } = cmd;
   if (!copyDestinations(cmd.origin).includes(input.destination) || !network.admins.has(cmd.actor)) unavailable("forbidden");
   if (input.mode !== "status" && ((!input.options.menu && (input.options.photos || input.options.promotions))
@@ -73,8 +68,28 @@ function definitive(error: unknown) {
 
 const envelopeSchema = z.strictObject({ body: z.string(), signature: z.string() });
 const callbackSchema = z.strictObject({ ticket: envelopeSchema, nonce: z.uuid(), image: envelopeSchema.optional() });
-type Manifest = Awaited<ReturnType<typeof extract>> & { grants: Envelope[] };
+type Source = Awaited<ReturnType<typeof extract>>["source"];
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const manifest = z.strictObject({
+  revision: digest, source: z.custom<Source>(value => !!value && typeof value === "object"),
+  media: z.array(z.strictObject({ id: z.string(), type: z.string(), digest })), grants: z.array(envelopeSchema)
+});
+const resultSchema = z.discriminatedUnion("status", [
+  z.strictObject({ status: z.literal("preview"), revision: digest, products: z.number().int().nonnegative(),
+    promotions: z.number().int().nonnegative() }),
+  z.strictObject({ status: z.literal("created"), name: z.string(), storeId: z.string().min(1) }),
+  z.strictObject({ status: z.literal("absent") })
+]);
 
+// A signed v1 payload must survive the destination's selection unchanged.
+// In particular, do not silently drop fields added by a newer exporter.
+function checkSnapshot(data: z.infer<typeof manifest>, store: string, input: z.infer<typeof action>) {
+  if (input.mode === "status" || data.source.sourceId !== store
+    || data.grants.length !== (input.mode === "apply" ? data.media.length : 0)) unavailable();
+  const local = exportCopy(structuredClone(data.source), input.options);
+  if (hash(JSON.parse(JSON.stringify(local.source))) !== hash(data.source)
+    || hash(local.imageIds.sort()) !== hash(data.media.map(image => image.id).sort())) unavailable();
+}
 
 export function environmentCopy(pool: Pool, network: CopyNetwork) {
   function peer(id: ReleaseTarget) {
@@ -84,10 +99,11 @@ export function environmentCopy(pool: Pool, network: CopyNetwork) {
     return remote;
   }
 
+  const compatibility = copyCompatibility(network, peer);
   async function deliver(cmd: Command, ticket?: Envelope): Promise<StoreCopyResult> {
     const { input, origin, actor, store } = cmd;
     if (input.destination !== network.target) unavailable("forbidden");
-    return inTransaction(pool, async sql => {
+    const result = await inTransaction<StoreCopyResult>(pool, async sql => {
       const operator = await identity(sql, { email: actor });
       const scope = [origin, input.destination, store, actor, operator.id];
       const key = hash(["environment-copy", ...scope, input.mode === "preview" ? cmd.nonce : input.requestId]);
@@ -105,22 +121,23 @@ export function environmentCopy(pool: Pool, network: CopyNetwork) {
       }
       if (!ticket) unavailable("forbidden");
       const remote = peer(origin);
-      async function fetchPart<T>(image?: Envelope) {
+      async function fetchPart(image?: Envelope) {
         const challenge = { ticket, nonce: randomUUID(), ...(image && { image }) };
         const response = await remote.send(seal(network.key, challenge));
-        const signed = open(remote.key, response) as { challenge: string; data: T; conflict?: boolean };
+        const signed = open(remote.key, response) as { challenge: string; data: unknown; conflict?: boolean };
         if (signed.challenge !== hash(challenge)) unavailable();
         if (signed.conflict) unavailable("revision_conflict");
         validate(network, cmd);
         return signed.data;
       }
       async function pull() {
-        const data = await fetchPart<Manifest>();
-        if (input.mode === "apply" && input.revision !== hash([...scope, data.revision])) unavailable("revision_conflict");
+        const data = manifest.parse(await fetchPart());
+        checkSnapshot(data, store, input);
+        if (input.mode === "apply" && input.revision !== hash([cmd.protocol, ...scope, data.revision])) unavailable("revision_conflict");
         return data;
       }
       const data = await pull();
-      if (input.mode === "preview") return { status: "preview", revision: hash([...scope, data.revision]),
+      if (input.mode === "preview") return { status: "preview", revision: hash([cmd.protocol, ...scope, data.revision]),
         products: data.source.products.length, promotions: data.source.items.length };
       const storeId = randomUUID();
       const copy = projectCopy(storeId, input, data.source, new Date());
@@ -132,16 +149,21 @@ export function environmentCopy(pool: Pool, network: CopyNetwork) {
         const images = await Promise.all(batch.map(async ({ sourceId }) => {
           const media = mediaById.get(sourceId);
           if (!media?.grant) unavailable("revision_conflict");
-          return { ...media.item, bytes: await fetchPart<string>(media.grant) };
+          return { ...media.item, bytes: z.string().parse(await fetchPart(media.grant)) };
         }));
         await installImages(sql, storeId, batch, images);
       }
       await pull();
       return { status: "created", name: input.name, storeId };
     });
+    // The local receipt already exists at this point. Only provision against
+    // committed Sandbox IDs, including reconciliation after a lost response.
+    if (network.target === "sandbox" && result.status === "created") await network.onSandboxCreated?.(result.storeId);
+    return result;
   }
 
   return {
+    probe: compatibility.probe,
     destinations: copyDestinations(network.target).filter(id => !!network.peers[id]),
     async invite(actorId: string, value: unknown) {
       if (network.target !== "pilot") unavailable("forbidden");
@@ -150,7 +172,7 @@ export function environmentCopy(pool: Pool, network: CopyNetwork) {
       const remote = peer("sandbox");
       const { email } = await inTransaction(pool, sql => identity(sql, { id: actorId }));
       if (!network.admins.has(email)) unavailable("forbidden");
-      const ticket = access.parse({ protocol: "pizzaos-sandbox-access-1", actor: email, ...parsed.data,
+      const ticket = access.parse({ protocol: accessProtocol, actor: email, ...parsed.data,
         release: network.release, issued: Date.now(), nonce: randomUUID() });
       const reply = await remote.send(seal(network.key, ticket));
       const data = z.union([
@@ -167,28 +189,35 @@ export function environmentCopy(pool: Pool, network: CopyNetwork) {
       if (lookup.success) {
         const { origin, destination, requestId } = lookup.data;
         const actor = await inTransaction(pool, sql => identity(sql, { id: actorId }));
-        return deliver(validate(network, { protocol: "pizzaos-copy-1", origin, actor: actor.email, store,
+        return deliver(validate(network, { protocol: copyProtocol, origin, actor: actor.email, store,
           input: { destination, requestId, mode: "status" }, release: network.release, issued: Date.now(), nonce: randomUUID() }));
       }
       const input = action.safeParse(raw);
       if (!input.success || network.target === "production") unavailable("forbidden");
       const remote = peer(input.data.destination);
       const actor = await inTransaction(pool, sql => identity(sql, { id: actorId }));
-      const cmd = validate(network, { protocol: "pizzaos-copy-1", origin: network.target, actor: actor.email,
+      const cmd = validate(network, { protocol: copyProtocol, origin: network.target, actor: actor.email,
         store, input: input.data, release: network.release, issued: Date.now(), nonce: randomUUID() });
       const response = await remote.send(seal(network.key, cmd));
-      const signed = open(remote.key, response) as { challenge: string; result: StoreCopyResult; conflict?: boolean };
+      const signed = z.union([
+        z.strictObject({ challenge: digest, conflict: z.literal(true) }),
+        z.strictObject({ challenge: digest, result: resultSchema })
+      ]).parse(open(remote.key, response));
       if (signed.challenge !== hash(cmd)) unavailable();
-      if (signed.conflict) throw new OrderingError("revision_conflict", "Dati cambiati. Aggiorna l’anteprima.");
+      if ("conflict" in signed) throw new OrderingError("revision_conflict", "Dati cambiati. Aggiorna l’anteprima.");
+      if ((input.data.mode === "preview") !== (signed.result.status === "preview")
+        || (input.data.mode === "apply" && signed.result.status !== "created")) unavailable();
       return signed.result;
     },
     async receive(from: ReleaseTarget, envelope: unknown) {
       const remote = peer(from);
       const raw = open(remote.key, envelope);
+      const answer = await compatibility.answer(from, raw);
+      if (answer) return answer;
       const invite = access.safeParse(raw);
       if (invite.success) {
-        const { actor, issued, release, requestId } = invite.data;
-        if (from !== "pilot" || network.target !== "sandbox" || !network.issue || release !== network.release
+        const { actor, issued, requestId } = invite.data;
+        if (from !== "pilot" || network.target !== "sandbox" || !network.issue || !releaseId.safeParse(network.release).success
           || Math.abs(Date.now() - issued) > 30_000 || !network.admins.has(actor)) unavailable("forbidden");
         await inTransaction(pool, sql => identity(sql, { email: actor }));
         const challenge = hash(invite.data);

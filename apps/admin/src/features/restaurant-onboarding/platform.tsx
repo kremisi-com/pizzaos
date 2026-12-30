@@ -44,7 +44,7 @@ export interface PlatformActions extends CommercialActions, CopyActions, Transfe
   existingGrowCheckout(storeId: string): Promise<{ url: string }>;
 }
 
-export type PlatformSection = "agents" | "dashboard" | "restaurants" | "billing" | "integrations" | "marketing";
+export type PlatformSection = "agents" | "dashboard" | "restaurants" | "billing" | "integrations" | "marketing" | "releases";
 
 const navigation = {
   dashboard: { href: "/piattaforma", label: "Dashboard PizzaOS", icon: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" },
@@ -52,6 +52,7 @@ const navigation = {
   billing: { href: "/piattaforma/canoni", label: "Canoni PizzaOS", icon: "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6" },
   marketing: { href: "/piattaforma/sito-e-marketing", label: "Sito e marketing", icon: "M3 4h18v16H3z M3 9h18 M9 9v11" },
   agents: { href: "/piattaforma/agenti", label: "Agenti AI", icon: "M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4" },
+  releases: { href: "/piattaforma/ambienti", label: "Ambienti e rilasci", icon: "M3 3h18v6H3z M3 15h18v6H3z M7 6h2 M7 18h2" },
   integrations: { href: "/piattaforma/integrazioni", label: "Integrazioni", icon: "M9 3v6H3v6h6v6h6v-6h6V9h-6V3z" }
 } as const;
 
@@ -618,8 +619,8 @@ function RefreshButton() {
   </Button>;
 }
 
-export function RestaurantPlatformScreen({ section, selected = "", demo, integrations, marketing }: { section: PlatformSection; selected?: string; demo?: string; integrations?: ReactNode; marketing?: ReactNode }) {
-  const independent = section === "agents" || section === "integrations" || section === "marketing";
+export function RestaurantPlatformScreen({ section, selected = "", demo, integrations, marketing, releases }: { section: PlatformSection; selected?: string; demo?: string; integrations?: ReactNode; marketing?: ReactNode; releases?: ReactNode }) {
+  const independent = section === "releases" || section === "agents" || section === "integrations" || section === "marketing";
   const { view, reading, readError, api, actorId, revokeAgentAccess, sandboxAvailable } = usePlatform();
   const agentBoard = <>
     {view?.sentryPilot && api.power && <PcPowerPanel control={api.power} onDenied={revokeAgentAccess} />}
@@ -630,7 +631,7 @@ export function RestaurantPlatformScreen({ section, selected = "", demo, integra
     <aside className={consoleStyles.sidebar}>
       <BrandLogo src={BRAND_ASSETS.logo} width={156} />
       <nav aria-label="Piattaforma">
-        {Object.entries(navigation).filter(([key]) => key !== "agents" || (view?.canReadAgents && !readError)).map(([key, item]) => <Link key={key} href={item.href} aria-current={key === section ? "page" : undefined}>
+        {Object.entries(navigation).filter(([key]) => key !== "releases" || (view?.releaseTarget === "pilot" && !readError)).filter(([key]) => key !== "agents" || (view?.canReadAgents && !readError)).map(([key, item]) => <Link key={key} href={item.href} aria-current={key === section ? "page" : undefined}>
           <PlatformIcon path={item.icon} />{item.label}
         </Link>)}
       </nav>
@@ -646,6 +647,8 @@ export function RestaurantPlatformScreen({ section, selected = "", demo, integra
         {view?.releaseTarget && !readError && <PlatformEnvironment key={actorId} operational={view.copyDestinations?.includes("sandbox")} target={view.releaseTarget} sandboxAvailable={sandboxAvailable} />}
       </header>
       {section === "dashboard" && view?.releaseTarget === "sandbox" && !readError && <SandboxInvite key={actorId} />}
+      {section === "releases" && (reading && !view ? <p role="status">Verifica accesso…</p> :
+        !readError && view?.releaseTarget === "pilot" ? <div key={actorId}>{releases}</div> : <p role="alert">{readError || "Accesso riservato al Pilot."}</p>)}
       {section === "integrations" && integrations}
       {section === "marketing" && marketing}
       {section === "agents" && (readError ? <p role="alert">{readError}</p> :

@@ -424,7 +424,7 @@ ruolo fissati. [Pubblicazione](../../.agents/product-definition/architecture/pil
 
 ## Sandbox operativa e ricezione privata
 
-Per questi due profili isolati usare lo stesso SHA del Pilot verificato.
+Per ciascun profilo isolato usare lo SHA della versione Pilot verificata scelta per quel profilo.
 La composizione Nitro non installa workflow o cron. Il controllo di avvio
 verifica progetto Vercel, host Neon, ruolo applicativo, database e modalità.
 La build di produzione seleziona sempre il ricevitore isolato. Senza
@@ -447,11 +447,48 @@ PIZZAOS_COPY_RECEIVER=private il runtime di produzione resta chiuso.
    PIZZAOS_COPY_PRODUCTION_AUTOMATION per il dominio protetto di Produzione.
 3. Per Sandbox usare PIZZAOS_SANDBOX_MODE=operational sui quattro progetti,
    PIZZAOS_ENVIRONMENT=test e PIZZAOS_RIDER_ORIGIN=https://rider.sandbox.pizzaos.app
-   solo sul gestionale. Lasciare assenti dominio ordini e integrazioni esterne.
+   solo sul gestionale. Lasciare assenti dominio ordini e integrazioni esterne
+   eccetto [Stripe di prova dedicato](#stripe-di-prova-dedicato).
    Produzione usa il solo progetto API dedicato con ambiente production.
-4. Ad ogni cambio di SHA API del Pilot pubblicare dallo stesso sorgente verificato
-   con PIZZAOS_RELEASE_SHA corrispondente. Controllare i deployment senza alias
-   prima della promozione. Rifiutare SHA discordanti anche durante un ripristino.
+4. Verificare PIZZAOS_RELEASE_SHA rispetto alla versione selezionata per il singolo
+   ambiente e controllare i deployment senza alias prima della promozione.
+   Verificare i [protocolli di copia e accesso](src/restaurant-onboarding/README.md#copia-selettiva-fra-ambienti)
+   anche durante un ripristino. Le API degli altri ambienti possono avere SHA diversi.
    Verificare rifiuto anonimo, invito dal Pilot, anteprima in ogni direzione,
    stato ricevuta dopo conferma esplicita e ciclo in contanti in Sandbox.
    Un ripristino dei deployment non deve azzerare l'archivio o rieseguire la demo.
+
+### Stripe di prova dedicato
+
+Nella sola API operativa Sandbox impostare insieme PIZZAOS_SANDBOX_STRIPE_SECRET_KEY
+(sk_test_), PIZZAOS_SANDBOX_STRIPE_ACCOUNT_ID (identità acct_ della piattaforma
+dedicata, distinta dal Pilot), PIZZAOS_SANDBOX_STRIPE_WEBHOOK_SECRET (whsec_)
+e PIZZAOS_SANDBOX_RECONCILE_AUTH (token casuale dedicato di almeno 32 caratteri
+ASCII stampabili senza spazi). Lo stesso token serve come secret dell'ambiente
+GitHub pizzaos-sandbox per sandbox-reconcile.yml. Il workflow su main richiede
+ogni dieci minuti la riconciliazione via POST /v1/internal/sandbox-reconcile
+con Bearer, senza cookie, Origin, body o query. L'endpoint non accetta ordini
+o sedi in input. Il ciclo locale esamina solo gli ordini con carta e conto
+associato che richiedono lavoro. Un 204 conferma il ciclo, non il saldo di
+ogni tentativo ancora incerto. Senza carte il ciclo autenticato non interviene.
+Nel solo Client Sandbox impostare NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY (pk_test_)
+della stessa piattaforma alla build. Assenza di tutte le chiavi mantiene i soli
+contanti. Configurazioni parziali API o credenziali ordinarie sono escluse.
+
+La piattaforma deve consentire la creazione di conti Custom italiani di prova.
+Configurare gli eventi Connect di test su https://api.sandbox.pizzaos.app/v1/stripe/connect-webhook
+per account.updated, payment_intent.*, refund.* e charge.refunded. Il corpo
+originale viene verificato prima della riconciliazione. Solo i conti locali con
+permesso carta attivo ricevono nuovi ordini. Usare le
+[fixture Stripe Connect](https://docs.stripe.com/connect/testing?accounts-namespace=v1)
+e la [simulazione di registrazione](https://docs.stripe.com/connect/testing-verification?accounts-namespace=v1)
+solo in questa piattaforma. Nessun documento, conto bancario reale o dato del titolare.
+
+In caso di errore verificare lo stato Stripe per la sede e la ricevuta
+sandbox-stripe-connect in ordering_entity_records. Una verifica esito della
+copia recupera il conto. L'ingresso SuperAdmin dal Pilot tenta tre sedi
+pendenti per volta. Le richieste scadute oltre la finestra di sicurezza
+richiedono verifica del conto per metadati prima di qualsiasi intervento.
+Non azzerare le ricevute o cambiare piattaforma su un archivio già associato.
+Controllare separatamente il catalogo, gli eventi ricevuti e un pagamento
+riconciliato sul conto giusto. La prova in locale sostituisce il trasporto HTTP.

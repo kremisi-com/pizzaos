@@ -104,6 +104,25 @@ export function classify(entries) {
 }
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
+// A release-only decision. Never narrows the verification of a PR or merge group.
+const documentation = /^(?:(?:docs|\.agents\/(?:product-definition|design))\/[a-zA-Z0-9._/-]+\.md|(?:(?:apps|services|packages)\/[a-zA-Z0-9._/-]+\/)?(?:AGENTS|README)\.md)$/;
+export function documentationOnly(base, head, read = git) {
+  try {
+    if (![base, head].every(value => /^[a-f0-9]{40}$/.test(value)) || base === head) return false;
+    read("merge-base", "--is-ancestor", base, head);
+    const raw = read("diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--raw", "-z", base, head, "--").split("\0");
+    if (raw.pop() !== "" || raw.length % 2 || !raw.length) return false;
+    for (let i = 0; i < raw.length; i += 2) {
+      const [oldMode, mode, , , status] = raw[i].slice(1).split(" ");
+      const allowed = (status === "M" && oldMode === "100644" && mode === "100644") ||
+        (status === "A" && oldMode === "000000" && mode === "100644") ||
+        (status === "D" && oldMode === "100644" && mode === "000000");
+      if (!allowed || !documentation.test(raw[i + 1])) return false;
+    }
+    return true;
+  } catch { return false; }
+}
+
 export function scope(base, head) {
   try {
     if (![base, head].every(value => /^[a-f0-9]{40}$/.test(value))) return "full";
@@ -128,4 +147,6 @@ if (process.argv[2] === "--classify") {
   const result = scope(process.argv[3], process.argv[4]);
   console.log("Verifiche richieste:", result);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "scope=" + result + "\n");
+  if (process.env.GITHUB_OUTPUT && process.env.GITHUB_EVENT_NAME === "push" &&
+      documentationOnly(process.argv[3], process.argv[4])) appendFileSync(process.env.GITHUB_OUTPUT, "documentation=true\n");
 }

@@ -1,0 +1,28 @@
+name: Riconciliazione Stripe Sandbox
+on:
+  schedule:
+    - cron: "4-59/10 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: pizzaos-sandbox-reconcile
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    if: github.repository == 'kremisi-com/pizzaos' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: pizzaos-sandbox
+    steps:
+      - name: Riconcilia i pagamenti di prova in sospeso
+        env:
+          TOKEN: ${{ secrets.PIZZAOS_SANDBOX_RECONCILE_AUTH }}
+        run: |
+          node --input-type=module <<'JS'
+          if (!process.env.TOKEN || process.env.TOKEN.length < 32) throw new Error("Credenziale di riconciliazione assente");
+          const response = await fetch("https://api.sandbox.pizzaos.app/v1/internal/sandbox-reconcile", {
+            method: "POST", redirect: "error", signal: AbortSignal.timeout(240000),
+            headers: { authorization: "Bearer " + process.env.TOKEN }
+          });
+          if (response.status !== 204) throw new Error("Riconciliazione non confermata");
+          JS

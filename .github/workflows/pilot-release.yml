@@ -31,20 +31,31 @@ jobs:
     outputs:
       scope: ${{ steps.plan.outputs.scope }}
       verified: ${{ steps.plan.outputs.verified }}
+      documentation: ${{ steps.plan.outputs.documentation }}
     steps:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.before }}
+          DOCUMENTATION: ${{ needs.changes.outputs.documentation }}
           SCOPE: ${{ needs.changes.outputs.scope }}
           VERIFIED: ${{ needs.changes.outputs.verified }}
         run: |
           previous=$(gh api 'repos/kremisi-com/pizzaos/actions/workflows/pilot-release.yml/runs?branch=main&status=success&per_page=1' --jq '.workflow_runs[0].head_sha')
+          if [[ "$previous" == "$BASE" && "$GITHUB_EVENT_NAME" == push && "$DOCUMENTATION" == true ]]; then
+            echo "documentation=true" >> "$GITHUB_OUTPUT"
+          fi
           if [[ "$previous" != "$BASE" || "$GITHUB_EVENT_NAME" != push ]]; then SCOPE=full; fi
           if [[ "$SCOPE" != full ]]; then echo "verified=$VERIFIED" >> "$GITHUB_OUTPUT"; fi
           echo "scope=$SCOPE" >> "$GITHUB_OUTPUT"
+  documentation:
+    needs: plan
+    if: needs.plan.outputs.documentation == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "Solo documentazione. Nessuna migrazione o pubblicazione." >> "$GITHUB_STEP_SUMMARY"
   web:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.documentation != 'true'
     needs: plan
     uses: ./.github/workflows/pilot-web.yml
     with:
@@ -52,7 +63,7 @@ jobs:
       verified: ${{ needs.plan.outputs.verified }}
 
   verify:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.documentation != 'true'
     needs: plan
     uses: ./.github/workflows/pilot-api.yml
     with:
@@ -61,7 +72,7 @@ jobs:
 
   migrate:
     needs: [verify, web, plan]
-    if: needs.plan.outputs.scope == 'full'
+    if: needs.plan.outputs.scope == 'full' && needs.plan.outputs.documentation != 'true'
     runs-on: ubuntu-latest
     environment: Production
     env:
@@ -104,7 +115,7 @@ jobs:
   release:
     needs: [migrate, plan, verify, web]
     if: >-
-      !cancelled() && needs.plan.result == 'success' && needs.verify.result == 'success' &&
+      !cancelled() && needs.plan.outputs.documentation != 'true' && needs.plan.result == 'success' && needs.verify.result == 'success' &&
       needs.web.result == 'success' &&
       ((needs.plan.outputs.scope == 'full' && needs.migrate.result == 'success') ||
        (needs.plan.outputs.scope != 'full' && needs.migrate.result == 'skipped'))

@@ -2684,7 +2684,10 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
       }, { kind: "order", operation: "reconcile", orderId });
     },
     async tick() {
-      const ids = await transact(state => Object.values(state.orders).filter(order => order.status === "pending_payment" || deadlineExpired(order) || order.payment === "refund_pending"
+      const ids = await transact(state => Object.values(state.orders)
+        .filter(order => !options.operationalSandbox || order.method === "card" && (
+          !!order.stripeAccount || order.additions?.some(addition => addition.method === "card" && !!addition.stripeAccount)))
+        .filter(order => order.status === "pending_payment" || deadlineExpired(order) || order.payment === "refund_pending"
         || (order.status === "cancelled" && order.method === "card" && failedPaymentNeedsReconciliation(state, order))
         || order.additions?.some(addition => unresolvedAddition(addition) || addition.payment === "refund_pending" || (order.status === "cancelled" && failedPaymentNeedsReconciliation(state, addition)))).map(order => order.id), { kind: "maintenance", operation: "order-targets" });
       for (const orderId of ids) {

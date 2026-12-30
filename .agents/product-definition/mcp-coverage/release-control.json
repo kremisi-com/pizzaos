@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Ambienti e rilasci",
+      "reason": "La pubblicazione e il ripristino richiedono la sessione SuperAdmin del Pilot e una conferma per destinazione. Nessuna autorizzazione di rilascio tramite MCP.",
+      "changes": [
+        {
+          "path": "apps/admin/app/piattaforma/ambienti/page.tsx",
+          "digest": "33eda53ed6c095c9cceebbbb0b1b1fccb38c022c2a922e8415d0f511f9c93501"
+        },
+        {
+          "path": "apps/admin/src/composition/api/release-api.ts",
+          "digest": "7d85e8249c41a14499e673ac93cdae56800bb3e9c9b2c3349fbfb520b6593263"
+        },
+        {
+          "path": "apps/admin/src/composition/restaurant-onboarding-pages.tsx",
+          "digest": "070227ac0c0b3bb41e3385b09b19c464bb0ff23b37c5144adda0a1f5a65715fb"
+        },
+        {
+          "path": "apps/admin/src/features/release-control/index.tsx",
+          "digest": "40de3ed173e3d83212177d5339b5192b3116ce8d4f3ca0072ca2b40a6b861a1f"
+        },
+        {
+          "path": "apps/admin/src/features/release-control/releases.module.css",
+          "digest": "16b8c4ed079a207e0a05fdccc061fef1c9900cb108ee215fbd4baeb4771bdee0"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "ef0230cd10ef1c3553309f45f3eaf87c7b4a0ba84eeafb35240446657606ee35"
+        },
+        {
+          "path": "packages/domain/src/index.ts",
+          "digest": "107dd710baa679af3c06ab48e6200d922a00ceba089fffcac81a52384e1799ce"
+        },
+        {
+          "path": "packages/domain/src/release-control.ts",
+          "digest": "40d037ce85097b0722b3b6babd207d198b8392c1edd70cb55abd162f85731dc0"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "6d17543562c321d30c38cd16333fc65fd0758fb98f748e31eef1b5c5d17a93ab"
+        },
+        {
+          "path": "services/checkout-api/src/release-control/contracts.ts",
+          "digest": "40402290b93ff73ee6f1be26c028b24061359c95588f5b1d4834e18c08e6aa56"
+        },
+        {
+          "path": "services/checkout-api/src/release-control/github.ts",
+          "digest": "660fe0acddb3731d87aa236e6d254525d61fe491a42ce9eb7494f6b99ea64085"
+        },
+        {
+          "path": "services/checkout-api/src/release-control/index.ts",
+          "digest": "f95f8ae92c17950d6aa11b4f08965b734a3619554f26960839faccc25e5c03c8"
+        },
+        {
+          "path": "services/checkout-api/src/release-control/service.ts",
+          "digest": "e7744192e9e9be995080305411bd2eb83ee78df77cf70a331ab3bebe1440708d"
+        },
+        {
+          "path": "services/checkout-api/src/release-control/storage.ts",
+          "digest": "6ae9181b7d4863c55bb2764bb35d760b8ed457ea9cdb43da5cf4b661c2b0a74c"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "94e758503b198e2a5b15078a42c8f3d973d380d9119523b85e6375649be2bf33"
+        }
+      ],
+      "coverage": "panel",
+      "tools": []
+    }
+  ]
+}

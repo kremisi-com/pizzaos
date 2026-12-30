@@ -74,6 +74,16 @@ L'integrazione richiede anche il confronto delle dipendenze tra base e candidata
 
 ## Verifiche mirate
 
+Per una modifica soltanto documentale i controlli in PR e in coda rimangono
+invariati. Su main il classificatore della base riconosce i file Markdown
+di documentazione ammessi dal diff Git completo. Con un run riuscito sulla
+base esatta il job `documentation` registra il salto di migrazione e rilascio.
+Non viene creata una nuova versione pubblicabile. I run manuali e i diff
+incerti conservano il percorso completo. Il rilascio seguente verifica ogni
+passaggio documentale, usa l'ultimo registro di una pubblicazione effettiva
+e mantiene la base Git della verifica mirata. Prove in `scripts/change-scope.test.mjs`,
+`scripts/pilot-history.test.mjs` e `scripts/release-registry.test.mjs`.
+
 La CI esegue il classificatore dalla base Git, separatamente per il merge della PR, il gruppo e main. Per simulare localmente usare `node scripts/change-scope.mjs --classify <sha-base> <sha-head>` con SHA complete. Eseguire `node --test scripts/change-scope.test.mjs`. Qualunque dubbio richiede il percorso completo. Il controllo aggregato esige successo di ciascun workflow e del controllo dipendenze su PR e gruppo. La pianificazione giornaliera ripete le suite complete e il browser landing senza pubblicare.
 
 Il percorso mirato riguarda una sola app. Nella landing include le sostituzioni consentite di valori CSS locali e priorità del confronto. Restano compatibili i due documenti del confronto e i valori attesi in landing-expected.json per lo stesso ambito, mantenendo tutte le asserzioni. In admin e client si possono sostituire solo dichiarazioni decorative nel blocco .banner del banner demo.

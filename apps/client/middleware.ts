@@ -12,7 +12,17 @@ export async function middleware(request: NextRequest) {
     response.headers.set("Referrer-Policy", "no-referrer");
     response.headers.set("X-Frame-Options", "DENY");
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
-    response.headers.set("Content-Security-Policy", "connect-src 'self'; img-src 'self' data: blob:; frame-src 'none'; form-action 'self'; worker-src 'none'; script-src 'self' 'unsafe-inline'");
+    // A client-side transition from menu to checkout retains the original document policy.
+    const cards = response.headers.has("x-middleware-request-x-pizzaos-sandbox-actor")
+      && process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.startsWith("pk_test_");
+    const stripe = "https://js.stripe.com https://*.js.stripe.com";
+    response.headers.set("Content-Security-Policy", [
+      cards ? "connect-src 'self' https://api.stripe.com" : "connect-src 'self'",
+      "img-src 'self' data: blob:",
+      cards ? "frame-src " + stripe + " https://hooks.stripe.com" : "frame-src 'none'",
+      "form-action 'self'", "worker-src 'none'",
+      "script-src 'self' 'unsafe-inline'" + (cards ? " " + stripe : ""),
+    ].join("; "));
   }
   return response;
 }

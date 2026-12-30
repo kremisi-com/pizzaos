@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import type { OrderingRepository, OrderingService } from "../ordering-contract";
 import type { GroupOrderingService } from "../group/group-service";
 import { record } from "./planner";
+import { OrderingError } from "../ordering-error";
 import { readOrdering } from "../ordering-read";
 import { stripeReference } from "../stripe-account-reference";
 
@@ -17,6 +18,8 @@ export interface VerifiedStripeEvent {
 export function createTargetedStripeWebhook(options: {
   pool: Pool; repository: OrderingRepository; service: OrderingService; groups: GroupOrderingService;
   environment: "test" | "production";
+  /** Without durable background jobs, a terminal event must remain retryable after a failed provider read. */
+  requireTerminalReceipt?: boolean;
 }) {
   return async (event: VerifiedStripeEvent): Promise<void> => {
     if (event.livemode !== (options.environment === "production")) {
@@ -43,12 +46,27 @@ export function createTargetedStripeWebhook(options: {
       });
       return { orders, groups };
     }, { kind: "provider", operation: "lookup", providerId: paymentId, referencedId: typeof referencedId === "string" ? referencedId : undefined });
-    for (const id of targets.orders) await options.service.reconcileJob(id);
+    const terminal = /^payment_intent\.(succeeded|payment_failed|canceled)$/.test(event.type)
+      || event.type === "charge.refunded"
+      || event.type.startsWith("refund.") && ["succeeded", "failed", "canceled"].includes(String(remote.status));
+    for (const id of targets.orders) {
+      await options.service.reconcileJob(id);
+      if (options.requireTerminalReceipt && terminal && paymentId) {
+        const pending = await readOrdering(options.repository, state => {
+          const order = state.orders[id];
+          if (!order) return true;
+          return [order, ...(order.additions ?? [])].some(attempt =>
+            (attempt.providerIntentId === paymentId || !attempt.providerIntentId && id === referencedId)
+            && ["requires_action", "processing", "refund_pending"].includes(attempt.payment));
+        }, { kind: "order", operation: "reconcile", orderId: id });
+        if (pending) throw new OrderingError("service_unavailable", "Pagamento ancora in verifica.");
+      }
+    }
     for (const group of targets.groups) {
       for (const id of group.paymentIds) await options.groups.reconcileJob("group-payment", group.id, id);
       await options.groups.reconcileJob("group-settlement", group.id);
     }
-    // Economic writes carry their own admitted jobs. A crash before this receipt merely repeats idempotent reconciliation.
+    // A crash before this receipt merely repeats idempotent reconciliation.
     await options.pool.query("INSERT INTO runtime_stripe_events (id) VALUES ($1) ON CONFLICT DO NOTHING", [event.id]);
   };
 }

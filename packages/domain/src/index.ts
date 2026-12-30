@@ -63,3 +63,4 @@ export * from "./planning";
 export * from "./delivery-tips";
 export * from "./site-cms";
 export { defaultSiteContent } from "./site-defaults";
+export * from "./release-control";

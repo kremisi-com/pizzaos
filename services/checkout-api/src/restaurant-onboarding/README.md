@@ -156,8 +156,9 @@ lettura nel destinatario con l'identità SuperAdmin locale. Le ricevute sono
 storeCopyReceipts, separate per direzione, sede, operatore e UUID. La scrittura
 è atomica con catalogo, promozioni e immagini. Copertura solo nel pannello.
 
-Per ogni ambiente operativo servono VERCEL_GIT_COMMIT_SHA della medesima versione
-e PIZZAOS_COPY_PRIVATE_KEY (PEM Ed25519 dedicata). Per il peer X fra PILOT,
+Ogni ambiente operativo espone il proprio SHA verificato con PIZZAOS_RELEASE_SHA
+o VERCEL_GIT_COMMIT_SHA. Se entrambi valorizzati devono coincidere localmente.
+Usare PIZZAOS_COPY_PRIVATE_KEY (PEM Ed25519 dedicata). Per il peer X fra PILOT,
 SANDBOX e PRODUCTION configurare PIZZAOS_COPY_X_PUBLIC_KEY (PEM) e
 PIZZAOS_COPY_X_PRIVATE_ORIGIN (origine HTTPS privata senza slash finale).
 Consentire POST /v1/internal/store-copy/:from solo tra servizi sul trasporto privato,
@@ -166,3 +167,15 @@ Verificare il collegamento in entrambi i sensi prima di abilitare l'uso.
 Nessun accesso diretto al database remoto. Mai configurare sul simulatore.
 La transazione dura al massimo 20 secondi. Eseguire il collaudo di carico con
 cataloghi e latenza rappresentativi prima dell'attivazione.
+
+Il formato firmato `pizzaos-copy-1` comprende i comandi e i dati selezionati.
+Una perdita di campi durante la proiezione della destinazione interrompe la
+transazione. `pizzaos-sandbox-access-1` identifica separatamente gli inviti.
+La modifica incompatibile di un contratto richiede una nuova versione del
+relativo protocollo. Le revisioni Git possono divergere tra servizi. La
+richiesta firmata `pizzaos-peer-probe-1` sullo stesso endpoint privato
+confronta le versioni senza leggere sedi o emettere inviti. Il riscontro
+verso Sandbox riporta anche lo stato della tratta Sandbox → Produzione.
+Una verifica positiva non autorizza alcuna scrittura. Al ripristino di un
+ricevitore precedente che richiede uno SHA identico, la verifica risulta
+indisponibile e la destinazione può rifiutare i comandi.

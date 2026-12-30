@@ -1,4 +1,3 @@
-import { parse } from "parse5";
 import { pilotProjects, pilotTeam, publishRelease } from "./pilot-release.mjs";
 
 const sites = [
@@ -15,6 +14,7 @@ const aliases = sites.map(([project, host, ...rest]) => [
 const includeAliases = process.env.PIZZAOS_PILOT_ALIASES === "enabled";
 
 export async function smoke(request = fetch, checkAliases = includeAliases) {
+  const { parse } = await import("parse5");
   const failures = [];
   const targets = checkAliases ? [...sites, ...aliases] : sites;
   await Promise.all(targets.map(async ([, host, path, title, marker]) => {
@@ -24,7 +24,7 @@ export async function smoke(request = fetch, checkAliases = includeAliases) {
       });
       const type = response.headers.get("content-type") ?? "";
       const valid = response.status === 200 && (title
-        ? type.startsWith("text/html") && validPage(await response.text(), title, marker)
+        ? type.startsWith("text/html") && validPage(parse, await response.text(), title, marker)
         : type.startsWith("application/json") && (await response.json()).status === "ok");
       if (!valid) failures.push(host);
     } catch { failures.push(host); }
@@ -47,7 +47,7 @@ function findTitle(node) {
   }
 }
 
-function validPage(html, title, marker) {
+function validPage(parse, html, title, marker) {
   const root = parse(html).childNodes.find(node => node.tagName === "html");
   const body = root?.childNodes.find(node => node.tagName === "body");
   const heading = findTitle(root); // Next can stream metadata after the body starts.
@@ -138,7 +138,8 @@ export async function verifyBaseline(ports) {
       ports.plan.reuse[project.name] = baseline[i];
     }
   }
-  await ports.record("precedente", { sha: previous });
+  await ports.record("precedente", { sha: previous,
+    deployments: baseline.map(({ projectId, id, sha, release }) => ({ projectId, id, sha, release })) });
   return before;
 }
 
