@@ -203,9 +203,11 @@ Indirizzi e coordinate sono simulati, senza geocodifica esterna. Sono ammessi
 contanti di prova e, con piattaforma Stripe Sandbox dedicata, [carte di prova](customer-ordering-and-payment.md#carte-stripe-nella-sandbox-operativa).
 Restano esclusi email, notifiche push e incassi reali. Dopo la copia confermata
 o la verifica di una copia esistente si associa un conto Connect di prova per
-sede. L'ingresso autenticato del SuperAdmin da Pilot recupera le sedi ancora
-senza conto pronto. La creazione del conto è separata dalla transazione di
-copia. Se non riesce, la sede resta disponibile per i contanti. La Produzione
+sede. La creazione del conto è separata dalla transazione di copia.
+Chi gestisce la Sandbox completa la registrazione simulata del nuovo conto
+su Stripe. L'ingresso autenticato del SuperAdmin da Pilot ripete il controllo
+delle sedi in attesa. Se manca la conferma o Stripe è indisponibile, la sede
+resta disponibile per i contanti. La Produzione
 riceve richieste firmate, con verifica dell'identità anche in destinazione.
 Il Pilot, la Sandbox e il ricevitore privato possono utilizzare revisioni Git
 diverse. Sono distinti il protocollo di copia e quello di ingresso. Il

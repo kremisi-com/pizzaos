@@ -413,6 +413,15 @@ client prima di preventivo, invio, assegnazione e chiusura in contanti.
 
 ## Carte Stripe nella Sandbox operativa
 
+Nella sola Sandbox operativa ogni sede usa un conto Connect italiano di prova
+per gli addebiti diretti. La piattaforma crea o recupera il conto. Chi gestisce
+la Sandbox completa una volta per sede la registrazione di prova ospitata da
+Stripe, usando solo dati simulati. PizzaOS non accetta le condizioni tramite API.
+La copia della sede resta valida e il cliente può usare i contanti mentre
+Stripe verifica il conto. La carta richiede un conto della sede con addebiti
+abilitati e capacità `card_payments` attiva. Le commissioni simulate spettano
+al conto connesso. Pilot e Produzione mantengono le proprie configurazioni.
+
 L'ordine individuale ammette contanti e, con un conto Connect di test pronto,
 carta di prova. Il cliente invitato digita uno dei tre numeri ufficiali nei
 campi Stripe Elements della sede e usa data futura e CVC di tre cifre.
@@ -424,8 +433,10 @@ firmato funziona anche a pagina chiusa e il rimborso dopo annullamento usa
 lo stesso conto. Un esito incerto richiede il recupero del tentativo.
 La simulazione senza Stripe del POC resta distinta.
 
-[Specifica](../../design/2026-12-30-stripe-sandbox/design.md).
-Contratti locali sandbox-operational.contract.test.ts con PostgreSQL e trasporto
+[Specifica iniziale](../../design/2026-12-30-stripe-sandbox/design.md),
+[contratto aggiornato per gli addebiti diretti](../../design/2026-12-30-release-control/design.md#correzione-critica-degli-addebiti-diretti-in-sandbox) e
+[configurazione Connect corrente](../../../services/checkout-api/README.md#conti-connect-per-addebiti-diretti-di-prova).
+[Contratti locali](../../../services/checkout-api/src/sandbox-operational.contract.test.ts) con PostgreSQL e trasporto
 Stripe sostitutivo, sandbox-operational.test.tsx e operational-checkout-payment.test.tsx.
 Il collaudo con chiavi di prova e webhook pubblici resta una verifica separata.
 

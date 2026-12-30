@@ -8,7 +8,7 @@ import { sandboxAccountParams } from "./sandbox-stripe-fixture";
 import { splitStripeReference } from "./stripe-account-reference";
 import { createStripeOrderingPayments } from "./stripe-payments";
 
-const namespace = "sandbox-stripe-connect";
+const namespace = "sandbox-stripe-direct";
 type Binding = { id: string; version: string; document: {
   platform: string; account?: string; started: number; status: "pending" | "ready";
 } };
@@ -65,7 +65,10 @@ export function createSandboxStripe(pool: Pool, env: Record<string, string | und
   async function refresh(row: Binding, account: Stripe.Account) {
     if (account.id === platform || !/^acct_[a-zA-Z0-9]+$/.test(account.id)
       || account.metadata?.pizzaosSandbox !== scope(platform, row.id)
-      || account.type !== "custom" || account.country !== "IT"
+      || account.type !== "none" || !account.controller?.is_controller
+      || account.controller.type !== "application" || account.controller.fees?.payer !== "account"
+      || account.controller.losses?.payments !== "stripe" || account.controller.requirement_collection !== "stripe"
+      || account.controller.stripe_dashboard?.type !== "none" || account.country !== "IT"
       || row.document.account && row.document.account !== account.id) invalid();
     const ready = account.charges_enabled && account.capabilities?.card_payments === "active";
     const document = { ...row.document, account: account.id, status: ready ? "ready" : "pending" };
@@ -78,7 +81,7 @@ export function createSandboxStripe(pool: Pool, env: Record<string, string | und
 
   async function provision(storeId: string) {
     await verifyPlatform();
-    const inserted = await pool.query(`INSERT INTO ordering_entity_records(namespace,id,store_id,version,document)
+    await pool.query(`INSERT INTO ordering_entity_records(namespace,id,store_id,version,document)
       SELECT $1,id,id,1,$3 FROM ordering_entity_records WHERE namespace='ordering-stores' AND id=$2
       ON CONFLICT DO NOTHING`, [namespace, storeId, { platform, started: Math.floor(Date.now() / 1000), status: "pending" }]);
     const row = (await pool.query<Binding>(`SELECT id,version,document FROM ordering_entity_records
@@ -86,16 +89,18 @@ export function createSandboxStripe(pool: Pool, env: Record<string, string | und
     if (!row) invalid();
     if (row.document.account) return refresh(row, await stripe.accounts.retrieve(row.document.account));
     const key = scope(platform, storeId);
-    // A previous response may have been lost. The marker predates every API call.
-    if (!inserted.rowCount) {
-      for await (const account of stripe.accounts.list({ limit: 100 })) {
-        if (account.metadata?.pizzaosSandbox === key) return refresh(row, account);
-      }
+    // A test account can predate the receipt, or creation may have lost its response.
+    let match: Stripe.Account | undefined;
+    for await (const candidate of stripe.accounts.list({ limit: 100 })) {
+      if (candidate.metadata?.pizzaosSandbox !== key) continue;
+      if (match) invalid();
+      match = candidate;
     }
+    if (match) return refresh(row, match);
     const age = Date.now() / 1000 - row.document.started;
     if (!Number.isFinite(age) || age < -60 || age >= 23 * 3600) invalid();
-    const account = await stripe.accounts.create(sandboxAccountParams(key, row.document.started),
-      { idempotencyKey: "sandbox-connect-" + key });
+    const account = await stripe.accounts.create(sandboxAccountParams(key),
+      { idempotencyKey: "sandbox-direct-v2-" + key });
     await refresh(row, account);
   }
 

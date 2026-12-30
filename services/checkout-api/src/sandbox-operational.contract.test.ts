@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { migrateDatabase } from "./database-schema";
 import { hasDeliveryPoint, createDefaultWeeklyOrderSchedule, type IndividualOrder, type IndividualStore } from "@pizzaos/domain";
 import { Pool } from "pg";
@@ -30,11 +30,16 @@ const stripeEnv = {
   PIZZAOS_SANDBOX_STRIPE_WEBHOOK_SECRET: "whsec_" + "b".repeat(32),
 };
 
-function testProvider() {
+function testProvider(duplicate: boolean) {
   let wrongPlatform = true, status = "requires_payment_method", creates = 0, refunds = 0, accounts = 0;
   let losePaymentRead = false, refundKey = "", cancelled = 0;
   let metadata: Record<string, string> = {};
-  const account = { id: "acct_testStore", type: "custom", country: "IT", metadata: { pizzaosSandbox: "" },
+  const registrations: URLSearchParams[] = [];
+  const account = { id: "acct_testStore", type: "none", country: "IT", metadata: { pizzaosSandbox: "" },
+    controller: {
+      fees: { payer: "account" }, losses: { payments: "stripe" }, requirement_collection: "stripe",
+      stripe_dashboard: { type: "none" }, is_controller: true, type: "application",
+    },
     charges_enabled: true, capabilities: { card_payments: "active" } };
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
     const { origin, pathname } = new URL(url);
@@ -46,12 +51,15 @@ function testProvider() {
     const path = method + " " + pathname;
     if (path === "GET /v1/account") return Response.json({ id: wrongPlatform ? "acct_wrong" : stripeEnv.PIZZAOS_SANDBOX_STRIPE_ACCOUNT_ID });
     if (path === "POST /v1/accounts") {
+      registrations.push(params);
       accounts++;
       if (accounts === 2) return Response.json({ ...account, id: "acct_second", metadata: { pizzaosSandbox: params.get("metadata[pizzaosSandbox]") } });
       account.metadata.pizzaosSandbox = params.get("metadata[pizzaosSandbox]") ?? "";
       throw new Error("Response lost after creation");
     }
-    if (path === "GET /v1/accounts") return Response.json({ object: "list", data: [account], has_more: false });
+    if (path === "GET /v1/accounts") return Response.json({
+      object: "list", data: duplicate ? [account, { ...account, id: "acct_duplicate" }] : [account], has_more: false,
+    });
     if (path === "GET /v1/accounts/" + account.id) return Response.json(account);
     if (headers.get("Stripe-Account") !== account.id) throw new Error("Wrong account");
     if (path === "POST /v1/payment_intents") {
@@ -78,20 +86,21 @@ function testProvider() {
     }
     throw new Error("Unexpected request");
   });
-  return { fetch, account, cancelCount: () => cancelled, challenge: () => { status = "requires_action"; },
+  return { fetch, account, registrations, cancelCount: () => cancelled, challenge: () => { status = "requires_action"; },
     wrong: () => { wrongPlatform = true; }, verify: () => { wrongPlatform = false; }, pay: () => { status = "succeeded"; losePaymentRead = true; },
     counts: () => ({ accounts, creates, refunds }) };
 }
 
-it.each(["cash", "card", "abandoned", "mismatch", "addition"])("riapre la copia, isola i ruoli e verifica il checkout (%s)", async scenario => {
+it.each(["cash", "card", "abandoned", "mismatch", "addition", "existing", "wrong-controller", "ambiguous"])("riapre la copia, isola i ruoli e verifica il checkout (%s)", async scenario => {
   const cards = scenario !== "cash";
+  const blocked = scenario === "mismatch" || scenario === "wrong-controller" || scenario === "ambiguous";
   const target = new URL(db);
   expect(["127.0.0.1", "localhost", "[::1]"]).toContain(target.hostname);
   expect(target.pathname).toBe("/pizzaos_individual_test");
   const schema = "sandbox_" + randomUUID().replaceAll("-", "");
   const pool = new Pool({ connectionString: db, options: "-c search_path=" + schema });
   const network = vi.fn(() => { throw new Error("Chiamata esterna"); });
-  const provider = testProvider();
+  const provider = testProvider(scenario === "ambiguous");
   vi.stubGlobal("fetch", cards ? provider.fetch : network);
   const app = await buildOperationalSandbox(pool, config, cards ? stripeEnv : {
     PIZZAOS_SANDBOX_RECONCILE_AUTH: stripeEnv.PIZZAOS_SANDBOX_RECONCILE_AUTH,
@@ -160,20 +169,46 @@ it.each(["cash", "card", "abandoned", "mismatch", "addition"])("riapre la copia,
     const { phone } = (await call(customer, "GET", "customer-contact")).json<{ phone: string }>();
     if (cards) {
       const connect = createSandboxStripe(pool, stripeEnv)!;
+      const platform = stripeEnv.PIZZAOS_SANDBOX_STRIPE_ACCOUNT_ID;
+      const marker = createHash("sha256").update(JSON.stringify(["sandbox-stripe-direct", platform, store.id])).digest("hex");
+      await pool.query(`INSERT INTO ordering_entity_records(namespace,id,store_id,version,document)
+        VALUES('sandbox-stripe-connect',$1,$1,1,$2)`, [store.id, { platform, account: "acct_old", status: "ready" }]);
+      const existing = scenario === "existing" || scenario === "wrong-controller" || scenario === "ambiguous";
+      if (existing) provider.account.metadata.pizzaosSandbox = marker;
+      if (scenario === "wrong-controller") provider.account.controller.fees.payer = "application";
       await connect.ensure(store.id);
       expect(provider.counts().accounts).toBe(0);
       provider.verify();
       await connect.ensure(store.id);
-      expect(provider.counts().accounts).toBe(1);
+      expect(provider.counts().accounts).toBe(existing ? 0 : 1);
+      await expect(connect.payments.read("acct_old:pi_test")).rejects.toThrow();
+      expect(provider.fetch.mock.calls.some(([, init]) => new Headers(init.headers).get("Stripe-Account") === "acct_old")).toBe(false);
+      if (!existing) {
+        const params = provider.registrations[0]!;
+        expect(Object.fromEntries(params)).toMatchObject({
+          country: "IT", "metadata[pizzaosSandbox]": marker,
+          "controller[fees][payer]": "account", "controller[losses][payments]": "stripe",
+          "controller[requirement_collection]": "stripe", "controller[stripe_dashboard][type]": "none",
+          "business_profile[support_phone]": "+12025550123",
+        });
+        expect(params.has("type")).toBe(false);
+        expect([...params.keys()].some(key => key.startsWith("tos_acceptance"))).toBe(false);
+        // The first creation was committed at Stripe but its response was lost.
+        expect(await connect.accounts(pool, [store.id], false)).toEqual(new Map());
+      }
       await Promise.all([connect.ensure(), connect.ensure(store.id)]);
       await connect.ensure(store.id);
-      expect(provider.counts().accounts).toBe(1);
+      expect(provider.counts().accounts).toBe(existing ? 0 : 1);
+      if (scenario === "existing") {
+        expect((await connect.accounts(pool, [store.id], false)).get(store.id)).toBe(provider.account.id);
+        return;
+      }
       if (scenario === "mismatch") provider.wrong();
       await expect(connect.payments.read("pi_unscoped")).rejects.toThrow();
       await expect(connect.payments.read("acct_other:pi_test")).rejects.toThrow();
     }
     const catalog = (await call(customer, "GET", path)).json<IndividualStore>();
-    const available = cards && scenario !== "mismatch";
+    const available = cards && !blocked;
     expect(catalog.acceptingCards).toBe(available);
     expect((await call(root, "GET", "restaurant-onboarding/platform")).json()).toMatchObject({
       restaurants: [{ storeId: store.id, connectStatus: available ? "ready" : cards ? "verifying" : null }],
@@ -196,7 +231,7 @@ it.each(["cash", "card", "abandoned", "mismatch", "addition"])("riapre la copia,
           headers: { authorization: "Bearer " + token } })).statusCode;
       expect(await tick(randomUUID())).toBe(403);
       expect(await tick(undefined, "?storeId=copia")).toBe(400);
-      if (scenario === "mismatch") {
+      if (blocked) {
         await call(customer, "POST", "checkouts", card, 409);
         expect((await pool.query("SELECT id FROM ordering_entity_records WHERE namespace='ordering-orders'")).rowCount).toBe(0);
         expect(provider.counts().creates).toBe(0);
@@ -272,6 +307,10 @@ it.each(["cash", "card", "abandoned", "mismatch", "addition"])("riapre la copia,
       expect((await send(update)).statusCode).toBe(204);
       expect((await call(customer, "GET", path)).json<IndividualStore>().acceptingCards).toBe(false);
       provider.account.charges_enabled = true;
+      provider.account.capabilities.card_payments = "pending";
+      expect((await send({ ...update, id: "evt_capability_pending" })).statusCode).toBe(204);
+      expect((await call(customer, "GET", path)).json<IndividualStore>().acceptingCards).toBe(false);
+      provider.account.capabilities.card_payments = "active";
       expect((await send({ ...update, id: "evt_reactivated" })).statusCode).toBe(204);
       expect((await call(customer, "GET", path)).json<IndividualStore>().acceptingCards).toBe(true);
       await pool.query("INSERT INTO ordering_entity_records(namespace,id,version,document) VALUES('ordering-stores','second',1,'{}')");
