@@ -61,11 +61,9 @@ export interface LocalClientApiOptions
   readonly now?: () => Date;
 }
 
-export const LOCAL_CART_ID = CLIENT_CART_ID;
-export const LOCAL_GROUP_ORDER_ID = DEFAULT_GROUP_ORDER_ID;
 
 /** Local repository implementing the same port an HTTP transport will implement later. */
-export class LocalClientApi implements ClientApiContract
+class LocalClientApi implements ClientApiContract
 {
   private readonly storage: DemoStorage | undefined;
   private readonly now: () => Date;

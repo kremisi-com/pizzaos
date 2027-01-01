@@ -1,6 +1,7 @@
 "use client";
 
-import { orderStorageKey } from "../draft";
+import { errorText, quoteFailure } from "../ordering-errors";
+import { useIndividualPrices } from "../use-individual-prices";
 import { PrivacyLinks, useOrderDocuments } from "@/features/privacy";
 import { OrderNoteLabel, OrderNoteInput, OrderNoteTextarea } from "@pizzaos/ui";
 import {planningFailure} from "@pizzaos/domain";
@@ -10,9 +11,9 @@ import { PizzaLoading } from "@/features/loading";
 import { useStoreClientTheme, useCustomerContact } from "../../identity";
 
 import { formatOrderWindow, productType } from "@pizzaos/domain";
-import type { CartPriceView, CustomerContactApi, FoodPreferencesApi, IndividualApi, IndividualAvailability, IndividualCart, IndividualCheckout, IndividualLine, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi, MenuTelemetryApi } from "@pizzaos/domain";
+import type { CustomerContactApi, FoodPreferencesApi, IndividualApi, IndividualAvailability, IndividualCart, IndividualCheckout, IndividualLine, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi, MenuTelemetryApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { acknowledgeIndividualDraft, CartContextChangedError, copyIndividualCart, copyIndividualDraftCart, readIndividualDraft, writeIndividualDraft } from "../draft";
+import { orderStorageKey, acknowledgeIndividualDraft, CartContextChangedError, copyIndividualCart, copyIndividualDraftCart, readIndividualDraft, writeIndividualDraft } from "../draft";
 import { createCheckoutAttempt, readCheckoutAttempt, removeCheckoutAttempt, withCheckoutLock, writeCheckoutAttempt, type IndividualCheckoutAttempt, type RetainCheckoutLock } from "../checkout-attempt";
 import { orderingValueSnapshot } from "../ordering-value";
 import { IndividualStripeFields, confirmScopedCardPayment, type ConfirmIndividualPayment } from "./individual-stripe-fields";
@@ -23,7 +24,7 @@ import { DeliveryAddressField, hasDeliveryPoint } from "./delivery-address-field
 import { PromotionSelectionPanel, PromotionSummary } from "../../promotions";
 import { appendMenuLine, lineIssue, MealCompositionDetails, MenuLineDetails, MenuLineEditor, OperationalMenu, useMenuPreferences, OrderingCover, OrderingMenuHeader, MenuCartEntry } from "../../menu";
 import { OrderTimeline } from "../../orders/components/operational-order-timeline";
-import { CartPrices, CartPriceTimer, cartLineUnitPrice, IndividualCartScreen, useCartPriceExpiry } from "../../cart";
+import { CartPrices, CartPriceTimer, cartLineUnitPrice, IndividualCartScreen } from "../../cart";
 import { OrderPushPrompt } from "../../order-push";
 import { OrderConfirmation } from "../../order-confirmation";
 import styles from "./individual-ordering.module.css";
@@ -51,45 +52,6 @@ const paymentLabels: Record<IndividualOrder["payment"], string> = {
   paid: "Pagato con carta", cash_due: "Da pagare in contanti al ritiro o alla consegna", cash_paid: "Contanti ricevuti", refund_pending: "Rimborso avviato, accredito in attesa",
   refunded: "Rimborso completato", refund_failed: "Il rimborso richiede un intervento del ristorante"
 };
-
-function errorCode(error: unknown): string {
-  return error && typeof error === "object" && "code" in error ? String(error.code) : "";
-}
-
-function errorText(error: unknown): string {
-  const code = errorCode(error);
-  const messages: Record<string, string> = {
-    price_changed: "Il totale è cambiato. Controlla il riepilogo e conferma di nuovo.",
-    customization_changed: "Una personalizzazione è cambiata. Modifica il prodotto evidenziato.",
-    product_unavailable: "Alcuni prodotti non sono disponibili. Correggi il carrello.",
-    inventory_changed: "Alcuni prodotti superano la disponibilità. Correggi le quantità indicate.",
-    slot_unavailable: "La fascia non è più disponibile. Scegline un'altra.",
-    outside_delivery_area: "L'indirizzo è fuori dalla zona di consegna. Puoi scegliere il ritiro.",
-    minimum_not_met: "Non hai raggiunto il minimo per questa zona di consegna.",
-    payment_unresolved: "Un pagamento è ancora in verifica. Recupera il tentativo esistente senza pagare di nuovo.",
-    online_payment_required: "Per questo ordine è richiesto il pagamento online.",
-    unauthorized: "Accedi per continuare con l'ordine.", forbidden: "Non puoi accedere a questo ordine.",
-    invalid_input: "Controlla i dati dell'ordine.",
-    service_unavailable: "Il servizio non è disponibile. Mantieni il tentativo esistente e riprova il recupero.",
-    idempotency_conflict: "Il tentativo è già associato a un altro riepilogo. Recupera prima lo stato dell'ordine.",
-    coupon_unavailable: "Coupon non applicabile. Controlla codice, validità, prodotti e spesa minima.",
-    coupon_limit_reached: "Gli utilizzi del coupon sono terminati o impegnati. Rimuovilo.",
-    loyalty_insufficient: "I punti disponibili non bastano per il premio. Togli il riscatto.",
-    loyalty_unavailable: "Il premio non è applicabile a questo carrello. Togli il riscatto."
-  };
-  return messages[code] ?? "Non è stato possibile completare l'operazione. Riprova senza inviare un nuovo ordine.";
-}
-
-function quoteFailure(failure: unknown, checkout: boolean) {
-  const code = errorCode(failure);
-  const message = checkout && ["service_unavailable", "internal_error", ""].includes(code)
-    ? "Non è stato possibile verificare il totale. Riprova tra poco." : errorText(failure);
-  return {
-    message,
-    couponError: ["coupon_unavailable", "coupon_limit_reached"].includes(code) ? message : "",
-    outsideDeliveryArea: code === "outside_delivery_area"
-  };
-}
 
 function readGeneration(storeId: string): string | null {
   try { return localStorage.getItem(orderStorageKey(`pizzaos.cart-generation.${storeId}`)); } catch { return null; }
@@ -125,19 +87,6 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
   const [stores, setStores] = useState<IndividualStore[]>(initialData?.stores ?? []);
   const [liveStore, setStore] = useState<IndividualStore | null>(initialData?.store ?? null);
   const [cart, setCart] = useState<IndividualCart>(initialData?.cart ?? EMPTY_CART);
-  const [priceResult, setPriceResult] = useState<{ token: string; lines: IndividualLine[]; value: CartPriceView; requestedAt: number } | null>(null);
-  const priceView = priceResult?.token === cart.priceToken && priceResult?.lines === cart.lines ? priceResult.value : null;
-  const store = priceView?.catalog ?? (cart.priceToken && priceResult?.token === cart.priceToken ? priceResult.value.catalog : undefined) ?? liveStore;
-  useStoreClientTheme(store);
-  const [priceBusy, setPriceBusy] = useState(false);
-  const [priceReadFailed, setPriceReadFailed] = useState(false);
-  const [priceActionFailure, setPriceActionFailure] = useState<{ token: string; revision: string; message: string; reconciling: boolean } | null>(null);
-  const actionFailure = priceActionFailure?.token === cart.priceToken ? priceActionFailure : null;
-  const [priceVersion, setPriceVersion] = useState(0);
-  const requestPricingRefresh = useCallback(() => setPriceVersion(version => version + 1), []);
-  const priceExpired = useCartPriceExpiry(priceView?.expiresAt, requestPricingRefresh);
-  const expiryReviewReady = Boolean(priceView?.expiresAt && priceResult && priceResult.requestedAt >= Date.parse(priceView.expiresAt));
-  const pricesBlocked = Boolean(api.cartPrices && cart.lines.length && (!priceView || priceBusy || priceReadFailed || priceExpired || priceView.reviewRequired || actionFailure?.reconciling));
   useEffect(() => { if (cart.storeId) onStoreChanged?.(cart.storeId); }, [cart.storeId, onStoreChanged]);
   const preferences = useMenuPreferences(preferencesApi, session?.actor?.id);
   const [confirmation, setConfirmation] = useState<string | null>(null);
@@ -153,10 +102,6 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
   const contact = useCustomerContact(contactApi, session?.actor?.id);
   const { phone } = contact;
   const [preferredMethod, setMethod] = useState<"card" | "cash" | "satispay">("cash");
-  const cashAllowed = quote?.cashAllowed !== false && store?.cashAllowed !== false;
-  const method = preferredMethod === "satispay" ? "card" : cashAllowed ? preferredMethod : "card";
-  const acceptsSatispay = liveStore?.acceptsSatispay && liveStore.checkoutCard === store?.checkoutCard && liveStore.id === store?.id;
-  const wallet = preferredMethod === "satispay" && acceptsSatispay && quote && quote.totalCents >= 50 && quote.totalCents <= 99_999_999 ? "satispay" : undefined;
   const [error, setError] = useState("");
   const [availabilityFailure, setAvailabilityFailure] = useState(false);
   const [availabilityResult, setAvailabilityResult] = useState<{ value: IndividualAvailability; request: number; refresh: number } | null>(null);
@@ -203,7 +148,6 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
   const checkoutLock = useRef<{ key: string; release: () => void } | null>(null);
   const unsavedCart = useRef(false);
   const cartRef = useRef<IndividualCart>(initialData?.cart ?? EMPTY_CART);
-  const priceCommand = useRef(false);
   const priceRequest = useRef(0);
   const draftLoaded = useRef(false);
   const storeRef = useRef<IndividualStore | null>(initialData?.store ?? null);
@@ -363,42 +307,19 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
     });
   }, [reloadOrders, orderPoll, session?.actor]);
 
-  useEffect(() => {
-    if (!api.cartPrices || !loaded || !cart.lines.length) return;
-    const refresh = () => { if (!document.hidden) requestPricingRefresh(); };
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
-  }, [api.cartPrices, cart.lines.length, loaded, requestPricingRefresh]);
-
-  useEffect(() => {
-    if (!api.cartPrices || !loaded || !contextReady || !cart.storeId || !cart.lines.length || priceCommand.current) return;
-    if (!cart.priceToken) {
-      const current = cartRef.current;
-      if (cart.storeId !== current.storeId || cart.lines !== current.lines || current.priceToken) return;
-      const restored = { ...current, priceToken: crypto.randomUUID() };
-      try { writeIndividualDraft(localStorage, restored); unsavedCart.current = false; }
-      catch (failure) { if (failure instanceof CartContextChangedError) return; unsavedCart.current = true; }
-      cartRef.current = restored;
-      setCart(restored);
-      return;
-    }
-    const readPrices = api.cartPrices;
-    const token = cart.priceToken;
-    const request = ++priceRequest.current;
-    let active = true;
-    const timer = setTimeout(() => {
-      const requestedAt = Date.now();
-      void readPrices(cart.storeId, { token, action: "read", lines: cart.lines }).then(value => {
-        if (!active || request !== priceRequest.current) return;
-        setPriceReadFailed(false);
-        setPriceResult({ token, lines: cart.lines, value, requestedAt });
-        setPriceActionFailure(failure => failure?.token === token && failure.revision === value.revision
-          ? { ...failure, reconciling: false } : null);
-      }).catch(() => { if (active && request === priceRequest.current) setPriceReadFailed(true); });
-    }, 140);
-    return () => { active = false; clearTimeout(timer); };
-  }, [api.cartPrices, cart.storeId, cart.priceToken, cart.lines, contextReady, loaded, priceBusy, priceVersion, refreshVersion, catalogReload]);
+  const {
+    store, priceView, priceBusy, priceReadFailed, priceExpired, expiryReviewReady, actionFailure,
+    pricesBlocked, changePrices, requestPricingRefresh, awaitingPrices, isChangingPrices
+  } = useIndividualPrices({
+    api, cart, liveStore, loaded, inCart: view === "cart", contextReady, refreshVersion, catalogReload,
+    cartRef, unsavedCart, screenMounted, priceRequest, setCart, setError, currentCart,
+    invalidateQuote: () => { quoteRequest.current++; setQuote(null); }
+  });
+  useStoreClientTheme(store);
+  const cashAllowed = quote?.cashAllowed !== false && store?.cashAllowed !== false;
+  const method = preferredMethod === "satispay" ? "card" : cashAllowed ? preferredMethod : "card";
+  const acceptsSatispay = liveStore?.acceptsSatispay && liveStore.checkoutCard === store?.checkoutCard && liveStore.id === store?.id;
+  const wallet = preferredMethod === "satispay" && acceptsSatispay && quote && quote.totalCents >= 50 && quote.totalCents <= 99_999_999 ? "satispay" : undefined;
 
   useEffect(() => {
     if (view !== "checkout") return;
@@ -445,50 +366,11 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
     const current = cartRef.current;
     const next = { ...current, lines: appendMenuLine(current.lines, line) };
     if (!api.cartPrices || current.lines.length) { changeCart(next); return; }
-    if (priceCommand.current || !currentCart()) return;
+    if (isChangingPrices() || !currentCart()) return;
     const expectedUnitCents = cartLineUnitPrice(line, store);
     const initial = { ...next, priceToken: crypto.randomUUID() };
     changeCart(initial);
     if (cartRef.current === initial) void changePrices("start", undefined, expectedUnitCents ?? undefined);
-  }
-
-  async function changePrices(action: "start" | "extend" | "renew" | "review", lineIndex?: number, expectedUnitCents?: number) {
-    const current = cartRef.current;
-    const token = current.priceToken;
-    if (!api.cartPrices || !token || !currentCart() || priceCommand.current) return;
-    if (action !== "start" && (!priceView || priceReadFailed || (priceActionFailure?.token === token && priceActionFailure.reconciling))) return;
-    if (action === "extend" && (!priceView?.canExtend || !priceView.expiresAt || Date.parse(priceView.expiresAt) <= Date.now())) return;
-    priceCommand.current = true;
-    const request = ++priceRequest.current;
-    const requestedAt = Date.now();
-    setPriceBusy(true);
-    setPriceReadFailed(false);
-    setPriceActionFailure(null);
-    try {
-      const value = await api.cartPrices(current.storeId, { action, token, lines: current.lines,
-        ...(action !== "start" && priceView ? { revision: priceView.revision } : {}),
-        ...(lineIndex !== undefined ? { lineIndex } : {}),
-        ...(expectedUnitCents !== undefined ? { expectedUnitCents } : {}) });
-      if (request !== priceRequest.current || cartRef.current.priceToken !== token || cartRef.current.lines !== current.lines) return;
-      setPriceResult({ token, lines: current.lines, value, requestedAt });
-      quoteRequest.current++;
-      setQuote(null);
-    } catch (failure) {
-      if (request === priceRequest.current && cartRef.current.priceToken === token && cartRef.current.lines === current.lines) {
-        if (view === "cart" && action !== "start" && priceView) {
-          setPriceActionFailure({ token, revision: priceView.revision, message: errorText(failure), reconciling: true });
-        } else {
-          setError(errorText(failure));
-        }
-        requestPricingRefresh();
-      }
-    } finally {
-      priceCommand.current = false;
-      if (screenMounted.current) {
-        setPriceBusy(false);
-        if (cartRef.current.lines !== current.lines) requestPricingRefresh();
-      }
-    }
   }
 
   function replaceLine(index: number, line: IndividualLine) {
@@ -846,7 +728,7 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
     if (!ordersReady) return <PizzaLoading label="Caricamento del menu…" />;
     return <a className={styles.linkButton} href={`/ordina/ordini${orderAnchor}`}>Segui l&apos;ordine</a>;
   }
-  if ((view === "cart" || view === "checkout" || !priceBusy) && api.cartPrices && cart.lines.length > 0 && (!priceResult || priceResult.token !== cart.priceToken)
+  if ((view === "cart" || view === "checkout" || !priceBusy) && api.cartPrices && cart.lines.length > 0 && awaitingPrices
     && !priceReadFailed && !attempt && !pendingOrder && !error) {
     return <PizzaLoading label="Verifica del carrello in corso…" />;
   }

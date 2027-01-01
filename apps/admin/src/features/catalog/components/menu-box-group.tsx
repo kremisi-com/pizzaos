@@ -1,14 +1,11 @@
+import type { MealFieldsProps } from "./menu-editor-props";
 import { isCatalogAlternative } from "@pizzaos/domain";
-import type { IndividualProduct, OrderingMenuSection } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { useId, useRef, useState } from "react";
 import { MenuMealFields } from "./menu-meal-fields";
 import styles from "./operational-catalog.module.css";
 
-export function BoxCatalogFields({ product, products, sections, onChange }: {
-  product: IndividualProduct; products: readonly IndividualProduct[];
-  sections: readonly OrderingMenuSection[]; onChange: (change: Partial<IndividualProduct>) => void;
-}) {
+export function BoxCatalogFields({ product, products, sections, onChange }: MealFieldsProps) {
   const [confirming, setConfirming] = useState(false);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");

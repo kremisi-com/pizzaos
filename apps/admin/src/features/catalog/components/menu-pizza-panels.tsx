@@ -1,3 +1,4 @@
+import type { MenuSettingsProps } from "./menu-editor-props";
 import { DoseField } from "../../dose-field";
 import { InventoryComponentSelect } from "./inventory-component-select";
 import { MenuPairingSelect } from "./menu-pairing-select";
@@ -144,9 +145,7 @@ function RecommendedDoughSelect({ catalog, entry, onChange }: {
 }
 
 
-export function PizzaSettingsPanel({ draft: sourceDraft, ingredients, onChange, onClose }: {
-  draft: MenuDraft; ingredients: readonly IndividualIngredient[]; onChange: (draft: MenuDraft) => void; onClose: () => void;
-}) {
+export function PizzaSettingsPanel({ draft: sourceDraft, ingredients, onChange, onClose }: MenuSettingsProps) {
   const draft = simplifyPizzaInventory(sourceDraft, ingredients);
   const catalog = draft.pizzaCatalog ?? blankPizzaCatalog();
   const defaults = catalog.defaults ?? { doughId: catalog.tastes[0]?.standardDoughId ?? catalog.formulas[0]?.standardDoughId ?? catalog.doughs[0]?.id ?? "",

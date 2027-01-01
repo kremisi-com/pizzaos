@@ -1,13 +1,6 @@
 import type { GroupOrderingApi, GroupSnapshot, IndividualApi, IndividualCart, IndividualLine } from "@pizzaos/domain";
 import { acknowledgeIndividualDraft, orderStorageKey, readCheckoutAttempt, readIndividualDraft, readOrderModification, writeIndividualDraft } from "../features/individual-ordering";
-import { cartLineUnitPrice } from "../features/cart";
-
-interface TransferPrice {
-  lineIndex: number;
-  name: string;
-  before: number | null;
-  after: number | null;
-}
+import { cartLineUnitPrice, type TransferPrice } from "../features/cart";
 
 interface TransferReview {
   cart: IndividualCart;

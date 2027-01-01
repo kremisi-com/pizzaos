@@ -1,0 +1,7 @@
+- [ ] **apps**: separare logica e interfaccia
+- [ ] **checkout-api**: ridurre le responsabilità del servizio
+- [ ] **group**: isolare identità, proiezioni e ricevute
+- [ ] **entity-ordering-storage**: separare lettura e proiezioni per sede
+- [ ] **scripts**: verificare debito residuo e prevenire regressioni
+- [ ] **tests**: consolidare le suite e verificare i casi del menu
+- [ ] **docs**: aggiornare fonti, inventario e checklist di collaudo

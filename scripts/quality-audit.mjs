@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { posix } from "node:path";
 import ts from "typescript";
@@ -18,6 +19,7 @@ const blobs = execFileSync("git", ["cat-file", "--batch"], {
 let offset = 0;
 const functions = [], doubleCasts = [], emptyCatches = [], featureImports = [];
 const bodies = new Map(), shapes = new Map();
+const fingerprint = text => createHash("sha256").update(text).digest("hex");
 const printer = ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind.LineFeed });
 const branches = new Set([
   ts.SyntaxKind.IfStatement, ts.SyntaxKind.CaseClause, ts.SyntaxKind.ConditionalExpression,
@@ -39,7 +41,7 @@ for (const path of files) {
   function group(map, node, origin = node) {
     const key = printer.printNode(ts.EmitHint.Unspecified, node, source);
     if (!map.has(key)) map.set(key, []);
-    map.get(key).push(location(origin));
+    map.get(key).push({ ...location(origin), fingerprint: fingerprint(key) });
   }
   function visit(node, active) {
     if (ts.isFunctionLike(node) && node.body) {
@@ -53,7 +55,9 @@ for (const path of files) {
     if ((ts.isInterfaceDeclaration(node) || ts.isTypeLiteralNode(node)) && node.members.length >= 4) {
       group(shapes, ts.factory.createTypeLiteralNode(node.members), node);
     }
-    if (ts.isAsExpression(node) && ts.isAsExpression(node.expression)) doubleCasts.push(location(node));
+    if (ts.isAsExpression(node) && ts.isAsExpression(node.expression)) {
+      doubleCasts.push({ ...location(node), fingerprint: fingerprint(printer.printNode(ts.EmitHint.Unspecified, node, source)) });
+    }
     if (ts.isCatchClause(node) && !node.block.statements.length) emptyCatches.push(location(node));
     if (feature && (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
       const spec = node.moduleSpecifier.text;

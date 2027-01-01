@@ -2,13 +2,14 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { IngredientRemovalApi, IngredientRemovalPlan, IndividualStore } from "@pizzaos/domain";
+import { useModalDialog } from "./use-modal-dialog";
 import styles from "./individual-operations.module.css";
 
 export function IngredientRemovalDialog({ api, storeId, ingredientId, onRemoved, onClose }: {
   api: IngredientRemovalApi; storeId: string; ingredientId: string;
   onRemoved: (store: IndividualStore) => void; onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModalDialog();
   const title = useId();
   const description = useId();
   const [plan, setPlan] = useState<IngredientRemovalPlan | null>(null);
@@ -19,12 +20,6 @@ export function IngredientRemovalDialog({ api, storeId, ingredientId, onRemoved,
   const [conflict, setConflict] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
-  useEffect(() => {
-    const modal = dialog.current;
-    const opener = document.activeElement;
-    modal?.showModal();
-    return () => { modal?.close(); if (opener instanceof HTMLElement && opener.isConnected) opener.focus(); };
-  }, []);
   useEffect(() => {
     let active = true;
     setLoading(true);

@@ -10,7 +10,8 @@ export interface OrderingStorageConversionOptions { apply: boolean; environment:
 export interface OrderingStorageConversionReport { applied: boolean; sourceHash: string; restoredHash: string; matches: boolean; counts: Record<string, number>; }
 export const sourceFingerprint = (value: unknown) => createHash("sha256").update(canonicalEntityDocument(value)).digest("hex");
 const emptySnapshot = () => ({ stores: {}, orders: {}, idempotency: {}, memberships: [], events: [], cursor: 0 });
-interface ControlRow { mode: "snapshot" | "converted" | "entities"; source_hash: string | null; restored_hash: string | null; writes_paused: boolean; rollback_open: boolean; }
+export interface ControlRow { mode: "snapshot" | "converted" | "entities"; source_hash: string | null; restored_hash: string | null; writes_paused: boolean; rollback_open: boolean; }
+export async function rollbackQuietly(connection: PoolClient) { try { await connection.query("ROLLBACK"); } catch { /* Preserve the original operational failure. */ } }
 export interface CanonicalRow { namespace: string; id: string; version: string | number; document: JsonDocument; store_id: string | null; customer_id: string | null; order_id: string | null; group_id: string | null; }
 export function canonicalRow(row: CanonicalRow): SnapshotEntity & { version: number } {
   return { ref: { namespace: row.namespace, id: row.id }, version: Number(row.version), document: row.document,
@@ -57,7 +58,7 @@ export async function convertOrderingStorage(pool: Pool, options: OrderingStorag
     }
     await connection.query(options.apply ? "COMMIT" : "ROLLBACK");
     return { applied: options.apply, sourceHash, restoredHash, matches, counts };
-  } catch (error) { try { await connection.query("ROLLBACK"); } catch { /* The original conversion error remains authoritative. */ } throw error; }
+  } catch (error) { await rollbackQuietly(connection); throw error; }
   finally { connection.release(); }
 }
 
@@ -79,6 +80,6 @@ export async function activateOrderingEntityStorage(pool: Pool, options: { envir
     await connection.query("UPDATE ordering_storage_control SET mode='entities',writes_paused=$1,rollback_open=true WHERE id=1", [options.keepWritesPaused === true]);
     await connection.query("COMMIT");
     return { mode: "entities", activated: true, sourceHash: control.source_hash, writesPaused: options.keepWritesPaused === true };
-  } catch (error) { try { await connection.query("ROLLBACK"); } catch { /* Preserve the original activation error. */ } throw error; }
+  } catch (error) { await rollbackQuietly(connection); throw error; }
   finally { connection.release(); }
 }

@@ -1,5 +1,7 @@
 # Ordine individuale persistente
 
+Il profilo e il magazzino delegano al medesimo adapter di sede la composizione delle revisioni, il rebase e la riconciliazione tramite il lifecycle pubblico di autosalvataggio. Il calendario mantiene la revisione salvata, rigenera le finestre e, rimuovendo un forno, ne scarta i riferimenti da settimana e deroghe senza modificare la base. Gli intervalli parziali o sovrapposti restano in bozza. Copertura in `profile-autosave.test.tsx`, `profile-calendar-revision.contract.test.tsx` e `service-calendar.test.ts`.
+
 **Preparazione abituale** in Magazzino seleziona In cottura, Post cottura o A parte, con salvataggio immediato per campo tramite `InventoryApi` e il lifecycle comune. Assenza equivale In cottura; diff, rebase e riconciliazione preservano campi remoti indipendenti e fermano i conflitti reali. Le ricette senza deroga ereditano il valore corrente. [Regole](../../../../../.agents/product-definition/flows/store-configuration.md#preparazione-abituale-degli-ingredienti), test `src/test/inventory-preparation.contract.test.ts`.
 
 Le righe delle zone di consegna allineano «Rimuovi zona» agli input, con la stessa altezza e ritorno a capo quando necessario.

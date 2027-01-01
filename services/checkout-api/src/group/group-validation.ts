@@ -1,3 +1,5 @@
+import { priceTokenValid } from "../cart-prices";
+import type { GroupOrderingApi } from "@pizzaos/domain";
 import { normalizePromotionSelection } from "../promotions/selection";
 import type { GroupFulfillment, IndividualLine } from "@pizzaos/domain";
 import { validateMenuSelections } from "../menu-catalog";
@@ -51,4 +53,48 @@ export function fulfillment(value: unknown): asserts value is GroupFulfillment {
     text(value.address.text, 500);
     if (typeof value.address.latitude !== "number" || !Number.isFinite(value.address.latitude) || Math.abs(value.address.latitude) > 90 || typeof value.address.longitude !== "number" || !Number.isFinite(value.address.longitude) || Math.abs(value.address.longitude) > 180) invalid();
   } else if (value.mode === "delivery") invalid();
+}
+
+function validateExpectedPrices(items: unknown, prices: unknown) {
+  if (prices === undefined) return;
+  if (!Array.isArray(items) || !Array.isArray(prices) || items.length !== prices.length ||
+      prices.some(price => price !== null && (!Number.isSafeInteger(price) || price < 0))) invalid();
+}
+
+export function validateGroupInput(operation: keyof GroupOrderingApi | "refund", value: unknown): void {
+  if (operation === "create") { shape(value, ["storeId", "lines", "idempotencyKey"], ["fulfillment", "priceToken"]); identifier(value.storeId); lines(value.lines); text(value.idempotencyKey); if (value.fulfillment !== undefined) fulfillment(value.fulfillment); if (value.priceToken !== undefined && !priceTokenValid(value.priceToken)) invalid(); }
+  else if (operation === "join" || operation === "transfer") {
+    const priceFields = ["priceRevision", "expectedPrices"];
+    if (operation === "join") { shape(value, ["inviteToken"], ["lines", "idempotencyKey", ...priceFields]); text(value.inviteToken, 500); }
+    else { shape(value, ["revision", "lines", "idempotencyKey"], priceFields); revision(value.revision); }
+    if (value.lines !== undefined) lines(value.lines);
+    if (value.idempotencyKey !== undefined) text(value.idempotencyKey);
+    if (value.priceRevision !== undefined) text(value.priceRevision);
+    validateExpectedPrices(value.lines, value.expectedPrices);
+  }
+  else if (operation === "prices") {
+    shape(value, ["action", "revision"], ["participantId", "lineIndex"]);
+    if (value.action !== "extend" && value.action !== "renew" && value.action !== "review") invalid();
+    text(value.revision);
+    if (value.participantId !== undefined) identifier(value.participantId);
+    if (value.lineIndex !== undefined && (!Number.isSafeInteger(value.lineIndex) || Number(value.lineIndex) < 0)) invalid();
+  }
+  else if (operation === "rename") { shape(value, ["name", "revision"]); text(value.name, 120); revision(value.revision); }
+  else if (operation === "replaceLines") {
+    shape(value, ["participantId", "revision", "lines"], ["expectedPrices"]); identifier(value.participantId); revision(value.revision); lines(value.lines);
+    validateExpectedPrices(value.lines, value.expectedPrices);
+  }
+  else if (operation === "removeParticipant") { shape(value, ["participantId", "revision"]); identifier(value.participantId); revision(value.revision); }
+  else if (operation === "close") { shape(value, ["revision"]); revision(value.revision); }
+  else if (operation === "quote") { shape(value, ["revision", "fulfillment"]); revision(value.revision); fulfillment(value.fulfillment); }
+  else if (operation === "checkout") { shape(value, ["revision", "fingerprint", "fulfillment", "phone", "method", "idempotencyKey"], ["simulation"]); if (value.simulation !== undefined && (value.method !== "card" || (value.simulation !== "paid" && value.simulation !== "declined"))) invalid(); revision(value.revision); text(value.fingerprint); text(value.phone, 100); text(value.idempotencyKey); fulfillment(value.fulfillment); if (value.method !== "cash" && value.method !== "card") invalid(); }
+  else if (operation === "payShare") {
+    shape(value, ["revision", "idempotencyKey"], ["wallet", "simulation", "expectedCents"]); revision(value.revision); text(value.idempotencyKey);
+    if (value.wallet !== undefined && value.wallet !== "satispay") invalid();
+    if (value.simulation !== undefined ? (value.wallet !== undefined || !Number.isSafeInteger(value.expectedCents)
+      || value.simulation !== "paid" && value.simulation !== "declined") : value.expectedCents !== undefined) invalid();
+  }
+  else if (operation === "leave" || operation === "cancel") { shape(value, ["revision", "idempotencyKey"]); revision(value.revision); text(value.idempotencyKey); }
+  else if (operation === "refundShare" || operation === "refund") { shape(value, operation === "refundShare" ? ["paymentId", "idempotencyKey"] : ["idempotencyKey"], operation === "refund" ? ["paymentId", "cashReturned"] : []); if (value.paymentId !== undefined) identifier(value.paymentId); text(value.idempotencyKey); if (value.cashReturned !== undefined && typeof value.cashReturned !== "boolean") invalid(); }
+  else if (operation === "recover" || operation === "reconcileShare") shape(value, []);
 }

@@ -34,6 +34,8 @@ test("la card compatta apre il dettaglio da descrizione, prezzo, spazio e tastie
     await expect(dialog.getByRole("status", { name: "Quantità Pizza", exact: true })).toHaveText("1");
     await dialog.getByRole("button", { name: "Aggiungi", exact: true }).click();
     await expect(dialog).toHaveCount(0);
+    // Adding an item starts a price check. A click on the article bypasses the button actionability check.
+    await expect(trigger).toBeEnabled();
   }
   await trigger.click();
   await expect(dialog).toBeVisible();

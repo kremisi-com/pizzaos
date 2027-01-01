@@ -18,7 +18,7 @@ import { registerPromotionRoutes } from "./promotions";
 import { registerOperationalEmailRoutes } from "./operational-emails";
 import { createGoogleAddressAutocomplete, createGoogleDeliveryAddressLocation } from "./delivery-address-autocomplete";
 import type { Diagnostics } from "./diagnostics";
-import { OrderingError } from "./ordering-error";
+import { createStripeWebhookHandlers } from "./stripe-webhooks";
 import { createIndividualCartGuard } from "./individual-cart-context";
 import { registerRealtimeRoutes } from "./realtime/http";
 import { registerRuntimeJobExecutor } from "./jobs/runtime";
@@ -89,16 +89,6 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     const environmentCopy = configureEnvironmentCopy(pool, config, env);
     const onboarding = createRestaurantOnboarding({ pool, copyDestinations: environmentCopy?.destinations, proposalSecret: config.authSecret, adminOrigin, releaseTarget: config.releaseTarget, demoStores: context.demoStores, email: context.email, stripe: onboardingStripe, configuration: stripeConfiguration, orderingDomain: config.orderingDomain,
       repository: operational.repository, ordering: service, superadminEmails: config.superadminEmails, integrations: context.integrations });
-    const stripeEvent = (body: Buffer, signature: string, secret: string): Stripe.Event => {
-      let event: Stripe.Event;
-      try { event = stripe.webhooks.constructEvent(body, signature, secret); }
-      catch (error) {
-        if (error !== null && typeof error === "object" && "type" in error && error.type === "StripeSignatureVerificationError") throw new OrderingError("invalid_input", "Firma webhook non valida.");
-        throw error;
-      }
-      if (event.livemode !== (config.environment === "production")) throw new OrderingError("invalid_input", "Evento di un ambiente diverso.");
-      return event;
-    };
     const customerIssuer = config.orderingAuthOrigin;
     const orderingDomain = config.orderingDomain;
     const assistedOrdering = mcpOrigin && customerIssuer && orderingDomain && (assistedStoreIds === "all" || assistedStoreIds.size)
@@ -121,21 +111,18 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
       deliveryAddressAutocomplete,
       deliveryAddressLocation: config.googleMapsApiKey ? createGoogleDeliveryAddressLocation(config.googleMapsApiKey) : undefined,
-      async webhook(body, signature) {
-        const event = stripeEvent(body, signature, config.stripeWebhookSecret);
-        if (event.account) throw new OrderingError("invalid_input", "Evento Connect su un ingresso diverso.");
-        await onboarding.billingWebhook(event);
-        await reconcileCustomerMembershipWebhook(context.memberships, event);
-        await handleStripeEvent(event);
-      },
-      connectWebhook: stripeConfiguration ? async (body, signature) => {
-        const event = stripeEvent(body, signature, stripeConfiguration.connectWebhookSecret);
-        if (!event.account) throw new OrderingError("invalid_input", "Evento senza conto Stripe Connect.");
-        await onboarding.connectWebhook(event);
-        await reconcileCustomerMembershipWebhook(context.memberships, event);
-        await createConnectTipWebhook(stripe, stripeConfiguration.connectWebhookSecret, config.environment === "production", context.tips)(body, signature);
-        await handleStripeEvent(event);
-      } : undefined
+      ...createStripeWebhookHandlers({
+        stripe,
+        live: config.environment === "production",
+        secret: config.stripeWebhookSecret,
+        onboarding,
+        membershipEvent: event => reconcileCustomerMembershipWebhook(context.memberships, event),
+        orderEvent: handleStripeEvent,
+        connect: stripeConfiguration && {
+          secret: stripeConfiguration.connectWebhookSecret,
+          tipEvent: createConnectTipWebhook(stripe, stripeConfiguration.connectWebhookSecret, config.environment === "production", context.tips)
+        }
+      })
     });
     if (mcpOrigin && adminOrigin) {
       registerAgentMcp(app, pool, config.superadminEmails, mcpOrigin.origin, config.environment === "test", config.releaseTarget);

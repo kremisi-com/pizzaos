@@ -113,6 +113,23 @@ describe("carrello condiviso: invalidazioni e letture concorrenti", () => {
     expect(api.replaceLines).not.toHaveBeenCalled();
   });
 
+  it("una lettura tardiva del catalogo non sostituisce la versione ricevuta dopo l'invalidazione", async () => {
+    const initial = snapshot("A", "Alice");
+    const { api, individualApi } = ports(initial);
+    const pending = deferred<IndividualStore>();
+    individualApi.catalog.mockReturnValueOnce(pending.promise);
+    const props = { api, individualApi, groupId: "A", initialGroup: initial };
+    const screen = renderDom(<PersistentGroupScreen {...props} view="cart" />);
+    await domWaitFor(() => expect(individualApi.catalog).toHaveBeenCalledTimes(1));
+    screen.rerender(<PersistentGroupScreen {...props} view="cart" refreshVersion={1} />);
+    expect(await domScreen.findByLabelText("Note per Pizza di Alice")).toHaveProperty("value", "Ben cotta");
+    await act(async () => {
+      pending.resolve({ ...store, products: [{ ...store.products[0]!, name: "Pizza precedente" }] });
+    });
+    expect(domScreen.getByLabelText("Note per Pizza di Alice")).toHaveProperty("value", "Ben cotta");
+    expect(api.replaceLines).not.toHaveBeenCalled();
+  });
+
   it("attende il preventivo carta con CTA generica disabilitata e distingue il successivo zero autorevole", async () => {
     const closed: GroupSnapshot = { ...snapshot("A", "Alice"), status: "closed", fulfillment: { mode: "pickup", slotId: "slot", notes: "" } };
     const { api, individualApi } = ports(closed);

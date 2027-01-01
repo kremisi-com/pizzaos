@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { IndividualActor, IndividualLine, StorePromotionCreation, StorePromotionMutation } from "@pizzaos/domain";
+import type { IndividualActor, StorePromotionActivationInput, StorePromotionCreation, StorePromotionMutation } from "@pizzaos/domain";
 import type { StorePromotionsService } from "./index";
 import type { ImageGenerationService } from "../image-generation/contract";
 import type { GroupAccess } from "../group/group-service";
@@ -41,7 +41,7 @@ export function registerStorePromotionRoutes(app: FastifyInstance, options: { of
       const { id, promotionId } = request.params;
       return options.offers.context(id, promotionId, isMonthlyOfferId(promotionId) ? await options.authenticate(request) : null);
     });
-    routes.post<{ Params: { id: string; promotionId: string }; Body: { requestId: string; expectedRevision: number; expectedCatalogRevision: string; line: IndividualLine; groupId?: string } }>(`${base}/:promotionId/activate`, async (request, reply) => options.offers.activate(await access(request, reply), request.params.id, request.params.promotionId, request.body));
+    routes.post<{ Params: { id: string; promotionId: string }; Body: StorePromotionActivationInput }>(`${base}/:promotionId/activate`, async (request, reply) => options.offers.activate(await access(request, reply), request.params.id, request.params.promotionId, request.body));
     routes.get<{ Params: { id: string; activationId: string } }>("/v1/pilot/stores/:id/offer-activations/:activationId/context", async (request, reply) => options.offers.activationContext(await access(request, reply), request.params.id, request.params.activationId));
     routes.post<{ Params: { id: string }; Body: Buffer }>("/v1/pilot/stores/:id/offer-images", { bodyLimit: MENU_IMAGE_BODY_LIMIT }, async request => {
       await options.offers.imageAccess(await options.authenticate(request), request.params.id);

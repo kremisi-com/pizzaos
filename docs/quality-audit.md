@@ -15,7 +15,7 @@ TypeScript 5.9.3, 914 file e 13.687 funzioni con corpo. Perimetro TS e TSX sotto
 | `emptyCatches` | 69 | Blocchi catch senza istruzioni, anche se commentati. |
 | `featureImports` | 170 | Dichiarazioni statiche import/export tra feature di app, inclusi tipi, con percorsi relativi o alias `@/`. |
 
-Soglie esplorative, senza effetto sulla CI. I gruppi non rilevano copie parziali o con nomi diversi. Il conteggio sintattico non verifica equivalenza semantica, visibilità pubblica o necessità di un recupero. Un collegamento a un contratto pubblico o un errore ignorato intenzionalmente può essere corretto. Per i confini usare anche `pnpm architecture:check`.
+Le soglie di complessità restano esplorative. Per i due vincoli CI vedere il confronto incrementale sotto. I gruppi non rilevano copie parziali o con nomi diversi. Il conteggio sintattico non verifica equivalenza semantica, visibilità pubblica o necessità di un recupero. Un collegamento a un contratto pubblico o un errore ignorato intenzionalmente può essere corretto. Per i confini usare anche `pnpm architecture:check`.
 
 ## Ordine di verifica proposto
 
@@ -43,3 +43,9 @@ node scripts/check-architecture.mjs --review-features
 - ESLint ha esaminato 1.303 file, inclusi test, senza segnalare istruzioni irraggiungibili con questa regola.
 - Knip ha indicato 163 file, 67 esportazioni, 150 tipi, 2 dipendenze e 22 dipendenze di sviluppo potenzialmente inutilizzati. Ha anche segnalato 16 dipendenze non dichiarate, un binario, un riferimento irrisolto e due duplicazioni. Prima di rimuovere qualsiasi elemento verificare i punti di ingresso dei comandi e dei workflow. Tra i falsi positivi figurano configurazioni Playwright selezionate dinamicamente da scripts/e2e-operational.mjs. Nel servizio verificare in particolare @fastify/cors e rollup, presenti nei manifest senza import diretti rilevati. Priorità media per il proprietario del servizio, con prova della build e dell'avvio in ambiente isolato.
 - Con il nuovo controllo architetturale, 43 riferimenti tra feature puntano oltre l'ingresso principale. È una selezione consultiva distinta dalle 170 dichiarazioni statiche sopra. Include import dinamici letterali e deduplica i percorsi per file. Verificare le API pubbliche di ciascuna feature prima di intervenire. Il controllo si basa su percorsi letterali e sui formati di export dei manifest correnti.
+
+## Confronto incrementale
+
+Eseguire `node --test scripts/check-quality.test.mjs` e `node scripts/check-quality.mjs e936d9de HEAD` dopo il commit. Per una nuova modifica sostituire la prima revisione con la base del ramo. Il workflow API confronta i due alberi con lo stesso parser. Blocca un nuovo doppio cast o una copia aggiuntiva di un corpo identico di almeno quattro istruzioni. Confronta le frequenze delle impronte del codice stampato da TypeScript senza commenti. Eliminare una forma diversa non compensa un'aggiunta. Spostare la stessa forma a parità di quantità è ammesso. La posizione indicata per un duplicato è un esempio del gruppo e può appartenere al codice preesistente.
+
+Catch vuoti, strutture di tipi uguali e funzioni con indice ≥ 20 restano segnali da esaminare. Il conteggio delle copie esclude il primo elemento di ciascun gruppo. Per interpretare i dati conservare il JSON delle due revisioni e distinguere i conteggi delle copie da quelli dei gruppi.

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { useId, useRef, useState, type PointerEvent } from "react";
 import Image from "next/image";
 import { DEFAULT_STORE_LOGO_CROP, STORE_LOGO_FRAME_RATIO, STORE_LOGO_MAX_ZOOM, STORE_LOGO_MIN_ZOOM, type StoreLogoCrop } from "@pizzaos/domain";
 import { useImageCrop } from "@pizzaos/ui";
+import { useModalDialog } from "./use-modal-dialog";
 import styles from "./individual-operations.module.css";
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -17,18 +18,12 @@ export function StoreLogoCropEditor({ src, name, crop, backgroundColor, onApply,
   src: string; name: string; crop?: StoreLogoCrop | null; backgroundColor: string;
   onApply: (crop: StoreLogoCrop) => void; onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModalDialog();
   const title = useId();
   const [draft, setDraft] = useState<StoreLogoCrop>(() => ({ ...(crop ?? DEFAULT_STORE_LOGO_CROP) }));
   const { size, readImageSize, imageStyle, frameStyle } = useImageCrop(src, draft);
   const [failed, setFailed] = useState(false);
   const drag = useRef<{ pointerId: number; x: number; y: number; crop: StoreLogoCrop; space: { x: number; y: number } } | null>(null);
-  useEffect(() => {
-    const modal = dialog.current;
-    const opener = document.activeElement;
-    modal?.showModal();
-    return () => { modal?.close(); if (opener instanceof HTMLElement && opener.isConnected) opener.focus(); };
-  }, []);
 
   function begin(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || !size || failed) return;

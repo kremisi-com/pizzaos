@@ -62,6 +62,8 @@ export interface StorePromotionsAdminApi {
  * Availability is checked at checkout; activation does not reserve stock. Repeated purchases require
  * distinct activations. A line with activationId can be reconfigured within the original allowed choices.
  */
+export type StorePromotionActivationInput = { requestId: string; expectedRevision: number; expectedCatalogRevision: string; line: IndividualLine; groupId?: string };
+
 export interface StorePromotionsClientApi {
   awards?(storeId: string): Promise<import("./marketing-automations").CustomerOfMonthOffer[]>;
   list(storeId: string): Promise<PublicStorePromotion[]>;
@@ -70,7 +72,7 @@ export interface StorePromotionsClientApi {
   destination?(storeId: string, id: string): Promise<StorePromotionDestination>;
   context(storeId: string, id: string): Promise<StorePromotionContext>;
   activationContext(storeId: string, activationId: string): Promise<StorePromotionContext>;
-  activate(storeId: string, id: string, input: { requestId: string; expectedRevision: number; expectedCatalogRevision: string; line: IndividualLine; groupId?: string }): Promise<StorePromotionActivation>;
+  activate(storeId: string, id: string, input: StorePromotionActivationInput): Promise<StorePromotionActivation>;
 }
 
 export function storePromotionLinkPath(storeId: string, promotionId: string) {

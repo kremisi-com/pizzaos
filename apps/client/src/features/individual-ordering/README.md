@@ -1,5 +1,7 @@
 # Ordine individuale persistente
 
+La feature separa il ciclo di lettura e aggiornamento dei prezzi dalle azioni di checkout. I comandi e le letture usano la stessa generazione e verificano token e righe correnti. Una risposta incerta richiede la rilettura prima di rinnovare il prezzo. Il ritorno sulla scheda attiva una lettura, senza rinnovo né invio. Copertura in `individual-cart.test.tsx`.
+
 Il [carrello avviato con Dot](../../../../../.agents/product-definition/flows/customer-ordering-and-payment.md#ordini-avviati-con-dot) mostra un'anteprima privata prima di usare il draft individuale. Verifica contesto di gruppo, tentativi di pagamento, account, scadenza e modifiche concorrenti al draft prima di importare le righe. Le verifiche di prezzo e checkout appartengono al percorso individuale esistente.
 
 Menu, carrello e checkout usano i dati autorevoli di `IndividualApi.cartPrices`. Il carrello mostra soltanto icona e tempo residuo; verifiche, variazioni ed errori compaiono inline, senza promesse sui prezzi, popup o comandi di proroga. Il draft conserva il token insieme alle scelte e rilegge i dati a rientro, scadenza e invalidazione, mantenendo gli importi autorevoli durante la lettura. Il servizio conferma avvio, rinnovo o revisione di una riga. L'invio di un nuovo ordine attende la verifica, mentre il recupero dei pagamenti usa la richiesta originale. Verifica UI in `individual-cart.test.tsx`.

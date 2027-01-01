@@ -1,13 +1,12 @@
+import type { MealFieldsProps } from "./menu-editor-props";
 import { useState } from "react";
 import { catalogStepRules, isCatalogAlternative, productType } from "@pizzaos/domain";
-import type { IndividualProduct, MealStep, OrderingMenuSection } from "@pizzaos/domain";
+import type { MealStep } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { MenuPriceField } from "./catalog-form-fields";
 import styles from "./operational-catalog.module.css";
 
-export function MenuMealFields({ product, products, sections, onChange }: {
-  product: IndividualProduct; products: readonly IndividualProduct[]; sections: readonly OrderingMenuSection[]; onChange: (change: Partial<IndividualProduct>) => void;
-}) {
+export function MenuMealFields({ product, products, sections, onChange }: MealFieldsProps) {
   const [queries, setQueries] = useState<Record<string, string>>({});
   const [categories, setCategories] = useState<Record<string, string>>({});
   const [quantityModes, setQuantityModes] = useState<Record<string, string>>({});

@@ -1,19 +1,17 @@
 import type { Pool, PoolClient } from "pg";
 import { decodeCanonicalSnapshot, storageError } from "./records";
-import { canonicalRow, currentSnapshot, guardOrderingDatabase, sourceFingerprint, type CanonicalRow } from "./conversion";
-interface Control { mode: "snapshot" | "converted" | "entities"; source_hash: string | null; restored_hash: string | null; writes_paused: boolean; rollback_open: boolean; }
-async function beginControl(connection: PoolClient, environment: unknown): Promise<Control> {
+import { canonicalRow, currentSnapshot, guardOrderingDatabase, sourceFingerprint, rollbackQuietly, type ControlRow, type CanonicalRow } from "./conversion";
+async function beginControl(connection: PoolClient, environment: unknown): Promise<ControlRow> {
   await guardOrderingDatabase(connection, environment);
   await connection.query("BEGIN ISOLATION LEVEL READ COMMITTED");
   // This order also works with a legacy transaction already holding a source row.
   // Canonical writers acquire only a shared control-row lock; they drain before
   // this exclusive maintenance lock is granted.
   await connection.query("LOCK TABLE individual_ordering_state IN SHARE ROW EXCLUSIVE MODE");
-  const control = (await connection.query<Control>("SELECT * FROM ordering_storage_control WHERE id=1 FOR UPDATE")).rows[0];
+  const control = (await connection.query<ControlRow>("SELECT * FROM ordering_storage_control WHERE id=1 FOR UPDATE")).rows[0];
   if (!control) throw storageError("storage_conversion_conflict");
   return control;
 }
-async function rollbackQuietly(connection: PoolClient) { try { await connection.query("ROLLBACK"); } catch { /* Preserve the original operational failure. */ } }
 export async function pauseOrderingStorageWrites(pool: Pool, options: { environment: "test" }): Promise<{ mode: "snapshot" | "converted" | "entities"; paused: true }> {
   const connection = await pool.connect();
   try {

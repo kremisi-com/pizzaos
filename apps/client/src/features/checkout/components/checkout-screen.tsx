@@ -4,7 +4,7 @@ import { OrderNoteWarning, OrderNoteInput } from "@pizzaos/ui";
 import { browserDemoStorage, type ClientSeed, type DemoStorage } from "@pizzaos/mock-data";
 import type { OrderContact, OrderFulfillment } from "@pizzaos/domain";
 import { Badge, Button } from "@pizzaos/ui";
-import { createLocalClientApi, LOCAL_CART_ID } from "../../../composition/api/local-client-api";
+import { createLocalClientApi, CLIENT_CART_ID } from "../../../composition/api/local-client-api";
 import { useEffect, useMemo, useState, type FormEvent, type ReactElement } from "react";
 import {
   clearCartState,
@@ -125,7 +125,7 @@ export function CheckoutScreen(props: CheckoutScreenProps): ReactElement
   async function handleApplyCouponClick(): Promise<void>
   {
     const result = await createLocalClientApi(resolveStorage()).applyCoupon({
-      cartId: LOCAL_CART_ID,
+      cartId: CLIENT_CART_ID,
       couponCode: couponCodeInput,
       referenceIso: seed.simulationCursorIso
     });

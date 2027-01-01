@@ -1,5 +1,5 @@
-
-import type { IndividualIngredient, MenuDraft, SandwichBread, SandwichBreadCatalog } from "@pizzaos/domain";
+import type { MenuSettingsProps } from "./menu-editor-props";
+import type { SandwichBread, SandwichBreadCatalog } from "@pizzaos/domain";
 import { Button } from "@pizzaos/ui";
 import { sandwichUsesOven } from "@pizzaos/domain";
 import { InventoryComponentSelect } from "./inventory-component-select";
@@ -9,10 +9,7 @@ export const sandwichBreadModes = {
   none: "Nessuna scelta", dedicated: "Tipi di pane dedicati", pizza: "Impasti delle pizze"
 } satisfies Record<SandwichBreadCatalog["mode"], string>;
 
-export function SandwichSettingsPanel({ draft, ingredients, onChange, onClose }: {
-  draft: MenuDraft; ingredients: readonly IndividualIngredient[];
-  onChange: (draft: MenuDraft) => void; onClose: () => void;
-}) {
+export function SandwichSettingsPanel({ draft, ingredients, onChange, onClose }: MenuSettingsProps) {
   const catalog = draft.sandwichBreadCatalog ?? { mode: "none", breads: [] };
   const standard = catalog.breads.find(item => item.id === catalog.standardBreadId);
   function update(next: SandwichBreadCatalog) { onChange({ ...draft, sandwichBreadCatalog: next }); }
