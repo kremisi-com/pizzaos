@@ -1,5 +1,31 @@
 # Decisioni di prodotto
 
+Questo è il registro canonico delle decisioni di alto livello. Aggiornarlo quando il proprietario del prodotto decide o modifica un punto; collegare ogni requisito e task dipendente all'ID di decisione. Non dedurre una decisione da mock, copy marketing o mera esistenza di un contratto. Le note di mancata pubblicazione nelle conferme datate descrivono il momento della decisione; per versione e prove correnti usare lo [stato corrente](current-state.md) e il [registro online](../../services/checkout-api/online-deployment.md). Una decisione non certifica un rilascio.
+
+## Regola di blocco per progressive disclosure
+
+Prima di pianificare o implementare una task:
+
+1. Individuare il flusso in `flow-inventory.md` e leggere solo la relativa specifica.
+2. Controllare in questa pagina le decisioni richieste da quel flusso.
+3. Se una decisione **necessaria** è `APERTO` o `DA VALIDARE`, fermare la parte dipendente e segnalare l'ID, la scelta richiesta e le alternative concrete. Non inventare un default e non chiedere di nuovo punti già decisi.
+4. Si può proseguire sulle parti indipendenti. Registrare la dipendenza nel piano della task come `Bloccata da: Dxx`.
+5. Una decisione non necessaria alla task non blocca il lavoro: indicare il vincolo e rinviare la definizione alla specifica proprietaria.
+
+Una task è sbloccata quando tutte le decisioni obbligatorie sono `DECISO` o `NON APPLICABILE`. Le decisioni di prodotto ancora aperte non si risolvono autonomamente durante l'implementazione.
+
+Stati ammessi: `DECISO`, `APERTO`, `DA VALIDARE`, `RINVIATO`, `NON APPLICABILE`.
+
+## Orientamento per area
+
+Controllare le [regole sostitutive](#regole-correnti-che-sostituiscono-decisioni-precedenti), cercare gli ID Dxx citati nel flusso tra le [conferme](#decisioni-confermate) e le [scelte aperte](#decisioni-aperte-o-da-validare), poi verificare gli aggiornamenti pertinenti. Questi collegamenti indicano i punti di ingresso per area.
+
+- Accessi e sede · [Verifica telefono](#verifica-telefono-e-integrazioni-della-piattaforma), [salvataggio configurazione](#salvataggio-automatico-della-configurazione-sede)
+- Catalogo · [Tipi di prodotto](#cinque-tipi-di-prodotto-e-menu-sequenziale), [pubblicazione e prezzi](#menu-pubblicato-e-garanzia-dei-prezzi)
+- Ordini · [Checkout](#riallineamento-del-checkout-operativo), [gruppi](#carrello-condiviso-e-pagamenti-per-quota), [consegna](#posizione-del-rider-in-tempo-reale)
+- Clienti · [Tag e regole](#clienti-tag-e-regole-di-ordinazione), [profilo, marketing e piani](#profilo-cliente-marketing-e-piani-della-sede--4-dicembre-2026)
+- Piattaforma · [Onboarding e canone](#onboarding-pizzerie-e-canone-pizzaos), [analytics](#data-warehouse-e-analytics--ai), [pilota](#coordinamento-e-collaudo-del-pilota), [rilasci](#deploy-automatici-da-main)
+
 ## WhatsApp diretto e alternativa SMS
 
 Andrea conferma WhatsApp principale tramite Meta Cloud API e SMS tramite Twilio Verify, con account/mittente e costi PizzaOS. Il superadmin gestisce due integrazioni separate: «Meta WhatsApp» e «Twilio SMS». «Non ho WhatsApp» e «Non ricevi il codice? Prova via SMS» aprono SMS senza invio automatico; invio esplicito dopo i 60 secondi condivisi. Restano verifica per numeri nuovi/modificati e legacy utilizzabili. Questa scelta supera Twilio per WhatsApp nella decisione precedente; WhatsApp marketing resta rinviato. Credenziali, attivazioni, collaudi reali e nuove suite di test seguono in fasi successive; le suite esistenti vengono riallineate. [SDD](../design/2026-12-11-meta-phone-verification/design.md).
@@ -73,22 +99,6 @@ Andrea richiede di eliminare dai dati del prodotto il riferimento alla piattafor
 ## Telefono account e dettagli fedeltà nel profilo — 2 dicembre 2026
 
 Andrea richiede che il telefono già inserito sia precompilato dopo l'accesso e che il requisito per confermare/pagare sia evidente quando manca. Conferma il salvataggio nell'account al checkout e la modifica dal profilo, estendendo il contatto per ordine D27/D50 senza cambiare gli snapshot storici. Richiede un checkout compatto per i coupon: saldo, regole e movimenti nel profilo; conferma che la scelta del premio resta nel checkout. [Contatti e casi limite](flows/customer-ordering-and-payment.md#presentazione-del-checkout-operativo), [fedeltà](flows/promotions-and-loyalty.md), [SDD](../design/2026-12-02-checkout-profile/design.md). La conferma non attesta un rilascio online.
-
-Questo è il registro canonico delle decisioni di alto livello. Aggiornarlo quando il proprietario del prodotto decide o modifica un punto; collegare ogni requisito e task dipendente all'ID di decisione. Non dedurre una decisione da mock, copy marketing o mera esistenza di un contratto. Le note di mancata pubblicazione nelle conferme datate descrivono il momento della decisione; per versione e prove correnti usare lo [stato corrente](current-state.md) e il [registro online](../../services/checkout-api/online-deployment.md). Una decisione non certifica un rilascio.
-
-## Regola di blocco per progressive disclosure
-
-Prima di pianificare o implementare una task:
-
-1. Individuare il flusso in `flow-inventory.md` e leggere solo la relativa specifica.
-2. Controllare in questa pagina le decisioni richieste da quel flusso.
-3. Se una decisione **necessaria** è `APERTO` o `DA VALIDARE`, fermare la parte dipendente e segnalare l'ID, la scelta richiesta e le alternative concrete. Non inventare un default e non chiedere di nuovo punti già decisi.
-4. Si può proseguire sulle parti indipendenti. Registrare la dipendenza nel piano della task come `Bloccata da: Dxx`.
-5. Una decisione non necessaria alla task non blocca il lavoro: indicare il vincolo e rinviare la definizione alla specifica proprietaria.
-
-Una task è sbloccata quando tutte le decisioni obbligatorie sono `DECISO` o `NON APPLICABILE`. Le decisioni di prodotto ancora aperte non si risolvono autonomamente durante l'implementazione.
-
-Stati ammessi: `DECISO`, `APERTO`, `DA VALIDARE`, `RINVIATO`, `NON APPLICABILE`.
 
 ## Regole correnti che sostituiscono decisioni precedenti
 
