@@ -10,7 +10,7 @@ import { registerStorePromotionRoutes } from "../../services/checkout-api/src/st
 import { createOperationalEmailServices, registerOperationalEmailRoutes } from "../../services/checkout-api/src/operational-emails";
 import { createOperationalWorkers } from "../../services/checkout-api/src/reconciliation-worker";
 import { createDemoAccess } from "../../services/checkout-api/src/demo-access";
-import type { OrderingPayments, OrderingRepository, OrderingState, ProviderPayment } from "../../services/checkout-api/src/ordering-contract";
+import type { OrderingContext, OrderingPayments, OrderingRepository, OrderingSelection, OrderingState, ProviderPayment } from "../../services/checkout-api/src/ordering-contract";
 import { OrderingError } from "../../services/checkout-api/src/ordering-error";
 import { createGroupOrderingService } from "../../services/checkout-api/src/group/group-service";
 import { registerGroupOrderingRoutes } from "../../services/checkout-api/src/group/group-http";
@@ -46,19 +46,42 @@ if (orderingDomain || process.env.PIZZAOS_E2E_TWO_STORES === "1") stores.napoli 
 let state: OrderingState = { stores, memberships: [{ storeId: "roma", email: "operator@example.test" }], orders: {}, idempotency: {}, events: [], cursor: 0 };
 let tail = Promise.resolve();
 const realtime = createFixtureRealtime();
+let simulatedCard = false;
 const repository: OrderingRepository = {
-  transact<T>(work: (value: OrderingState) => T | Promise<T>): Promise<T> {
-    const task = tail.then(async () => { const next = structuredClone(state); const result = await work(next); state = next; realtime.committed(state); return structuredClone(result); });
+  transact<T>(work: (value: OrderingState) => T | Promise<T>, selection?: OrderingSelection): Promise<T> {
+    const task = tail.then(async () => {
+      const next = structuredClone(state);
+      if (simulatedCard && selection && (selection.kind === "stores" || selection.kind === "store" && selection.operation === "catalog"
+        || selection.kind === "pricing" || selection.kind === "checkout" && selection.operation === "reserve")) {
+        // The isolated demo starts with a single store, an empty kitchen and no promotions.
+        const context: OrderingContext = {
+          selection, simulatedCardStores: new Set(["roma"]), activeGroupIds: [],
+          availability: { storeId: "roma", ingredientIds: new Set(["dough"]), slotIds: new Set(["evening"]),
+            reservedIngredients: {}, ownReservations: {}, slotOccupancy: {}, occupiedSlots: [] },
+          benefits: { storeId: "roma", couponUsage: {}, wallets: { alice: { balancePoints: 0, heldPoints: 0 } } },
+          loadedOrderIds: new Set(Object.keys(next.orders)), loadedGroupIds: new Set(), createdGroupIds: new Set(),
+          createdOrderIds: new Set(selection.creates?.filter(item => item.collection === "orders").map(item => item.id)),
+          pendingCheckoutOrderIds: Object.values(next.orders).filter(order => order.storeId === "roma" &&
+            order.customerId === selection.actorId && order.status === "pending_payment").map(order => order.id),
+        };
+        Object.defineProperty(next, "__context", { value: context });
+      }
+      const result = await work(next);
+      state = next; realtime.committed(state); return structuredClone(result);
+    });
     tail = task.then(() => {}, () => {});
     return task;
   }
 };
 const intents = new Map<string, ProviderPayment>();
+const charges = new Map<string, { orderId: string; totalCents: number; confirmations: number }>();
+let manualReconciliation = false;
 function paymentIntent(input: Parameters<OrderingPayments["create"]>[0], paid = false): ProviderPayment {
   const id = `pi_${input.key}`;
   const existing = intents.get(id);
   if (existing) return existing;
-  const value: ProviderPayment = paid ? { id, status: "paid" } : { id, status: "requires_action", clientSecret: "browser_test_secret" };
+  const value: ProviderPayment = paid ? { id, status: "paid" } : { id, status: "requires_action", clientSecret: `${id}_secret_fixture` };
+  charges.set(id, { orderId: input.orderId, totalCents: input.totalCents, confirmations: 0 });
   intents.set(id, value); return value;
 }
 const payments: OrderingPayments = {
@@ -258,10 +281,26 @@ app.post("/_test/reset-menu-state", async (request, reply) => {
     Object.assign(value, structuredClone(initialState));
     if (request.headers["x-fixture-week"] === "open") value.stores.roma!.orderSchedule = createDefaultWeeklyOrderSchedule();
   });
-  intents.clear(); media.clear(); customerPhones.clear();
+  manualReconciliation = request.headers["x-fixture-reconciliation"] === "manual";
+  simulatedCard = request.headers["x-fixture-simulated-card"] === "1";
+  intents.clear(); charges.clear(); media.clear(); customerPhones.clear();
   emailAttempts.length = 0;
   emailFailureTime = undefined;
   return { reset: true };
+});
+app.post<{ Body: { secret: string } }>("/_test/confirm-card", async (request, reply) => {
+  if (request.headers["x-pizzaos-fixture-reset"] !== "menu-ordering-reset") return reply.code(403).send();
+  const id = request.body.secret.replace(/_secret_fixture$/, "");
+  const charge = charges.get(id);
+  if (!charge) return reply.code(404).send();
+  charge.confirmations++;
+  if (intents.get(id)?.clientSecret !== request.body.secret) return reply.code(409).send();
+  intents.set(id, { id, status: "paid" });
+  return { confirmed: true };
+});
+app.get("/_test/card-charges", async (request, reply) => {
+  if (request.headers["x-pizzaos-fixture-reset"] !== "menu-ordering-reset") return reply.code(403).send();
+  return [...charges.values()];
 });
 if (emailNote) app.get("/_test/email-attempts", async (request, reply) => {
   if (request.headers["x-pizzaos-fixture-reset"] !== "menu-ordering-reset") return reply.code(403).send();
@@ -310,7 +349,10 @@ registerCustomerMembershipRoutes(app, { memberships, authenticate });
 registerGroupOrderingRoutes(app, { groups, authenticate });
 registerOperationalEmailRoutes(app, { emails: operational.emails, authenticate });
 realtime.attach(app, authenticate, state);
-const workers = createOperationalWorkers({ reconcileOrders: async () => { await groups.tick(); await service.tick(); }, dispatchEmails: () => operational.emails.dispatch(), intervalMs: 1000 });
+const workers = createOperationalWorkers({ reconcileOrders: async () => {
+  if (manualReconciliation) return;
+  await groups.tick(); await service.tick();
+}, dispatchEmails: () => operational.emails.dispatch(), intervalMs: 1000 });
 void workers.start();
 app.addHook("onClose", async () => { await workers.stop(); });
 for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => { void app.close(); });

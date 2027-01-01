@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Riconnessione operatore dopo la perdita di accesso alla coda",
+      "reason": "Il gestionale rilegge sessione e sedi alla riconnessione del browser. Il recupero non introduce operazioni o permessi per strumenti esterni.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "2ac60ddf5207e5ad539203fca97ba112eb6e67e95c84d44709e023e62d78d186"
+        }
+      ]
+    },
+    {
+      "feature": "Protezione del checkout individuale aperto in più schede",
+      "reason": "La coordinazione fra schede del browser preserva il tentativo e la bozza locali. I contratti di checkout e recupero del servizio restano invariati.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/client/src/features/individual-ordering/checkout-attempt.ts",
+          "digest": "076b89401ab12d0c52ac281ce77f26a8039cacb9f28133a815ada9d84f21afa9"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "432dabe86c8993ccdac73bdd0b37fdbcde39ed528d8323365b93c9b4b91bb8fe"
+        }
+      ]
+    }
+  ]
+}

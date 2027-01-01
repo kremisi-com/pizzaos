@@ -101,13 +101,13 @@ const store: IndividualStore = {
 };
 const cart: IndividualCart = { storeId: store.id, lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }], mode: "pickup", slotId: "slot", notes: "" };
 
-async function fixture(initial: ProviderPayment["status"] = "requires_action") {
+async function fixture(initial: ProviderPayment["status"] = "requires_action", configuration = store) {
   const repository = new MemoryRepository();
   const payments = new Provider();
   payments.initial = initial;
   const clock = { instant: new Date(now) };
   const service = serviceFor(repository, payments, clock);
-  await service.saveStore(owner, structuredClone(store));
+  await service.saveStore(owner, structuredClone(configuration));
   const quote = await service.quote(cart);
   const { order } = await service.checkout(customer, { cart, fingerprint: quote.fingerprint, phone: "3331234567", method: "card", idempotencyKey: "original" });
   return { repository, payments, service, order, clock };
@@ -244,6 +244,57 @@ describe("annullamento carta terminale: contratto durevole indipendente", () => 
     expect(saved.providerIntentId).toBe(intent(f.order));
     expect(saved.additions?.map(addition => addition.providerIntentId)).toEqual(additionIds);
     expect(f.payments.createCalls).toHaveLength(3);
+  });
+
+  it("rimborsa il 3DS abbandonato dopo il recupero autenticato senza liberare di nuovo l'ultima disponibilità", async () => {
+    const f = await fixture("requires_action", {
+      ...store, ingredients: store.ingredients.map(item => ({ ...item, stock: 1 })),
+      products: [...store.products, { ...store.products[0], id: "drink", ingredients: {} }],
+      slots: store.slots.map(slot => ({ ...slot, capacity: 1 })),
+    });
+    const drink = { ...cart, lines: [{ ...cart.lines[0], productId: "drink" }] };
+    const original = intent(f.order);
+    expect(f.order).toMatchObject({ status: "pending_payment", payment: "requires_action" });
+    f.payments.payments.set(original, { id: original, status: "requires_action", clientSecret: "test", authenticationRequired: true });
+    expect(await f.service.reconcile(customer, f.order.id)).toMatchObject({ authenticationRequired: true });
+    f.clock.instant = new Date(Date.parse(f.order.reservationExpiresAt!) + 1000);
+    f.payments.cancellation.set(original, new Error("Cancellation timeout"));
+    await f.service.tick();
+    expect((await f.service.orders(customer))[0]).toMatchObject({ reservationReleased: false });
+    await expect(f.service.quote(cart)).rejects.toMatchObject({ code: "inventory_changed" });
+    await expect(f.service.quote(drink)).rejects.toMatchObject({ code: "slot_unavailable" });
+
+    f.payments.cancellation.set(original, "cancelled");
+    await f.service.tick();
+    expect((await f.service.orders(customer))[0]).toMatchObject({ status: "cancelled", reservationReleased: true });
+    const quote = await f.service.quote(cart);
+    f.payments.initial = "paid";
+    const { order: second } = await f.service.checkout(customer, {
+      cart, fingerprint: quote.fingerprint, phone: "3331234567", method: "card", idempotencyKey: "replacement",
+    });
+    expect(second).toMatchObject({ status: "awaiting_acceptance", payment: "paid", reservationReleased: false });
+    expect(intent(second)).not.toBe(original);
+    const before = await f.repository.snapshot();
+    f.payments.set(original, "paid");
+    const restarted = serviceFor(restoredRepository(before), f.payments, f.clock);
+    await restarted.tick();
+    expect(f.payments.refundCalls).toHaveLength(0);
+    const { order: pending } = await restarted.reconcile(customer, f.order.id);
+    expect(pending).toMatchObject({ status: "cancelled", payment: "refund_pending", reservationReleased: true });
+    expect(f.payments.refunds.size).toBe(1);
+    const [refundId] = f.payments.refunds.keys();
+    f.payments.refunds.set(refundId, { id: refundId, status: "succeeded" });
+    await restarted.tick();
+    await restarted.reconcile(customer, f.order.id);
+    const orders = await restarted.orders(customer);
+    expect(orders).toHaveLength(2);
+    expect(orders.find(order => order.id === f.order.id)).toMatchObject({
+      status: "cancelled", payment: "refunded", reservationReleased: true, quote: f.order.quote,
+    });
+    expect(orders.find(order => order.id === second.id)).toEqual(second);
+    await expect(restarted.quote(cart)).rejects.toMatchObject({ code: "inventory_changed" });
+    await expect(restarted.quote(drink)).rejects.toMatchObject({ code: "slot_unavailable" });
+    expect(f.payments.refundCalls).toEqual([expect.objectContaining({ intentId: original })]);
   });
 
   it("un incasso tardivo rimborsa una volta e resta attivo soltanto finché il rimborso è pendente", async () => {

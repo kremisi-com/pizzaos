@@ -33,6 +33,8 @@ Nel [carrello condiviso](group-ordering.md), il primo pagamento rende visibile �
 
 Il completamento effettivo, da operatore per ritiro o da rider per consegna, programma nella stessa transazione la [richiesta recensione Google](customer-profile.md#richiesta-recensione-google-dopo-ordine) se attiva e con consenso email: ore 10 del giorno successivo e limite 180 giorni cliente/sede. Nei gruppi riceve soltanto l'organizzatore. Preparazione, partenza e anticipi dei partecipanti non programmano la richiesta.
 
+Se la rete cade durante il controllo di accesso del gestionale, la coda della sede rimane nascosta fino a una nuova verifica. Al ritorno online il gestionale rilegge sessione e sedi anche quando la sottoscrizione si è chiusa. Solo la lettura più recente può ripristinare la sede della scheda per lo stesso operatore, se ancora autorizzato. Anche un rifiuto 401 o 403 durante il solo aggiornamento periodico degli ordini nasconde la coda. La riconnessione recupera gli ordini senza accettarli né crearne altri. Prove locali di interruzione, revoca e risposta tardiva in [composizione admin](../../../apps/admin/src/test/store-configuration-concurrency.test.tsx) e [percorso browser](../../../tests/e2e/individual-recovery.spec.ts).
+
 ## Visualizzazione Operativa
 
 Da Profilo e dalla bacheca, **Regole della bacheca** offre quattro schede. Cucina gestisce reparti, assegnazioni ed eccezioni. Consegne raccoglie mezzi, capienza e limiti del giro. Fasce orarie mostra un esempio dalle 20:00 per ciascuna durata, lo sconto e la priorità. Turni mostra il riepilogo settimanale o i servizi di pranzo e cena, le date specifiche e i suggerimenti. La configurazione guidata percorre le stesse schede senza scritture implicite.

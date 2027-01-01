@@ -118,6 +118,8 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   }, []);
   const [loading, setLoading] = useState(true);
   const loadGeneration = useRef(0);
+  const retryAccess = useRef(false);
+  const lastSelection = useRef<{ actorId: string; storeId: string } | null>(null);
   const [loadError, setLoadError] = useState("");
   const [orderError, setOrderError] = useState("");
   const [catalogError, setCatalogError] = useState("");
@@ -134,8 +136,19 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   const catalogUpdates = refreshVersion + (topicVersions.catalog ?? 0) + (topicVersions.configuration ?? 0);
   const refresh = useCallback(() => setRefreshVersion(value => value + 1), []);
 
+  const closeAccess = useCallback((failure: unknown) => {
+    ++loadGeneration.current;
+    retryAccess.current = true;
+    setLoading(false);
+    setLoadError(errorText(failure));
+    setSession(null); setStores([]); setStoreId("");
+    setCatalog(null); setQueue(null); setGroupQueue(null);
+  }, []);
+
   const load = useCallback(async (background = false) => {
     const generation = ++loadGeneration.current;
+    const recovering = retryAccess.current ? lastSelection.current : null;
+    retryAccess.current = false;
     if (!background) setLoading(true);
     try {
       const current = await api.session();
@@ -147,24 +160,40 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
       setSession(current);
       setStores(available);
       const scoped = current.superadmin && requireSuperadminStore;
+      if (background && !explicitIntegration) {
+        setStoreId(previous => scoped
+          ? (available.some(item => item.id === previous) ? previous : "")
+          : resolveActiveStore(available, previous));
+        return;
+      }
+      const restored = recovering && recovering.actorId === current.actor?.id ? recovering.storeId : "";
       setStoreId(previous => scoped || explicitIntegration
         ? (available.some(item => item.id === requestedStoreId) ? requestedStoreId : "")
-        : resolveActiveStore(available, requestedStoreId || previous));
+        : resolveActiveStore(available, restored || requestedStoreId || previous));
       if (scoped && manualCreation) setCreating(true);
       setCatalog(null);
       setCatalogError("");
       refresh();
     } catch (failure) {
-      if (mounted.current && generation === loadGeneration.current) setLoadError(errorText(failure));
+      if (!mounted.current || generation !== loadGeneration.current) return;
+      closeAccess(failure);
     } finally {
       if (mounted.current && generation === loadGeneration.current) setLoading(false);
     }
-  }, [api, refresh, requestedStoreId, requireSuperadminStore, manualCreation, explicitIntegration]);
+  }, [api, refresh, requestedStoreId, requireSuperadminStore, manualCreation, explicitIntegration, closeAccess]);
   useEffect(() => { void load(); }, [load]);
+  // An access failure also removes the store subscription and its online listener.
+  useEffect(() => {
+    const recover = () => { if (retryAccess.current) void load(); };
+    window.addEventListener("online", recover);
+    return () => window.removeEventListener("online", recover);
+  }, [load]);
 
   useEffect(() => {
-    if (!loading && !loadError) rememberActiveStore(storeId);
-  }, [storeId, loading, loadError]);
+    if (loading || loadError) return;
+    lastSelection.current = session?.actor && storeId ? { actorId: session.actor.id, storeId } : null;
+    rememberActiveStore(storeId);
+  }, [storeId, loading, loadError, session?.actor]);
 
   useEffect(() => {
     if (!storeId) return;
@@ -180,10 +209,15 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
         }) };
       });
       setOrderError("");
-    }).catch(failure => { if (active) setOrderError(errorText(failure)); })
+    }).catch((failure: unknown) => {
+      if (!active) return;
+      if (failure && typeof failure === "object" && "status" in failure && (failure.status === 401 || failure.status === 403)) {
+        closeAccess(failure);
+      } else setOrderError(errorText(failure));
+    })
       .finally(() => { if (active) readingQueue.current = false; });
     return () => { active = false; readingQueue.current = false; };
-  }, [api, storeId, orderUpdates]);
+  }, [api, storeId, orderUpdates, closeAccess]);
 
   useEffect(() => {
     if (!storeId || tab !== "orders") return;
@@ -248,22 +282,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
       return next;
     });
     if (!signals.length || signals.some(signal => signal.topic === "access")) {
-      if (explicitIntegration) {
-        void load(true);
-        return;
-      }
-      const generation = loadGeneration.current;
-      void api.session().then(async identity => {
-        const available = identity.actor ? (await api.stores()).filter(item => identity.superadmin || identity.storeIds.includes(item.id)) : [];
-        if (!mounted.current || generation !== loadGeneration.current) return;
-        setSession(identity); setStores(available);
-        setStoreId(previous => identity.superadmin && requireSuperadminStore
-          ? (available.some(item => item.id === previous) ? previous : "")
-          : resolveActiveStore(available, previous));
-      }).catch(() => {
-        if (!mounted.current || generation !== loadGeneration.current) return;
-        setStores([]); setStoreId(""); setCatalog(null); setQueue(null);
-      });
+      void load(true);
     }
   }, false, () => {
     if (readingQueue.current) return;
