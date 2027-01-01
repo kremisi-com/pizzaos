@@ -161,7 +161,7 @@
         },
         {
           "path": "services/checkout-api/src/group/group-validation.ts",
-          "digest": "25567e52ee24149937591ef9b9912859a7025dbd324cfdafe5a63d89327e73e8"
+          "digest": "8968e27c330470e6cfd52f90ebf8204318c206d37716209572391a72a2eaeb05"
         },
         {
           "path": "services/checkout-api/src/http-app.ts",

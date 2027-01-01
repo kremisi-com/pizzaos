@@ -7,18 +7,18 @@ import { validateMealSelections } from "../product-types";
 export class GroupOrderingError extends Error { constructor(public code: string, public statusCode: number, message: string) { super(message); } }
 export function fail(code: string, statusCode: number, message: string): never { throw new GroupOrderingError(code, statusCode, message); }
 export function invalid(): never { return fail("invalid_input", 400, "Controlla i dati inseriti."); }
-export function shape(value: unknown, required: string[], optional: string[] = []): asserts value is Record<string, unknown> {
+function shape(value: unknown, required: string[], optional: string[] = []): asserts value is Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(key => ![...required, ...optional].includes(key)) || required.some(key => !Object.hasOwn(value, key))) invalid();
 }
-export function text(value: unknown, max = 200, empty = false, multiline = false): asserts value is string {
+function text(value: unknown, max = 200, empty = false, multiline = false): asserts value is string {
   if (typeof value !== "string" || value.length > max || (!empty && !value.trim())) invalid();
   if (Array.from(value).some(char => { const point = char.charCodeAt(0); return point === 127 || (point < 32 && !(multiline && [9, 10, 13].includes(point))); })) invalid();
 }
 export function identifier(value: unknown): asserts value is string {
   text(value); if (["__proto__", "constructor", "prototype"].includes(value)) invalid();
 }
-export function revision(value: unknown): asserts value is number { if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1) invalid(); }
-export function lines(value: unknown): asserts value is IndividualLine[] {
+function revision(value: unknown): asserts value is number { if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1) invalid(); }
+function lines(value: unknown): asserts value is IndividualLine[] {
   if (!Array.isArray(value) || value.length > 100) invalid();
   for (const line of value) {
     shape(line, ["productId", "quantity", "optionIds", "notes"], ["promotionActivationId", "selections", "kind", "mealSelections"]);
@@ -37,7 +37,7 @@ export function lines(value: unknown): asserts value is IndividualLine[] {
     }
   }
 }
-export function fulfillment(value: unknown): asserts value is GroupFulfillment {
+function fulfillment(value: unknown): asserts value is GroupFulfillment {
   shape(value, ["mode", "slotId", "notes"], ["address", "benefits", "flexibleSlotId", "deliveryInstructions"]);
   if (value.deliveryInstructions !== undefined) {
     if (value.mode !== "delivery") invalid();
