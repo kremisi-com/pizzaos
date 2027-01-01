@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { CustomerMembershipPurchase, CustomerPlan, CustomerPlanInput, IndividualActor } from "@pizzaos/domain";
 import type { OrderingSelection } from "../ordering-selection";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { readOrdering } from "../ordering-read";
 import { requireRestaurantOrderAccess } from "../restaurant-order-access";
 import { recordWithdrawal, withdrawalContracts } from "./withdrawals";

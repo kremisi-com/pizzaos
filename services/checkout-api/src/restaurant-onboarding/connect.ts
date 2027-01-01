@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import Stripe from "stripe";
 import type { IndividualActor, RestaurantConnectStatus } from "@pizzaos/domain";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import type { RestaurantStripeConfiguration } from "./configuration";
 import { activateExistingStore, inTransaction, registrationBy, type RegistrationRow } from "./repository";
 import type { PlatformIntegrationService } from "../platform-integrations";

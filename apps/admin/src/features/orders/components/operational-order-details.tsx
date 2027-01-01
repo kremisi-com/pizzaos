@@ -12,7 +12,7 @@ export const money = (cents: number) => currency.format(cents / 100);
 export const statusLabels: Record<IndividualOrder["status"], string> = {
   pending_payment: "Pagamento in corso", awaiting_acceptance: "Da accettare", awaiting_customer: "In attesa del cliente", accepted: "Accettato", preparing: "In preparazione", ready: "Pronto", out_for_delivery: "In consegna", completed: "Completato", cancelled: "Annullato"
 };
-export const paymentLabels: Record<IndividualOrder["payment"], string> = {
+const paymentLabels: Record<IndividualOrder["payment"], string> = {
   requires_action: "Autenticazione carta da completare", processing: "Pagamento in verifica", failed: "Pagamento fallito", paid: "Carta pagata", cash_due: "Contanti da incassare", cash_paid: "Contanti incassati", refund_pending: "Rimborso in attesa", refunded: "Rimborsato", refund_failed: "Rimborso fallito: intervento necessario"
 };
 function baseAmount(order: IndividualOrder) {

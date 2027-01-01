@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isTopicImage, siteSections, topicIds } from "@pizzaos/domain";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 
 const key = z.enum(siteSections);
 const short = z.string().max(250);

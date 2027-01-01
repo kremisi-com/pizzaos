@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Vision, AgentRun, IndividualActor } from "@pizzaos/domain";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { agent, reportContent, task } from "./agent-reports";
 
 const text = z.string().trim().min(1).max(2000);

@@ -8,7 +8,8 @@ import {
   type ProposalRecord,
   type ProposalTerms
 } from "@pizzaos/domain";
-import { Offer, ProfileFields } from "./proposal-shared";
+import { Offer } from "./proposal-offer";
+import { ProfileFields } from "./proposal-shared";
 import { formatMoney } from "./presentation";
 import s from "./proposals.module.css";
 

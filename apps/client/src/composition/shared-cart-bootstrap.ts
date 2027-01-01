@@ -1,6 +1,5 @@
-import { orderStorageKey } from "../features/individual-ordering";
 import type { GroupOrderingApi, GroupSnapshot, IndividualApi, IndividualCart, IndividualLine } from "@pizzaos/domain";
-import { acknowledgeIndividualDraft, readCheckoutAttempt, readIndividualDraft, readOrderModification, writeIndividualDraft } from "../features/individual-ordering";
+import { acknowledgeIndividualDraft, orderStorageKey, readCheckoutAttempt, readIndividualDraft, readOrderModification, writeIndividualDraft } from "../features/individual-ordering";
 import { cartLineUnitPrice } from "../features/cart";
 
 interface TransferPrice {
@@ -72,21 +71,23 @@ function pendingTransfer(scope: string): PendingTransfer | null {
       ...("groupId" in raw && typeof raw.groupId === "string" ? { groupId: raw.groupId } : kind === "join" ? { groupId: scope } : {}),
       ...("revision" in raw && typeof raw.revision === "number" ? { revision: raw.revision } : {}),
       ...("priceRevision" in raw && typeof raw.priceRevision === "string" ? { priceRevision: raw.priceRevision } : {}),
-      ...("expectedPrices" in raw && Array.isArray(raw.expectedPrices) && raw.expectedPrices.every((value: unknown) =>
+      ...("expectedPrices" in raw && Array.isArray(raw.expectedPrices) && raw.expectedPrices.every((value: unknown): value is number | null =>
         value === null || typeof value === "number" && Number.isSafeInteger(value) && value >= 0)
-        ? { expectedPrices: raw.expectedPrices as (number | null)[] } : {})
+        ? { expectedPrices: raw.expectedPrices } : {})
     };
     if (kind === "transfer" && (!transfer.groupId || transfer.revision === undefined)) return null;
     memoryTransfers.set(scope, transfer);
     return transfer;
   } catch { return null; }
 }
+function readTransition(storeId: string): string | null {
+  try { return localStorage.getItem(transitionKey(storeId)); }
+  catch { return null; } // A pending transfer may still be available in memory.
+}
 function storeTransfer(storeId: string): { scope: string; transfer: PendingTransfer } | null {
-  try {
-    const scope = localStorage.getItem(transitionKey(storeId));
-    const transfer = scope ? pendingTransfer(scope) : null;
-    if (scope && transfer?.storeId === storeId) return { scope, transfer };
-  } catch { /* In-memory retry remains available. */ }
+  const scope = readTransition(storeId);
+  const pending = scope ? pendingTransfer(scope) : null;
+  if (scope && pending?.storeId === storeId) return { scope, transfer: pending };
   for (const [scope, transfer] of memoryTransfers) if (transfer.storeId === storeId) return { scope, transfer };
   return null;
 }
@@ -97,9 +98,7 @@ function beginTransfer(scope: string, input: Omit<PendingTransfer, "idempotencyK
   try { unresolvedCheckout = Boolean(readCheckoutAttempt(localStorage)); }
   catch (failure) { if (failure instanceof SyntaxError) unresolvedCheckout = true; /* Storage denial cannot reveal a durable attempt; the service still checks payment state. */ }
   if (unresolvedCheckout) throw new Error("Recupera il tentativo ordine esistente prima di entrare nel gruppo.");
-  let marker: string | null = null;
-  try { marker = localStorage.getItem(transitionKey(input.storeId)); } catch { /* In-memory retry remains available. */ }
-  if (marker) throw new Error("Il carrello è in aggiornamento. Riprova tra poco.");
+  if (readTransition(input.storeId)) throw new Error("Il carrello è in aggiornamento. Riprova tra poco.");
   if (input.cart && JSON.stringify(readSharedCartDraft()) !== JSON.stringify(input.cart)) throw new Error("Il carrello è cambiato. Riaprilo e conferma di nuovo il trasferimento.");
   const transfer: PendingTransfer = { ...input, idempotencyKey: crypto.randomUUID() };
   memoryTransfers.set(scope, transfer);
@@ -180,7 +179,13 @@ export function resetIndividualCart(storeId: string): void {
   try {
     const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)).filter((key): key is string => Boolean(key?.startsWith(orderStorageKey("pizzaos.group-transfer."))));
     for (const key of keys) {
-      try { const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "null"); if (raw && typeof raw === "object" && "storeId" in raw && raw.storeId === storeId) localStorage.removeItem(key); } catch { /* Malformed unrelated records do not grant access. */ }
+      try {
+        const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+        if (raw && typeof raw === "object" && "storeId" in raw && raw.storeId === storeId) localStorage.removeItem(key);
+      } catch {
+        // A corrupt or inaccessible entry must not prevent cleanup of subsequent entries.
+        continue;
+      }
     }
     const previous = readSharedCartDraft();
     if (!previous || previous.storeId === storeId) writeIndividualDraft({ setItem: (key, value) => localStorage.setItem(key, value) }, { storeId, lines: [], mode: "pickup", slotId: null, notes: "" });

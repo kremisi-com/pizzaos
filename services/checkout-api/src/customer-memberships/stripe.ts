@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type Stripe from "stripe";
 import type { MembershipProvider, MembershipProviderState } from "./contract";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { splitStripeReference, stripeReference } from "../stripe-account-reference";
 
 export interface StripeMembershipIntent {

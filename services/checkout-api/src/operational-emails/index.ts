@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { IndividualActor, IndividualOrder, OperationalEmailDelivery, OperationalEmailErrorCode, OperationalEmailEvent } from "@pizzaos/domain";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { OrderingRepository, OrderingServiceOptions, OrderingState } from "../ordering-contract";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { createPromotionsOrderingServices } from "../promotions";
 import { emailText, groupPaymentEmailText, type RefundSnapshot } from "./snapshot";
 import { validFrom, validRecipient } from "./validation";

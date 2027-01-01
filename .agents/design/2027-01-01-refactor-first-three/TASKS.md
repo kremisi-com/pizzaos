@@ -1,0 +1,3 @@
+- [x] **services**: eliminare dipendenze superflue e import indiretti
+- [x] **apps**: consolidare ripetizioni e rimuovere residui confermati
+- [x] **errors**: ridurre cast e gestire le eccezioni mantenendo le garanzie di recupero

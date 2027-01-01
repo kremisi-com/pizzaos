@@ -3,7 +3,8 @@
 import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import { mealDoughOptions, mealIncludedDoughOptionId, mealRemovableIngredientIds, menuAllergenKey, productType } from "@pizzaos/domain";
 import type { IndividualProduct, IndividualStore, MealSelection } from "@pizzaos/domain";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
+import { useChoiceDialog } from "./use-choice-dialog";
 import { createPortal } from "react-dom";
 import { mealChoicePreview } from "../meal-choice-model";
 import { CollapsibleSection } from "./collapsible-section";
@@ -18,7 +19,7 @@ export function MealChoiceDialog({ store, menu, initialSelection, disabled, avoi
   store: IndividualStore; menu: IndividualProduct; initialSelection: MealSelection;
   disabled: boolean; avoid: string[]; onClose: () => void; onSave: (selection: MealSelection) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useChoiceDialog();
   const title = useId();
   const [draft, setDraft] = useState(() => ({ selection: structuredClone(initialSelection), recovered: false }));
   const [ingredientsOpen, setIngredientsOpen] = useState(false);
@@ -45,17 +46,6 @@ export function MealChoiceDialog({ store, menu, initialSelection, disabled, avoi
   const variation = adjustment === 0 ? "" : `${adjustment > 0 ? "+" : "−"}${euro.format(Math.abs(adjustment) / 100)}`;
   const relevant = [...new Set([...preview.composition.contains, ...preview.composition.mayContain])]
     .filter(label => avoid.some(value => menuAllergenKey(label) === menuAllergenKey(value)));
-
-  useEffect(() => {
-    const panel = dialog.current;
-    const trigger = document.activeElement;
-    panel?.showModal();
-    panel?.querySelector("button")?.focus({ preventScroll: true });
-    return () => {
-      panel?.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
-    };
-  }, []);
 
   if (typeof document === "undefined") return null;
   return createPortal(<dialog ref={dialog} className={live.dialog} aria-labelledby={title}

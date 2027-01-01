@@ -5,7 +5,7 @@ import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { IndividualActor, StartMenuImageGeneration } from "@pizzaos/domain";
 import type { MenuImage, MenuImages } from "../menu-images";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import type { OrderingService } from "../ordering-contract";
 import { buildOrderingApp } from "../http-app";
 import type { ImageGenerationContext, ImageGenerationOptions } from "./contract";

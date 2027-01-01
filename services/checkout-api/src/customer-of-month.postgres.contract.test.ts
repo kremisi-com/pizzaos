@@ -11,7 +11,7 @@ import { createCustomerProfileService, createMemoryCustomerProfiles } from "./cu
 import { activateOrderingEntityStorage, convertOrderingStorage, createEntityOrderingRepository, entityOrderingSchemaSql } from "./entity-ordering-repository";
 import { createGroupOrderingService } from "./group/group-service";
 import type { OrderingRepository, OrderingState } from "./ordering-contract";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 import { cart, coupon, fixture as orderingFixture, operator, root, store } from "./promotions/promotions.test-fixture";
 import { createStorePromotionsService } from "./store-promotions";
 

@@ -2,7 +2,7 @@ import type { IngredientPreparation } from "@pizzaos/domain";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./ingredient-preparation.module.css";
 
-export const preparationChoices = [
+const preparationChoices = [
   ["in_cooking", "In cottura"], ["post_cooking", "Post cottura"], ["separate", "A parte"]
 ] as const;
 

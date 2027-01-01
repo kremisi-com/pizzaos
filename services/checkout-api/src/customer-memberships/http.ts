@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { CustomerPlanInput, IndividualActor, WithdrawalConfirmation } from "@pizzaos/domain";
 import { assignedWithdrawalStore } from "../ordering-sites";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import type { CustomerMembershipService } from "./contract";
 
 export function registerCustomerMembershipRoutes(app: FastifyInstance, options: { memberships: CustomerMembershipService; authenticate(request: FastifyRequest): Promise<IndividualActor | null> }): void {

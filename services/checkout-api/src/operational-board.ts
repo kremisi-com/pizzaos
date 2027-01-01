@@ -182,7 +182,7 @@ function digest(value: unknown): string {
   return createHash("sha256").update(payload).digest("hex");
 }
 
-export function ovenWorkMinutes(ovens: {cycle:number;size:number}[], quantity:number) {
+function ovenWorkMinutes(ovens: {cycle:number;size:number}[], quantity:number) {
   // Earliest instant at which the independent ovens have completed enough full cycles.
   let low=0, high=Math.min(...ovens.map(o=>o.cycle*Math.ceil(quantity/o.size)));
   while(low<high){

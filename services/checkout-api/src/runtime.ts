@@ -18,7 +18,7 @@ import { registerPromotionRoutes } from "./promotions";
 import { registerOperationalEmailRoutes } from "./operational-emails";
 import { createGoogleAddressAutocomplete, createGoogleDeliveryAddressLocation } from "./delivery-address-autocomplete";
 import type { Diagnostics } from "./diagnostics";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 import { createIndividualCartGuard } from "./individual-cart-context";
 import { registerRealtimeRoutes } from "./realtime/http";
 import { registerRuntimeJobExecutor } from "./jobs/runtime";

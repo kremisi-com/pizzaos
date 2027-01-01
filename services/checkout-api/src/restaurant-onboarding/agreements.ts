@@ -4,7 +4,7 @@ import type {
   AgreementPage, AgreementReceipt, AgreementSummary, IndividualActor
 } from "@pizzaos/domain";
 import type { Pool, PoolClient } from "pg";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { inTransaction, registrationBy, type RegistrationRow } from "./repository";
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");

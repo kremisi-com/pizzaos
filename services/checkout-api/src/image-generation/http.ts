@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { IndividualActor, StartMenuImageGeneration } from "@pizzaos/domain";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import type { ImageGenerationService } from "./contract";
 
 export function registerImageGenerationRoutes(app: FastifyInstance, options: {

@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 import type { DeliveryTip } from "@pizzaos/domain";
 import type { VerifiedStripeEvent } from "../jobs/webhook";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import type { DeliveryTipService, TipIntent, TipProvider } from "./service";
 
 const remoteUnavailable = () => new OrderingError("service_unavailable", "Stripe non riesce a verificare la mancia. Riprova.");

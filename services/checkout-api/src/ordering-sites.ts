@@ -3,7 +3,7 @@ import type { FastifyRequest } from "fastify";
 import { groupStoreId } from "./group/group-service";
 import type { OrderingRepository } from "./ordering-contract";
 import { readOrdering } from "./ordering-read";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 
 export interface OrderingSites {
   domain: string;

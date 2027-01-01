@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { IndividualActor, PushSubscriptionData } from "@pizzaos/domain";
 import type { OrderPushService, PushContext } from "./index";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 
 export function registerOrderPushRoutes(app: FastifyInstance, options: {
   push: OrderPushService;

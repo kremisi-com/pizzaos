@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { STORE_LOGO_MAX_BYTES, type FoodPreferences, type IndividualActor, type MenuDraft } from "@pizzaos/domain";
 import type { OrderingService } from "./ordering-contract";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 import { isMenuRecord } from "./menu-catalog";
 import { MENU_IMAGE_BODY_LIMIT, MENU_IMAGE_TYPES, ownsMenuImages, validMenuImage, type MenuImages } from "./menu-images";
 import { publishedMenuMutationSchema } from "./published-menu";

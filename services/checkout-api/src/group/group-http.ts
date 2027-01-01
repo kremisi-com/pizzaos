@@ -1,3 +1,4 @@
+import { readGroupCapability } from "./group-cookie";
 import { createHash, randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { GroupOrderingApi, GroupPriceRequest, IndividualActor } from "@pizzaos/domain";
@@ -7,9 +8,7 @@ import { GroupOrderingError, validateGroupInput, type GroupAccess, type GroupOrd
 export function registerGroupOrderingRoutes(app: FastifyInstance, options: { groups: GroupOrderingService; authenticate: (request: FastifyRequest) => Promise<IndividualActor | null> }): void {
   const base = "/v1/pilot/groups";
   async function access(request: FastifyRequest, reply: FastifyReply): Promise<GroupAccess> {
-    const raw = request.headers.cookie?.split(";").map(part => part.trim()).find(part => part.startsWith("pizzaos-group-access="))?.slice("pizzaos-group-access=".length);
-    let capability: string | undefined;
-    if (raw) { try { const value = decodeURIComponent(raw); if (/^[A-Za-z0-9_-]{32,100}$/.test(value)) capability = value; } catch { /* Invalid cookies grant no access. */ } }
+    let capability = readGroupCapability(request.headers.cookie);
     if (!capability) { capability = randomBytes(32).toString("base64url"); reply.header("set-cookie", `pizzaos-group-access=${capability}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${String(request.headers["x-pizzaos-origin"]).startsWith("https:") ? "; Secure" : ""}`); }
     const trustedNetwork = request.headers["x-pizzaos-client-network"];
     const networkKey = typeof trustedNetwork === "string" && /^[a-f0-9]{64}$/.test(trustedNetwork) ? trustedNetwork : createHash("sha256").update(`group-peer:${request.ip}`).digest("hex");

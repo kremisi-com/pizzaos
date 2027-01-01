@@ -5,7 +5,8 @@ import type { IndividualActor, IndividualLine, IndividualStore, PurchasableStore
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { OrderingServiceOptions, OrderingState } from "../ordering-contract";
 import type { GroupAccess } from "../group/group-service";
-import { OrderingError, publicProduct, validateIndividualLines } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
+import { publicProduct, validateIndividualLines } from "../ordering-service";
 import { inventoryExtraProducts } from "../inventory-extras";
 import { readOrdering } from "../ordering-read";
 import { mcpStoreWrite } from "../mcp/write-context";
@@ -26,7 +27,7 @@ function id(value: unknown): asserts value is string { if (typeof value !== "str
 function revision(value: unknown): asserts value is number { if (!Number.isSafeInteger(value) || Number(value) < 0) invalid(); }
 const requiredFields = ["title", "caption", "description", "productId", "imageId", "imagePosition", "offer", "startsAt", "endsAt", "inHome"] as const;
 const fields = [...requiredFields, "categoryId", "audience"] as const;
-export function validateStorePromotionContent(value: unknown, complete = false): asserts value is StorePromotionContent {
+function validateStorePromotionContent(value: unknown, complete = false): asserts value is StorePromotionContent {
   shape(value, [...requiredFields], ["kind", "categoryId", "audience"]);
   if ("audience" in value && value.audience !== "public" && value.audience !== "monthly-award") invalid();
   const category = value.kind === "category";

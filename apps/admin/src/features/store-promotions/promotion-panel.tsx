@@ -70,11 +70,20 @@ export function StorePromotionsPanel({ api, storeId, products, storeName = "", p
     } catch (failure) { if (live.current) setError(failure instanceof Error ? failure.message : "Esito non verificato. Riprova con la stessa richiesta."); }
     finally { if (live.current) setBusy(false); }
   }
+  async function recoverAfterFailure(failure: unknown, fallback: string) {
+    if (!live.current) return;
+    setError(failure instanceof Error ? failure.message : fallback);
+    try {
+      await reload();
+    } catch {
+      // Keep the original error visible until an explicit retry.
+    }
+  }
   async function suspend(item: StorePromotion) {
     if (busy) return;
     setBusy(true); setError(""); reads.current++;
     try { const result = await api.suspend(storeId, item.id, { revision: item.revision }); if (live.current) saved(result); }
-    catch (failure) { if (live.current) { setError(failure instanceof Error ? failure.message : "Esito non verificato. La configurazione verrà riletta."); try { await reload(); } catch { /* The original error remains visible; the retry is explicit. */ } } }
+    catch (failure) { await recoverAfterFailure(failure, "Esito non verificato. La configurazione verrà riletta."); }
     finally { if (live.current) setBusy(false); }
   }
   async function reorder(fromId: string, toId: string) {
@@ -86,7 +95,7 @@ export function StorePromotionsPanel({ api, storeId, products, storeName = "", p
     value.splice(from, 1); value.splice(to, 0, fromId);
     setBusy(true); setError(""); reads.current++;
     try { const result = await api.reorder(storeId, { expected, value }); if (live.current) setCollection(result); }
-    catch (failure) { if (live.current) { setError(failure instanceof Error ? failure.message : "Ordine non verificato. Rileggi prima di riprovare."); try { await reload(); } catch { /* Preserve the explicit error. */ } } }
+    catch (failure) { await recoverAfterFailure(failure, "Ordine non verificato. Rileggi prima di riprovare."); }
     finally { if (live.current) setBusy(false); }
   }
   const selected = collection?.items.find(item => item.id === editing);

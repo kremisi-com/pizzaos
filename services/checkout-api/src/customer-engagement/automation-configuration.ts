@@ -1,5 +1,5 @@
 import type { CustomerMarketingAutomationConfiguration, CustomerMarketingAutomationMutation, IndividualActor } from "@pizzaos/domain";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import type { EngagementRepository } from "./repository";
 import { validMarketingTime } from "./marketing-calendar";
 import { marketingAdmissionAt } from "./marketing-calendar";

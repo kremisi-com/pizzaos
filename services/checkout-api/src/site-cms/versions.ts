@@ -2,7 +2,7 @@ import { isDeepStrictEqual as same } from "node:util";
 import type { Pool, PoolClient } from "pg";
 import { initialSiteDraft } from "./topics";
 import type { SiteMutation, SiteSnapshot } from "@pizzaos/domain";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { content, parse } from "./validation";
 
 export type Database = Pool | PoolClient;

@@ -3,7 +3,8 @@
 import { OrderNoteLabel, OrderNoteTextarea } from "@pizzaos/ui";
 import { catalogStepRules, isCatalogAlternative, mealChoiceAvailable, mealRemovableIngredientIds, menuAllergenKey, resolveMealComposition } from "@pizzaos/domain";
 import type { IndividualLine, IndividualProduct, IndividualStore, MealSelection } from "@pizzaos/domain";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
+import { useChoiceDialog } from "./use-choice-dialog";
 import { createPortal } from "react-dom";
 import { mealChoicePreview, newMealSelection } from "../meal-choice-model";
 import { CollapsibleSection } from "./collapsible-section";
@@ -26,7 +27,7 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
   onChoosePairing?: (product: IndividualProduct) => void;
   unitPrice?: (originalUnitCents: number) => number;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useChoiceDialog();
   const title = useId();
   const [draft, setDraft] = useState(() => ({ selections: structuredClone(line?.mealSelections ?? []), recovered: Boolean(line?.optionIds.length || line?.selections?.length) }));
   const [notes, setNotes] = useState(line?.notes ?? "");
@@ -52,17 +53,6 @@ export function BoxConfigurationDialog({ store, product, line, quantity = 1, dis
   const canSave = !orderingDisabled && preview.valid;
   const relevant = [...new Set([...preview.composition.contains, ...preview.composition.mayContain])]
     .filter(label => avoid.some(value => menuAllergenKey(label) === menuAllergenKey(value)));
-
-  useEffect(() => {
-    const panel = dialog.current;
-    const trigger = document.activeElement;
-    panel?.showModal();
-    panel?.querySelector("button")?.focus({ preventScroll: true });
-    return () => {
-      panel?.close();
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
-    };
-  }, []);
 
   function changeQuantity(stepId: string, productId: string, units: number) {
     if (orderingDisabled) return;

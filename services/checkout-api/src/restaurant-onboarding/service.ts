@@ -13,7 +13,7 @@ import {
   type RestaurantRegistrationInput, type RestaurantRegistrationView, type RestaurantStoreOverview
 } from "@pizzaos/domain";
 import type { OrderingRepository, OrderingService } from "../ordering-contract";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { readOrdering } from "../ordering-read";
 import { execution } from "./execution";
 import { pcPower } from "./pc-power";

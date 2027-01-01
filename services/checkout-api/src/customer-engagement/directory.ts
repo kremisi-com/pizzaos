@@ -1,7 +1,7 @@
 import type { IndividualActor } from "@pizzaos/domain";
 import type { Pool } from "pg";
 import type { OrderingService } from "../ordering-contract";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { linkedCustomerAccountsSql } from "../customer-classification";
 import type { CustomerDirectory } from "./contract";
 

@@ -8,9 +8,9 @@ import {
   type RecipientApi
 } from "@pizzaos/domain";
 import { useAutosaveController } from "../autosave";
-import { documents, type DocKey, Offer, ProfileFields, ProfileSummary, Proof, download } from "./proposal-shared";
+import { documents, type DocKey, ProfileFields, ProfileSummary, Proof, download } from "./proposal-shared";
 import { errorMessage } from "./presentation";
-import { ProposalIcon, ProposalLogo } from "./proposal-offer";
+import { Offer, ProposalIcon, ProposalLogo } from "./proposal-offer";
 import s from "./proposals.module.css";
 
 export function PersonalProposal({ api }: { api: RecipientApi }) {

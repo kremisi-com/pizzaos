@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { sentryDecision, sentryBlocks, sentryDiagnoses, sentryStages, sentryResults, type IndividualActor } from "@pizzaos/domain";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { authorized } from "./agent-runs";
 
 const revision = z.int().positive();

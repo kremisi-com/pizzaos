@@ -49,10 +49,10 @@ describe("autosalvataggio informazioni pubbliche", () => {
     expect(onSave.mock.calls[1][1]).toEqual(saved);
   });
 
-  it("rifiuta URL pericolosi e consente di svuotare un valore salvato", async () => {
+  it.each(["javascript:alert(1)", "https://", "https://user:pass@example.test"])("rifiuta %s e consente di svuotare un valore salvato", async value => {
     const { onSave } = setup();
     const website = screen.getByLabelText("Sito web");
-    fireEvent.change(website, { target: { value: "javascript:alert(1)" } }); fireEvent.blur(website);
+    fireEvent.change(website, { target: { value } }); fireEvent.blur(website);
     expect(onSave).not.toHaveBeenCalled();
     fireEvent.change(website, { target: { value: "" } }); fireEvent.blur(website);
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));

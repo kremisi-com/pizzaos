@@ -54,6 +54,16 @@ interface StoreConfigurationProps {
   onSave: (draft: IndividualStore, original: IndividualStore, addressConfirmation?: string, reviewed?: InventoryMutation) => Promise<IndividualStore | boolean | void>;
 }
 
+function validPublicLink(value: string) {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 export function StoreConfiguration(props: StoreConfigurationProps) {
   return <StoreConfigurationForm key={props.store.id} {...props} />;
 }
@@ -280,9 +290,7 @@ function StoreConfigurationForm({ generateQuantities, generateAllergens, plannin
         ] as const).map(([key, label]) => <label key={key}>{label}<input type="url" maxLength={2048}
           value={draft.publicInformation?.[key] ?? ""} onChange={event => {
             const value = event.target.value;
-            let valid = value === "";
-            try { const url = new URL(value); valid = ["http:", "https:"].includes(url.protocol) && !url.username && !url.password; } catch { /* Empty values remain optional. */ }
-            event.target.setCustomValidity(valid ? "" : "Inserisci un link http o https senza credenziali.");
+            event.target.setCustomValidity(validPublicLink(value) ? "" : "Inserisci un link http o https senza credenziali.");
             update("publicInformation", { ...draftRef.current.publicInformation, [key]: value });
           }} /></label>)}
       </div>

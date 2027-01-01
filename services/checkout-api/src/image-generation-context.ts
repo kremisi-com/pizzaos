@@ -1,7 +1,7 @@
 import { getClientThemeStyleVariables } from "@pizzaos/brand";
 import { catalogStepRules, materializePizzaMenu, materializeSandwich, PUBLISHED_MENU_IMAGE_CONTEXT_PREFIX, type IndividualActor } from "@pizzaos/domain";
 import type { OrderingService } from "./ordering-contract";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 import type { ImageGenerationContext } from "./image-generation/contract";
 
 /** Snapshot only the saved product's visual facts, never stock, price or optional extras. */

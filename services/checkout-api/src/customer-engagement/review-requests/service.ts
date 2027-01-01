@@ -3,7 +3,7 @@ import type { CustomerReviewRequestConfiguration, CustomerReviewRequestMutation,
 import type { CustomerCampaignSender, CustomerDirectory } from "../contract";
 import type { EngagementRepository } from "../repository";
 import { EngagementConsentChangedError } from "../repository";
-import { OrderingError } from "../../ordering-service";
+import { OrderingError } from "../../ordering-error";
 import type { CustomerCoupon, CustomerMarketingAutomationConfiguration, CustomerMarketingAutomationDelivery } from "@pizzaos/domain";
 import type { CustomerCouponGateway } from "../contract";
 import { readAutomationConfiguration } from "../automation-configuration";

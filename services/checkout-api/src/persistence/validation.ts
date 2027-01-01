@@ -9,7 +9,7 @@ export function entityError(code: "invalid_entity_input" | "entity_resource_requ
   return Object.assign(new Error(messages[code]), { code });
 }
 function invalid(): never { throw entityError("invalid_entity_input"); }
-export function entityString(value: unknown): asserts value is string {
+function entityString(value: unknown): asserts value is string {
   if (typeof value !== "string" || value.length < 1 || value.length > 200 || value.includes("\0")) invalid();
 }
 export function shape(value: unknown, allowed: readonly string[], required: readonly string[] = []): asserts value is Record<string, unknown> {

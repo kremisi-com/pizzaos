@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import type { CustomerMembership, IndividualOrder, IndividualQuote } from "@pizzaos/domain";
 import type { OrderingState } from "../ordering-contract";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import type { MembershipOrderingState, StoredCustomerMembership } from "./contract";
 
 export function customerMembershipKey(customerId: string, storeId: string): string {
   return createHash("sha256").update(JSON.stringify([customerId, storeId])).digest("hex");
 }
-export function membershipUsage(member: StoredCustomerMembership) {
+function membershipUsage(member: StoredCustomerMembership) {
   const entries = Object.values(member.uses).filter(use => use.period === member.startsAt);
   return { usedOrders: entries.filter(use => use.status === "spent").length, heldOrders: entries.filter(use => use.status === "reserved").length };
 }

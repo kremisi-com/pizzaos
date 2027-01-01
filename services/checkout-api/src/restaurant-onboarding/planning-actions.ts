@@ -74,6 +74,6 @@ export function apply(state: ExecutionState, change: PlanChange): Entry[] {
 }
 
 
-export function reviewScope(id: string, vision: number) {
+function reviewScope(id: string, vision: number) {
   return createHash("sha256").update(JSON.stringify([id,vision])).digest("hex");
 }

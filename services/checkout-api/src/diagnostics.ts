@@ -68,8 +68,8 @@ export function isAuthErrorType(value: unknown): value is string {
   return typeof value === "string" && authErrorTypes.has(value);
 }
 /** Shared identity for grouping and process-local suppression, using sanitized fields only. */
-export function authDiagnosticIdentity(event: DiagnosticEvent): string[] | undefined {
-  if (event.operation !== "authentication" || event.provider !== "authjs") return undefined;
+export function authDiagnosticIdentity(event: Partial<DiagnosticEvent>): string[] | undefined {
+  if (event.operation !== "authentication" || event.provider !== "authjs" || event.code === undefined) return undefined;
   const error = event.error;
   const identity = ["authjs", error?.type ?? "Error", event.authPhase ?? "unknown", event.code];
   if (!isAuthErrorType(error?.type)) return [...identity, event.route ?? "background", error?.frames[0] ? `${error.frames[0].file}:${error.frames[0].line}` : "unknown"];
@@ -113,9 +113,10 @@ function safeError(value: unknown, depth = 0, seen = new Set<unknown>(), allowNo
   if (depth < 2 && cause !== undefined && !seen.has(cause)) result.cause = safeError(cause, depth + 1, seen, allowNormalizedFrames && !(value instanceof Error));
   return result;
 }
+type SanitizedDiagnostic = Record<string, unknown> & Partial<Pick<DiagnosticEvent, "operation" | "provider" | "code" | "authPhase" | "route" | "error">>;
 /** Explicit field allowlist, also used for child logger bindings and reporter envelopes. */
-export function sanitizeDiagnostic(value: unknown): Record<string, unknown> {
-  const source = object(value); const result: Record<string, unknown> = {};
+export function sanitizeDiagnostic(value: unknown): SanitizedDiagnostic {
+  const source = object(value); const result: SanitizedDiagnostic = {};
   for (const key of ["operation", "code", "requestId", "orderId", "storeId", "additionId", "jobId", "emailId", "provider", "environment", "release"]) {
     if (source[key] !== undefined) result[key] = token(source[key]);
   }
@@ -126,12 +127,19 @@ export function sanitizeDiagnostic(value: unknown): Record<string, unknown> {
   }
   if (result.requestId === undefined && source.reqId !== undefined) result.requestId = token(source.reqId);
   if (categories.has(source.category)) result.category = source.category;
-  if (authDiagnosticPhases.some(phase => phase === source.authPhase)) result.authPhase = source.authPhase;
+  const authPhase = authDiagnosticPhases.find(phase => phase === source.authPhase);
+  if (authPhase) result.authPhase = authPhase;
   if (typeof source.route === "string" && /^\/[a-zA-Z0-9_/:.*-]*$/.test(source.route) && source.route.length <= 250) result.route = source.route;
   if (["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].includes(String(source.method))) result.method = source.method;
   for (const key of ["statusCode", "durationMs", "attempts", "suppressed"]) if (typeof source[key] === "number" && Number.isFinite(source[key]) && source[key] >= 0) result[key] = source[key];
   if (source.error !== undefined || source.err !== undefined || value instanceof Error) result.error = safeError(source.error ?? source.err ?? value);
   return result;
+}
+
+/** A synchronous throw or asynchronous rejection in a sink must never break the operation being observed. */
+function deliverDiagnostic(send: () => unknown) {
+  try { void Promise.resolve(send()).catch(() => undefined); }
+  catch { return; }
 }
 
 export function createDiagnostics(options: {
@@ -162,8 +170,7 @@ export function createDiagnostics(options: {
       const parsed = object(JSON.parse(line));
       const level = typeof parsed.level === "number" && [10, 20, 30, 40, 50, 60].includes(parsed.level) ? parsed.level : 30;
       const time = typeof parsed.time === "number" && Number.isFinite(parsed.time) ? parsed.time : now();
-      const delivery = destination.write(JSON.stringify({ level, time, ...sanitizeDiagnostic(parsed), msg: "Evento backend" }) + "\n");
-      void Promise.resolve(delivery).catch(() => {});
+      deliverDiagnostic(() => destination.write(JSON.stringify({ level, time, ...sanitizeDiagnostic(parsed), msg: "Evento backend" }) + "\n"));
     } catch { /* Isolate diagnostic sink failures. */ }
   } });
   function record(code: string, input: DiagnosticContext) {
@@ -185,8 +192,7 @@ export function createDiagnostics(options: {
       else if (event.category === "dependency") logger.warn(event);
       else logger.error(event);
       if (event.category !== "expected") {
-        try { const delivery: unknown = options.reporter?.capture(structuredClone(event)); void Promise.resolve(delivery).catch(() => {}); }
-        catch { /* Reporter is optional. */ }
+        deliverDiagnostic(() => options.reporter?.capture(structuredClone(event)));
       }
     } catch { /* Malformed diagnostic data never changes application behavior. */ }
   }

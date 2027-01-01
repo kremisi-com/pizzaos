@@ -3,7 +3,7 @@ import type { Diagnostics } from "../diagnostics";
 import type { OrderingService } from "../ordering-contract";
 import type { GroupOrderingService } from "../group/group-service";
 import type { OperationalEmailService } from "../operational-emails/contract";
-import type { JobOutcome, RuntimeJobKind, RuntimeJobSpec } from "./contract";
+import type { JobOutcome, RuntimeJobKind } from "./contract";
 import { createExecutionRuntime } from "../execution-runtime";
 
 interface JobContext {
@@ -35,9 +35,6 @@ export interface StoredJobRow {
   key: string; kind: RuntimeJobKind; entity_id: string; related_id: string | null;
   due_at: Date | string; fingerprint: string; generation: number; attempts: number;
   status: "pending" | "running" | "done" | "blocked" | "obsolete";
-}
-export function jobSpec(row: StoredJobRow): RuntimeJobSpec {
-  return { key: row.key, kind: row.kind, entityId: row.entity_id, ...(row.related_id ? { relatedId: row.related_id } : {}), dueAt: new Date(row.due_at).toISOString(), fingerprint: row.fingerprint };
 }
 export async function executeRuntimeJob(context: JobContext, row: StoredJobRow): Promise<JobOutcome> {
   if (row.kind === "customer-membership") {

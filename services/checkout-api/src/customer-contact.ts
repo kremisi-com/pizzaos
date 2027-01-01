@@ -2,7 +2,7 @@ import type { CustomerContact, IndividualActor, PhoneVerificationChannel } from 
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import type { OrderingService } from "./ordering-contract";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 import { consumePhoneVerification, normalizePhone } from "./phone-verification";
 
 export interface CustomerContactRepository {

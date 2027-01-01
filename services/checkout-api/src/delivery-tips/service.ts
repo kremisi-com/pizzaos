@@ -4,7 +4,7 @@ import { TIP_RECIPIENTS, tipAllocation, type DeliveryTip, type IndividualActor, 
 import type { Pool, PoolClient } from "pg";
 import { admitRuntimeJobBatch } from "../jobs/admission";
 import type { DurableAdmission, JobOutcome } from "../jobs/contract";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { acquireOrderingResources } from "../entity-ordering-storage/resources";
 import { authorizeTipLedger, currentTip, ledgerTip, lockTipOrder, publicTip, tipConflict, tipLedger, tipMissing,
   tipOrder, tipUnavailable, writeTip, type TipOrder, type TipRow } from "./repository";

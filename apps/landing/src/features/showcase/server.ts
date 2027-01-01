@@ -23,6 +23,7 @@ export function serviceHeaders() {
 export const readSite = cache(async (): Promise<SiteSnapshot> => {
   if (isSandbox()) notFound();
   const base = siteService();
+  const unavailable = () => new Error("Listino non disponibile. Riprova tra poco.");
   if (base) {
     try {
       const response = await fetch(new URL("/v1/site", base), {
@@ -36,11 +37,12 @@ export const readSite = cache(async (): Promise<SiteSnapshot> => {
         if (Array.isArray(result.content?.sections) && Number.isInteger(result.revision)) return result;
       }
     } catch {
-      /* Do not replace a published offer with a different price. */
+      // Do not surface transport details or replace the published offer.
+      throw unavailable();
     }
   }
   if (base || process.env.VERCEL_ENV === "production") {
-    throw new Error("Listino non disponibile. Riprova tra poco.");
+    throw unavailable();
   }
   return { revision: 0, content: defaultSiteContent };
 });

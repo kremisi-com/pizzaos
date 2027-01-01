@@ -5,7 +5,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { IndividualActor, RestaurantPlatformOverview, RestaurantRegistrationInput, RestaurantRegistrationView, RestaurantStoreOverview } from "@pizzaos/domain";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildOrderingApp } from "./http-app";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 import { fixture, operator, root } from "./promotions/promotions.test-fixture";
 import { registerRestaurantOnboardingRoutes } from "./restaurant-onboarding/http";
 

@@ -52,8 +52,12 @@ const paymentLabels: Record<IndividualOrder["payment"], string> = {
   refunded: "Rimborso completato", refund_failed: "Il rimborso richiede un intervento del ristorante"
 };
 
+function errorCode(error: unknown): string {
+  return error && typeof error === "object" && "code" in error ? String(error.code) : "";
+}
+
 function errorText(error: unknown): string {
-  const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+  const code = errorCode(error);
   const messages: Record<string, string> = {
     price_changed: "Il totale è cambiato. Controlla il riepilogo e conferma di nuovo.",
     customization_changed: "Una personalizzazione è cambiata. Modifica il prodotto evidenziato.",
@@ -74,6 +78,17 @@ function errorText(error: unknown): string {
     loyalty_unavailable: "Il premio non è applicabile a questo carrello. Togli il riscatto."
   };
   return messages[code] ?? "Non è stato possibile completare l'operazione. Riprova senza inviare un nuovo ordine.";
+}
+
+function quoteFailure(failure: unknown, checkout: boolean) {
+  const code = errorCode(failure);
+  const message = checkout && ["service_unavailable", "internal_error", ""].includes(code)
+    ? "Non è stato possibile verificare il totale. Riprova tra poco." : errorText(failure);
+  return {
+    message,
+    couponError: ["coupon_unavailable", "coupon_limit_reached"].includes(code) ? message : "",
+    outsideDeliveryArea: code === "outside_delivery_area"
+  };
 }
 
 function readGeneration(storeId: string): string | null {
@@ -490,11 +505,10 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
     catch (failure) {
       if (request !== quoteRequest.current) return;
       reportAvailability(failure);
-      const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
-      setCouponError(["coupon_unavailable", "coupon_limit_reached"].includes(code) ? errorText(failure) : "");
-      setOutsideDeliveryArea(code === "outside_delivery_area");
-      setError(view === "checkout" && ["service_unavailable", "internal_error", ""].includes(code)
-        ? "Non è stato possibile verificare il totale. Riprova tra poco." : errorText(failure));
+      const result = quoteFailure(failure, view === "checkout");
+      setCouponError(result.couponError);
+      setOutsideDeliveryArea(result.outsideDeliveryArea);
+      setError(result.message);
       setCatalogReload(current => current + 1);
     }
     finally { setBusy(false); setVerifying(false); }
@@ -522,9 +536,10 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
         const alternatives=planningFailure(failure);
         if(alternatives)setPreview({key:previewKey,input:cart,advice:alternatives});
         reportAvailability(failure);
-        const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
-        setError(["service_unavailable", "internal_error", ""].includes(code) ? "Non è stato possibile verificare il totale. Riprova tra poco." : errorText(failure)); setOutsideDeliveryArea(code === "outside_delivery_area");
-        setCouponError(["coupon_unavailable", "coupon_limit_reached"].includes(code) ? errorText(failure) : "");
+        const result = quoteFailure(failure, true);
+        setError(result.message);
+        setOutsideDeliveryArea(result.outsideDeliveryArea);
+        setCouponError(result.couponError);
       }).finally(() => { if (active) setVerifying(false); });
     }, 250);
     return () => { active = false; clearTimeout(timer); setVerifying(false); };
@@ -634,9 +649,9 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
       if (request === quoteRequest.current) {
         reportAvailability(failure);
         setQuote(null);
-        const code = failure && typeof failure === "object" && "code" in failure ? String(failure.code) : "";
-        setError(["service_unavailable", "internal_error", ""].includes(code) ? "Non è stato possibile verificare il totale. Riprova tra poco." : errorText(failure));
-        setOutsideDeliveryArea(Boolean(failure && typeof failure === "object" && "code" in failure && failure.code === "outside_delivery_area"));
+        const result = quoteFailure(failure, true);
+        setError(result.message);
+        setOutsideDeliveryArea(result.outsideDeliveryArea);
         setCatalogReload(value => value + 1);
       }
     } finally {
