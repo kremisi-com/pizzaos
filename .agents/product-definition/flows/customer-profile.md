@@ -136,7 +136,7 @@ Checkout API avvia il conteggio per gli account privi di storico affidabile dall
 
 [Test PostgreSQL](../../../services/checkout-api/src/retention/maintenance.test.ts). Il percorso SMTP è provato con un simulatore. Restano separati l’esame marketing, i termini delle prove di consenso, i trattamenti esterni e i test di ripristino.
 
-Il [backup del pilota](../../../scripts/pilot-backup/README.md) è cifrato e ha scadenza a 14 giorni. Il ripristino di prova resta isolato. Senza evidenza di sospensioni, cancellazioni e revoche successive è vietata la riapertura. Una richiesta per un vecchio account non si estende al nuovo account con lo stesso indirizzo. [Prove](../../../scripts/pilot-backup/test_rehearsal.py).
+Il [backup del pilota](../../../scripts/pilot-backup/README.md) è cifrato e ha scadenza a 14 giorni. Il ripristino di prova resta isolato. Senza evidenza di sospensioni, cancellazioni e revoche successive è vietata la riapertura. Una richiesta per un vecchio account non si estende al nuovo account con lo stesso indirizzo. [Prove](../../../scripts/pilot-backup/test_rehearsal.py). La [simulazione isolata](../../../scripts/pilot-backup/README.md#prova-sintetica-t017) verifica anche la bonifica dopo il recupero e la riconciliazione obbligatoria dei pagati. [Casi di errore](../../../scripts/pilot-backup/test_drill.py). Restano separati la prova con i fornitori e il rientro operativo con la sede entro due ore dal guasto, con perdita massima di 15 minuti.
 
 ## Informative clienti
 

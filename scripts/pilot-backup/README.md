@@ -21,3 +21,29 @@ Il collaudo non promuove dati. Bloccare scritture, invii, pagamenti, webhook e j
 In assenza di un registro indipendente completo delle operazioni successive o in presenza di discrepanze, mantenere la quarantena. Le sole scadenze automatiche non ricostruiscono le cancellazioni individuali. L'approvazione per riaprire richiede evidenze della riconciliazione e una decisione separata. Il tempo della prova tecnica non misura il tempo di ripresa del servizio.
 
 Il client Python e pg_dump usano lo stesso archivio CA pubblico fissato in requirements.txt con controllo completo del nome host. Il mount in sola lettura è limitato ai certificati pubblici durante l’esportazione. In caso di errore TLS verificare la catena e aggiornare le CA senza ridurre il livello di verifica.
+
+## Prova sintetica T017
+
+Dalla radice eseguire `python scripts/pilot-backup/drill.py` con i prerequisiti della prova isolata, inclusa l'immagine locale fissata in `archive.IMAGE`. Docker deve essere locale e attivo. L'esercizio rifiuta il download dell'immagine, genera una chiave temporanea e usa solo due cluster effimeri senza rete. Nessun parametro, credenziale del pilota o accesso MCP. Per le regressioni eseguire `python -m unittest discover -s scripts/pilot-backup -v`.
+
+Il guasto interrompe una transazione e rende indisponibile la sorgente. La simulazione usa sei tabelle sintetiche, due sedi, 15.000 ordini iniziali, mille immagini di menu e cento del sito. I byte simulano il carico e non sono una prova di rendering. Il registro sintetico esterno include l'ultimo ordine pagato in due quote, assente dalla copia. Il riferimento finale proviene dalla sorgente prima della perdita, separatamente dalla copia. La disponibilità di questi riferimenti è una precondizione simulata. Nell'esercizio reale servono fonti indipendenti complete e verificate.
+
+- Il punto della copia è fissato a 900 secondi prima del guasto sull'orologio virtuale. L'esercizio rifiuta punti successivi o oltre il limite, misura la corrispondenza dello stato finale e richiede zero differenze, anche per pagamenti a cavallo. Questo non misura la finestra effettiva di Neon.
+- I tempi restituiti in millisecondi sono **cumulativi** dal guasto. Comprendono dismissione della sorgente, prima lettura troncata e seconda integra, decifratura, ripristino, verifica, riconciliazione e letture finali. La rilevazione è immediata. Oltre 7.200 secondi, errore o discrepanza il comando termina senza esito positivo. Un nuovo avvio è un altro esperimento. Durante un incidente il tempo trascorso continua a contare anche tra tentativi.
+- Il confronto copre righe, byte, vincoli e sequenza, poi il dettaglio di ordini e quote nei due sensi. La fixture ricostruisce solo dati sintetici, ripristina sospensione e revoche, distingue il nuovo account con la stessa email e pulisce le note in due lotti. La ripetizione della pulizia deve trovare zero modifiche. I ruoli di prova leggono solo viste limitate. Il successo indica riapertura simulata con promozione sempre disabilitata. Non avvia API, browser o job.
+
+### Conservazione da verificare prima di riaprire
+
+| Categoria | Controllo e riscontro separato |
+| --- | --- |
+| Account e consensi | Avviso dopo 23 mesi, chiusura dopo 24 mesi e almeno 30 giorni da avviso confermato, fatte salve le protezioni. Revoche per identità stabile e ambito. Non ripristinare consensi o sessioni del vecchio account. |
+| Ordini e gruppi | Carrelli abbandonati 7 giorni con protezioni per quote e tentativi. Note dopo 168 ore dalla chiusura salvo contestazioni. Coordinate entro 14 giorni dalla ricerca, pulizia dal giorno 13 salvo consegne in corso. Telefono e indirizzo a 90 giorni dalla chiusura anche nelle copie. |
+| Storico, incassi e diritti | Storico identificabile 24 mesi dalla chiusura. Riferimenti economici 24 mesi dall'ultimo evento pertinente. Controllare sospensioni, rimborsi incerti, periodi pagati, ricevute di recesso e quote. Coupon personali 12 mesi da scadenza o uso unico consumato salvo diritti attivi. Verificare anonimato effettivo delle statistiche. |
+| Log e comunicazioni | Diagnostica e corpo email 30 giorni. Sicurezza, verifiche telefoniche e registri email/push 90 giorni, preservando gli esiti incerti e le ricevute tecniche. Assistenza 12 mesi dalla chiusura. Accessi amministratori di sistema separati, minimo 6 mesi ove applicabile. Verificare per ogni fornitore durata effettiva e accessi. |
+| Media e copie | Menu e sito nel database. Verificare byte e riferimenti dopo il recupero. Nessuna scadenza autonoma dei media attivi dedotta dalle scadenze delle copie. Verificare estremi PITR Neon, scadenze e rimozione effettiva R2. Obiettivo massimo copie 30 giorni. |
+
+Vedere [manutenzione del servizio](../../services/checkout-api/README.md#conservazione-dei-dati-dei-clienti), [profilo](../../.agents/product-definition/flows/customer-profile.md#conservazione-dei-dati-dei-clienti) e [obblighi del pilota](../../.agents/product-definition/flows/pilot-obligations.md). La tabella riassume i controlli. La simulazione copre solo i casi descritti sopra.
+
+### Verbale per il recupero del pilota
+
+Registrare ambiente, revisione, orari UTC di guasto e rilevazione, ultimo punto continuo verificato, origine e completezza dei riscontri, durata di ciascun tentativo, anomalie aperte e risolte, autorizzazione e orario della prima operazione verificata dopo la riapertura. Perdita massima ammessa 15 minuti e ripresa entro 2 ore dal guasto. Confrontare anche il minuto finale dei pagati con dati indipendenti. La copia giornaliera da sola non copre il primo obiettivo. Senza riscontri completi o con esiti incerti mantenere la quarantena, anche entro i tempi. Rileggere le pratiche pendenti e le eccezioni dopo i lotti. Registrare solo conteggi, durate e riferimenti tecnici privi di dati personali.
