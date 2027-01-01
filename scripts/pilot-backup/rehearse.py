@@ -46,12 +46,12 @@ END $$;
 
 
 @contextmanager
-def disposable():
+def disposable(*, offline=False):
     name = "pizzaos-rehearsal-" + secrets.token_hex(12)
     start = """set -eu
     initdb -D /var/lib/postgresql/db -E UTF8 --locale=C --auth=trust >/dev/null
     exec postgres -D /var/lib/postgresql/db -h '' -k /tmp -c max_logical_replication_workers=0 -c max_worker_processes=0"""
-    container = run(["docker", "run", "--rm", "-d", "--name", name, "--user", "postgres",
+    container = run(["docker", "run", *(["--pull=never"] if offline else []), "--rm", "-d", "--name", name, "--user", "postgres",
                      "--network", "none", "--log-driver=none", "--read-only", "--cap-drop=ALL",
                      "--security-opt=no-new-privileges", "--pids-limit=100",
                      "--tmpfs", "/var/lib/postgresql:rw,size=1g", "--tmpfs", "/tmp:rw,size=64m",
@@ -82,6 +82,11 @@ def validate(cmd, manifest):
     names = sorted(manifest["tables"])
     if not REQUIRED.issubset(names):
         raise ValueError("Missing pilot tables")
+    compare_inventory(cmd, manifest)
+
+
+def compare_inventory(cmd, manifest):
+    names = sorted(manifest["tables"])
     checks = [TABLES, CONSTRAINTS, SEQUENCES, *map(table_query, names)]
     lines = query(cmd, "BEGIN READ ONLY; " + SETTINGS + SEQUENCE_CHECK + ";\n".join(checks) + "; ROLLBACK;")
     tables, constraints, sequences, *values = map(json.loads, lines)
@@ -91,13 +96,17 @@ def validate(cmd, manifest):
         raise ValueError("Restore mismatch")
 
 
+def load_dump(cmd, dump):
+    # pg_dump --schema=public includes CREATE SCHEMA on PostgreSQL 18.
+    query(cmd, "DROP SCHEMA public;")
+    run(cmd + ["pg_restore", "-h", "/tmp", "--dbname=postgres", "--exit-on-error",
+               "--single-transaction", "--no-owner", "--no-acl", "--no-publications",
+               "--no-subscriptions"], dump)
+
+
 def restore(dump, manifest):
     with disposable() as cmd:
-        # pg_dump --schema=public includes CREATE SCHEMA on PostgreSQL 18.
-        query(cmd, "DROP SCHEMA public;")
-        run(cmd + ["pg_restore", "-h", "/tmp", "--dbname=postgres", "--exit-on-error",
-                   "--single-transaction", "--no-owner", "--no-acl", "--no-publications",
-                   "--no-subscriptions"], dump)
+        load_dump(cmd, dump)
         validate(cmd, manifest)
 
 

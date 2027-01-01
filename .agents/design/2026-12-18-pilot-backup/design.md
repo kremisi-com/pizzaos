@@ -28,3 +28,20 @@ La copertura MCP resta esclusa per manutenzione con credenziali tecniche. Nessun
 Rischio critico. Il primo avvio e il secondo tentativo del run 50477040672 hanno riportato OperationalError prima del caricamento. L’immagine PostgreSQL non contiene un archivio CA di sistema. Accettazione indipendente per i due client PostgreSQL, entrambi con verifica completa di catena e nome DNS anche in assenza dei certificati di sistema, rifiuto di un certificato estraneo, nessuna stampa di credenziali o errori grezzi. Un errore non produce un oggetto né disattiva la verifica. La verifica live richiede una copia riletta e un ripristino isolato.
 
 La prima eccezione è del client Python. Non basta per stabilirne la causa. Il controllo TLS senza autorità attendibili sullo stesso endpoint ha rifiutato il certificato, quello con il pacchetto CA ha negoziato TLS 1.3. Verifiche locali superate con 14 test e un ripristino della fixture a 76 tabelle. Revisione generale e specialistica senza blocchi residui.
+
+## T017 · Prova di recupero con guasto sintetico
+
+Rischio critico per ordini pagati, revoche e perdita di dati. Andrea ha approvato RPO di 15 minuti e RTO di 2 ore, inclusa la riconciliazione obbligatoria. Fanno fede T017, N32 e N34 del confronto requisiti. L'esercizio tecnico non autorizza la riapertura del pilota.
+
+### Requisiti e accettazione indipendente
+
+- Guasto in due sedi simulate, con una transazione interrotta. Il punto verificato precede il guasto di al massimo 900 secondi. Rifiutare un millisecondo in più, punto futuro o ignoto, prove parziali anche se la somma torna. Distinguere l'età della copia dall'eventuale recupero successivo.
+- Cronometro unico dal guasto, compresi rilevazione, ritentativi, verifica della copia, risoluzione e controllo finale con letture limitate a cliente e operatore. 7.200 secondi inclusi, un millisecondo oltre fuori obiettivo. Nessun azzeramento al secondo tentativo.
+- Confrontare in entrambi i versi ordini, incassi e quote fino al guasto con riscontro indipendente per sede, ordine, pagatore, importo, valuta, stato, identificativo e idempotenza. Un pagato dell'ultimo minuto mancante blocca anche entro i 15 minuti. Duplicati, scambi a somma invariata, rimborso incerto e fonte incompleta richiedono quarantena. Mai ripetere operazioni finanziarie.
+- Verificare digest esterno, integrità di righe e immagini di menu e sito, riferimenti, vincoli e sequenze. Un byte diverso a parità di lunghezza blocca. Ripristinare vincoli e revoche prima di cancellazioni, consensi, sessioni e notifiche. Distinguere account ricreato con stessa email. Controllare scadenze su più lotti, sospensioni e seconda esecuzione senza effetti.
+
+### Contratto e progetto interno
+
+Il responsabile tecnico esegue un comando senza dati o parametri esterni. Soltanto PostgreSQL locale effimero senza rete, sorgente sintetica separata dal recupero. Nessun accesso a servizi, dati o chiavi del pilota. Copia cifrata e riferimenti indipendenti preparati prima del guasto. Orari dello scenario UTC separati dai tempi misurati. Evidenza aggregata, errore con stato non riuscito per controlli mancanti. Nessuna esposizione MCP, è una prova interna.
+
+La bonifica e la ricostruzione delle sole righe sintetiche comprovate appartengono alla fixture. Un solo writer isolato, transazione unica con controlli prima del commit, rilettura dopo. Assenza di concorrenza esterna per costruzione. Una risposta incerta interrompe la prova, il cluster viene scartato e ogni nuova prova riparte da zero. Nessuna correzione automatica su un archivio reale. Il servizio mantiene la proprietà della manutenzione e dei dati economici. Le sue suite e il collaudo browser sono prove separate. Esclusi promozione, variazioni di piano o scadenze, scambio con fornitori e decisione della sede.
