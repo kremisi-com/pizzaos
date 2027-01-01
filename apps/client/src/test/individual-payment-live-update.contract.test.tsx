@@ -405,6 +405,27 @@ describe("preventivo verificato durante refresh equivalente individuale", () => 
 });
 
 describe("checkout in contanti in due schede della stessa origine", () => {
+  it.each([false, true])("riprende la consegna dopo ricarica senza cancellare un nuovo indirizzo (%s)", async changed => {
+    const { api } = fixture();
+    const address = { text: "Via del Pilota 7, Roma", latitude: 41.9, longitude: 12.5 };
+    const delivery: IndividualCart = { ...cart, mode: "delivery", address };
+    const input = { cart: delivery, fingerprint: quote.fingerprint, phone: "3331234567", method: "cash" as const, idempotencyKey: "delivery-retry" };
+    writeIndividualDraft(localStorage, delivery);
+    writeCheckoutAttempt(localStorage, createCheckoutAttempt("customer", input));
+    expect(readIndividualDraft(localStorage)?.address).toBeUndefined();
+    const next = { ...address, text: "Via del Pilota 9, Roma", coordinatesAt: Date.now() };
+    if (changed) writeIndividualDraft(localStorage, { ...delivery, address: next });
+    vi.mocked(api.checkout).mockResolvedValueOnce({ order: { ...order("paid"), cart: delivery, method: "cash", payment: "cash_due", providerIntentId: null } });
+    render(<IndividualOrderingScreen api={api} contactApi={savedCustomerContact} view="checkout" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Recupera tentativo ordine" }));
+    await screen.findByRole("heading", { name: "Ordine inviato" });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(api.checkout).toHaveBeenCalledWith(input);
+    expect(readCheckoutAttempt(localStorage)).toBeNull();
+    expect(readIndividualDraft(localStorage)?.lines).toEqual(changed ? delivery.lines : []);
+    if (changed) expect(readIndividualDraft(localStorage)?.address).toEqual(next);
+  });
+
   async function open(tabs = 1) {
     const { api } = fixture();
     const response = deferred<IndividualCheckoutResult>();

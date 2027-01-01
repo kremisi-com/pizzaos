@@ -580,7 +580,10 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
     if (order.status !== "pending_payment" && order.payment !== "failed") {
       if (order.submittedAt && order.status !== "cancelled") { setConfirmationOrder(order); setConfirmationStoreId(order.storeId); setConfirmation(order.id); }
       setResumeOrderId(null);
-      if (submitted.input && orderingValueSnapshot(copyIndividualCart(cartRef.current)) === orderingValueSnapshot(submitted.input.cart)) {
+      const current = copyIndividualCart(cartRef.current);
+      // Reload may have removed non-persistable coordinates. Never discard a different address in memory.
+      const expected = current.address ? submitted.input.cart : copyIndividualDraftCart(submitted.input.cart);
+      if (orderingValueSnapshot(current) === orderingValueSnapshot(expected)) {
         const persist = draftMatches(submitted.input.cart) === true;
         const saved = changeCart({ ...cartRef.current, lines: [], notes: "", deliveryInstructions: undefined, benefits: undefined }, persist);
         if (persist && saved === false && currentCart()) {

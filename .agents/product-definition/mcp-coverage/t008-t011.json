@@ -25,7 +25,7 @@
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
-          "digest": "dcd085e9530e283653d80811d0dfd900b4e1712cd3c169bea630142f24474928"
+          "digest": "6395136ad673ee87153550b3620eab73af14c1a69d218adba22f8ed896e51a2c"
         },
         {
           "path": "apps/client/src/features/individual-ordering/draft.ts",
