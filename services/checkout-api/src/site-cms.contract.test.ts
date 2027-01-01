@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SiteConsole, SiteSnapshot } from "@pizzaos/domain";
 import { createOrderingAuth } from "./auth-runtime";
 import { migrateDatabase } from "./database-schema";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 import { applyFields, editorialInputs } from "./site-cms/editorial";
 import { initialSiteDraft, createSiteEditor, registerSiteRoutes, recordSiteRegistration } from "./site-cms";
 import { content, lead } from "./site-cms/validation";

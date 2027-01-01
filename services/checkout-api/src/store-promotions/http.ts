@@ -5,7 +5,7 @@ import type { StorePromotionsService } from "./index";
 import type { ImageGenerationService } from "../image-generation/contract";
 import type { GroupAccess } from "../group/group-service";
 import { MENU_IMAGE_BODY_LIMIT, validMenuImage, type MenuImages } from "../menu-images";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { isMonthlyOfferId } from "./state";
 export function offerGuestCapability(request: FastifyRequest): string | undefined {
   const raw = request.headers.cookie?.split(";").map(part => part.trim()).find(part => part.startsWith("pizzaos-group-access="))?.slice("pizzaos-group-access=".length);

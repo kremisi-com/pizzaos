@@ -18,7 +18,7 @@ function isId(value: unknown): value is string {
   return isText(value) && !["__proto__", "constructor", "prototype"].includes(value);
 }
 
-function only(value: Record<string, unknown>, fields: string[]): boolean {
+function only(value: object, fields: string[]): boolean {
   return Object.keys(value).every(key => fields.includes(key));
 }
 
@@ -102,7 +102,7 @@ export function validateMenuDraft(draft: MenuDraft, store: IndividualStore, inva
         }
       }
     }
-    if (!only(product as unknown as Record<string, unknown>,
+    if (!only(product,
       ["id", "name", "description", "priceCents", "available", "allergens", "ingredients", "ingredientPreparation", "options", "groups", "extraOffer", "pairingProductIds", "imageId", "food", "pizza", "pizzaRecipeSources", "productType", "meal", "showRecipeInMenu", "sandwich", "goldenOnly"])) invalid("Prodotto del menu non valido.");
     if (product.goldenOnly !== undefined && typeof product.goldenOnly !== "boolean") invalid("Visibilità Goldenlist non valida.");
     validateProductType(product, draft.products, invalid, publishing);
@@ -119,7 +119,7 @@ export function validateMenuDraft(draft: MenuDraft, store: IndividualStore, inva
     if (product.pairingProductIds !== undefined && (!isUniqueStrings(product.pairingProductIds, 20) ||
       product.pairingProductIds.some(id => id === product.id || (!productIds.has(id) && !hiddenFormulaIds.has(id))))) invalid("Controlla gli abbinamenti del prodotto.");
     for (const option of product.options) {
-      if (!only(option as unknown as Record<string, unknown>, ["id", "name", "priceCents", "ingredients", "description", "food", "removesIngredientIds", "pizza", "available", "sandwich"]) ||
+      if (!only(option, ["id", "name", "priceCents", "ingredients", "description", "food", "removesIngredientIds", "pizza", "available", "sandwich"]) ||
         (option.available !== undefined && typeof option.available !== "boolean") ||
         (option.description !== undefined && !isText(option.description, 1000)) ||
         (option.removesIngredientIds !== undefined && (!product.groups ||

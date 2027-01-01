@@ -9,10 +9,9 @@ import {
   type AgreementEdition
 } from "@pizzaos/domain";
 import { Offer } from "./proposal-offer";
-export { Offer };
 import s from "./proposals.module.css";
 
-export const labels: Record<ProposalField, string> = {
+const labels: Record<ProposalField, string> = {
   restaurantName: "Nome della pizzeria",
   company: "Ragione sociale",
   vat: "Partita IVA",
@@ -154,7 +153,7 @@ export function download(name: string, content: string, type = "text/plain") {
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-export function Copies({ edition }: { edition: AgreementEdition }) {
+function Copies({ edition }: { edition: AgreementEdition }) {
   return (
     <div className={s.actions}>
       {documents.map(([key, title]) => (

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import type { RestaurantStoreOverview } from "@pizzaos/domain";
 import { EmailNotSubmittedError, type OperationalEmailOptions } from "../operational-emails";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { inTransaction, registrationBy, type RegistrationRow } from "./repository";
 
 function fingerprint(...values: string[]) {

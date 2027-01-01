@@ -10,9 +10,9 @@ import type {
   RestaurantPlatformOverview
 } from "@pizzaos/domain";
 import { asDraft, newDraft, ProposalEditor } from "./proposal-editor";
-import { ProposalLogo } from "./proposal-offer";
+import { Offer, ProposalLogo } from "./proposal-offer";
 import { Journey } from "./personal-proposal";
-import { Offer, ProfileSummary, Proof } from "./proposal-shared";
+import { ProfileSummary, Proof } from "./proposal-shared";
 import { ProposalPreferences } from "./proposal-preferences";
 import { errorMessage } from "./presentation";
 import s from "./proposals.module.css";

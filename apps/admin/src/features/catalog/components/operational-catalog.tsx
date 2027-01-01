@@ -88,18 +88,14 @@ export function OperationalCatalog({ api, storeId, ingredients, onPublished, onI
     void api.saveDraft(storeId, workspace.revision, draft).then(updated => {
       setWorkspace(updated);
       setFailedDraft(null);
-      setQueued(current => {
+      const removeSavedDraft = (current: Record<string, MenuDraft>) => {
         if (current[draft.id] !== draft) return current;
         const next = { ...current };
         delete next[draft.id];
         return next;
-      });
-      setEdits(current => {
-        if (current[draft.id] !== draft) return current;
-        const next = { ...current };
-        delete next[draft.id];
-        return next;
-      });
+      };
+      setQueued(removeSavedDraft);
+      setEdits(removeSavedDraft);
       showToast("Bozza salvata.", "success");
     }).catch((failure: unknown) => {
       const text = message(failure);

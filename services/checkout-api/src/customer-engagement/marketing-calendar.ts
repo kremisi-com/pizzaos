@@ -1,4 +1,4 @@
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 
 export function marketingLocalDate(instant: string, timeZone: string): string {
   const date = new Date(instant);

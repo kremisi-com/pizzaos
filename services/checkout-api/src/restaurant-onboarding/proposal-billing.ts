@@ -14,7 +14,7 @@ import { changed } from "./proposal-input";
 import { bankText, proposalMail } from "./proposal-mail";
 import type { ProposalOptions } from "./proposal-options";
 
-export function trialEnd(t: ProposalTerms, now: Date) {
+function trialEnd(t: ProposalTerms, now: Date) {
   const start = t.start ? new Date(t.start + "T00:00:00Z") : now;
   return t.unit === "months" ? addMonths(start, t.free) : new Date(+start + t.free * 86400000);
 }

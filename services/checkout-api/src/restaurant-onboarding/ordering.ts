@@ -3,7 +3,7 @@ import {
 } from "@pizzaos/domain";
 import type { PoolClient } from "pg";
 import type { OrderingRepository } from "../ordering-contract";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import type { OrderingTransactionContext } from "../postgres-repository";
 import { beginPrivateTrial } from "./proposal-billing";
 import { attestRegister } from "./agreements";

@@ -4,7 +4,7 @@ import styles from "./operational-catalog.module.css";
 
 const money = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
-export function boxSupplement(cents: number) {
+function boxSupplement(cents: number) {
   return Number.isFinite(cents) ? cents === 0 ? "Inclusa nel prezzo" : `${cents > 0 ? "+" : ""}${money.format(cents / 100)} per unità` : "Prezzo da verificare";
 }
 
@@ -15,7 +15,7 @@ export function boxGroupRules(group: MenuOptionGroup, options: IndividualProduct
   return `${quantity} · ${group.allowRepeat ? "Ripetizioni consentite" : "Senza ripetizioni"} · ${group.optionIds.length} ${group.optionIds.length === 1 ? "alternativa" : "alternative"} · ${supplement ? "Con supplementi" : "Senza supplementi"}`;
 }
 
-export function boxGroupIssues(group: MenuOptionGroup, options: IndividualProduct["options"]) {
+function boxGroupIssues(group: MenuOptionGroup, options: IndividualProduct["options"]) {
   const issues: string[] = [];
   if (!group.name.trim()) issues.push("Nome del gruppo da completare.");
   if (!Number.isInteger(group.min) || !Number.isInteger(group.max) || group.min < 0 || group.max < 1 || group.max > 100 || group.min > group.max) {

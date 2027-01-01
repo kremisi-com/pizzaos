@@ -6,7 +6,7 @@ import type { IndividualActor, PromotionCoupon, UpdateScope, UpdateScopeKind, Up
 import { nextCalendarDay, upcomingOrderSlots } from "../order-calendar";
 import { emptyOrderingState } from "../postgres-repository";
 import type { OrderingRepository, OrderingState } from "../ordering-contract";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { findOrderingSite, orderingSubdomainForOrigin } from "../ordering-sites";
 import { readOrdering } from "../ordering-read";
 import { groupStoreId } from "../group/group-service";

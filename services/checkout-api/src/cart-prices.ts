@@ -4,7 +4,7 @@ import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from 
 import type { CartPriceView, IndividualLine, IndividualProduct, MenuComposition } from "@pizzaos/domain";
 import { canonicalEntityDocument } from "./persistence";
 
-export const PRICE_WINDOW_MS = 15 * 60_000;
+const PRICE_WINDOW_MS = 15 * 60_000;
 export const PRICE_EXTENSION_MS = 5 * 60_000;
 export const PRICE_HISTORY_MS = 7 * 24 * 60 * 60_000;
 

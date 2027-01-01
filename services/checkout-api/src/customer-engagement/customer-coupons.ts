@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { CustomerCoupon, IndividualActor, PromotionCoupon } from "@pizzaos/domain";
 import type { OrderingRepository, OrderingState } from "../ordering-contract";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { readOrdering } from "../ordering-read";
 import type { CustomerCouponGateway } from "./contract";
 import { withinProfilingPeriod } from "./marketing-calendar";

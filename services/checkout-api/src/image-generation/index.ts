@@ -3,7 +3,7 @@ import { meterAiRequest } from "../ai-usage";
 import sharp from "sharp";
 import type { PoolClient } from "pg";
 import { PUBLISHED_MENU_IMAGE_CONTEXT_PREFIX, type IndividualActor, type MenuImageGeneration, type StartMenuImageGeneration } from "@pizzaos/domain";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { validMenuImage } from "../menu-images";
 import type { ImageGenerationOptions, ImageGenerationService } from "./contract";
 import { imageGenerationPrompt } from "./prompt";

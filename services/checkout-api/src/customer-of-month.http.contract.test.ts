@@ -3,7 +3,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
 import { createCustomerEngagementService, createMemoryEngagementRepository, registerCustomerEngagementRoutes } from "./customer-engagement";
 import { createCustomerProfileService, createMemoryCustomerProfiles } from "./customer-profile";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 import { customer, operator, root } from "./promotions/promotions.test-fixture";
 
 const configuration = "/v1/pilot/stores/store-a/marketing-automations/customer-of-month";

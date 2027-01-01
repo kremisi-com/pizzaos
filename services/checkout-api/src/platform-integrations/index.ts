@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import type { IndividualActor, IntegrationSettings, IntegrationSettingsPatch, PlatformIntegration, PlatformIntegrations } from "@pizzaos/domain";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 export { platformLegacyOperationSchemaSql } from "./legacy-operations";
 
 export const platformIntegrationSchemaSql = `

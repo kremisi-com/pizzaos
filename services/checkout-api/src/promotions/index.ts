@@ -3,7 +3,7 @@ import type { IndividualActor, IndividualCart, IndividualOrder, IndividualQuote,
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { OrderingRepository, OrderingServiceOptions, OrderingState } from "../ordering-contract";
 import { createOperationalServices } from "../pilot-extensions";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { normalizePromotionSelection } from "./selection";
 import { scopedBenefits, selectionAt } from "../ordering-scope";
 import { orderingSelectionError } from "../ordering-selection";

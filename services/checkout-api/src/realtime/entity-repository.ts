@@ -80,14 +80,14 @@ async function apply(connection: PoolClient, before: EntityRealtimeProjection, a
 
 /** Local transaction delta; neither side is interpreted as the complete database. */
 export async function projectEntityRealtimeChanges(connection: PoolClient, state: { before: OrderingState; after: OrderingState }): Promise<void> {
-  await apply(connection, deriveEntityRealtimeProjection(state.before as unknown as Record<string, unknown>), deriveEntityRealtimeProjection(state.after as unknown as Record<string, unknown>));
+  await apply(connection, deriveEntityRealtimeProjection(state.before), deriveEntityRealtimeProjection(state.after));
 }
 export async function isEntityRealtimeStateInitialized(connection: PoolClient): Promise<boolean> {
   return (await connection.query("SELECT 1 FROM realtime_entity_state WHERE id=1 AND model_version=1")).rowCount === 1;
 }
 /** Full-state administrative initialization after the legacy projection has been reconciled. */
 export async function seedEntityRealtimeState(connection: PoolClient, state: OrderingState): Promise<void> {
-  const projection = deriveEntityRealtimeProjection(state as unknown as Record<string, unknown>);
+  const projection = deriveEntityRealtimeProjection(state);
   await connection.query("DELETE FROM realtime_entity_values");
   await connection.query("DELETE FROM realtime_entity_grant_sources");
   await writeSources(connection, projection.revisions, projection.grants);
@@ -105,7 +105,7 @@ export async function seedEntityRealtimeState(connection: PoolClient, state: Ord
 export async function reconcileEntityRealtimeState(connection: PoolClient, state: OrderingState): Promise<{ revisions: number; grants: number }> {
   const values = (await connection.query<EntityRevisionValue>(`SELECT source_kind AS "sourceKind",source_id AS "sourceId",scope_kind AS "scopeKind",scope_id AS "scopeId",topic,value_hash AS value FROM realtime_entity_values`)).rows;
   const grants = (await connection.query<EntityRealtimeGrant>(`SELECT source_kind AS "sourceKind",source_id AS "sourceId",subject_kind AS "subjectKind",subject_id AS "subjectId",scope_kind AS "scopeKind",scope_id AS "scopeId",topic FROM realtime_entity_grant_sources`)).rows;
-  await apply(connection, { revisions: values, grants }, deriveEntityRealtimeProjection(state as unknown as Record<string, unknown>));
+  await apply(connection, { revisions: values, grants }, deriveEntityRealtimeProjection(state));
   // This administrative operation has complete coverage. Runtime deltas must
   // retain rows belonging to sources outside their selection.
   await connection.query(`DELETE FROM realtime_revisions r WHERE r.topic <> 'delivery-tracking' AND NOT EXISTS(SELECT 1 FROM realtime_entity_values v

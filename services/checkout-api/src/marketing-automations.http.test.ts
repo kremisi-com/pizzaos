@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { IndividualActor } from "@pizzaos/domain";
 import { createCustomerEngagementService, createMemoryEngagementRepository, registerCustomerEngagementRoutes } from "./customer-engagement";
 import { createCustomerProfileService, createMemoryCustomerProfiles } from "./customer-profile";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 
 const operator: IndividualActor = { id: "operator", name: "Operatore", email: "operator@example.test" };
 const customer: IndividualActor = { id: "customer", name: "Cliente", email: "customer@example.test" };

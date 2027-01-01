@@ -5,7 +5,7 @@ import type { Pool, PoolClient } from "pg";
 import sharp from "sharp";
 import { z } from "zod";
 import type { IndividualActor } from "@pizzaos/domain";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { applyFields, checkSource, editorialInputs } from "./editorial";
 import { event, lead, mutation, parse } from "./validation";
 import { current, change, readPublishedSite, version } from "./versions";

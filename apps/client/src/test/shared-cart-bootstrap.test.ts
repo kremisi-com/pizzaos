@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GroupOrderingApi, GroupSnapshot, IndividualApi, IndividualCart, IndividualStore } from "@pizzaos/domain";
-import { openSharedCart, readSharedCartStoreId, resetIndividualCart, SharedCartTransferConfirmation } from "../composition/shared-cart-bootstrap";
+import { appendSharedCartLines, recoverSharedCartAppend, openSharedCart, readSharedCartStoreId, resetIndividualCart, SharedCartTransferConfirmation } from "../composition/shared-cart-bootstrap";
 import { readIndividualDraft, writeIndividualDraft } from "../features/individual-ordering/draft";
 
 const store: IndividualStore = { id: "store", name: "Sede", latitude: 45, longitude: 9, acceptingOrders: true, ingredients: [], products: [], slots: [], deliveryBands: [] };
@@ -20,6 +20,19 @@ function ports() {
 afterEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); });
 
 describe("trasferimento del carrello condiviso", () => {
+  it("riprende in memoria lo stesso trasferimento se lo storage è negato e la risposta è persa", async () => {
+    const { api } = ports();
+    const denied = () => { throw new DOMException("Denied", "SecurityError"); };
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(denied);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(denied);
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(denied);
+    vi.mocked(api.transfer).mockRejectedValueOnce(new Error("Risposta persa"));
+    await expect(appendSharedCartLines(api, group, cart.lines, "storage-denied")).rejects.toThrow("Risposta persa");
+    await expect(recoverSharedCartAppend(api, group.storeId)).resolves.toBe(true);
+    expect(vi.mocked(api.transfer).mock.calls[1]).toEqual(vi.mocked(api.transfer).mock.calls[0]);
+    await expect(recoverSharedCartAppend(api, group.storeId)).resolves.toBe(false);
+  });
+
   it("richiede di confermare i prezzi del gruppo e scarta una conferma superata", async () => {
     const { api, individualApi } = ports();
     const token = "1b67718a-26cb-4fa9-afea-e1d9cff38967";

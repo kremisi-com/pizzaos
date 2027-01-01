@@ -1,7 +1,7 @@
 import type { CustomerBilling, CustomerFieldChange, CustomerAccountProfile, CustomerProfileMutation, IndividualActor, PhoneVerificationChannel } from "@pizzaos/domain";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { consumePhoneVerification, normalizePhone } from "../phone-verification";
 
 export const customerProfileSchemaSql = `

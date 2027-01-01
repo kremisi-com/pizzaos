@@ -32,10 +32,9 @@
     "lint": "eslint src nitro.config.ts --max-warnings 0"
   },
   "dependencies": {
-    "@fastify/rate-limit": "11.3.0",
     "@auth/core": "0.41.3",
     "@auth/pg-adapter": "1.11.3",
-    "@fastify/cors": "^11.0.1",
+    "@fastify/rate-limit": "11.3.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@neon/realtime": "0.2.2",
     "@pizzaos/brand": "workspace:*",
@@ -49,7 +48,6 @@
     "oidc-provider": "^9.16.1",
     "pg": "^8.13.3",
     "pino": "^10.4.0",
-    "rollup": "4.69.1",
     "sharp": "0.35.5",
     "stripe": "^17.5.0",
     "web-push": "^4.0.0",

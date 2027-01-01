@@ -183,6 +183,14 @@ describe("checkout operativo con verifica implicita", () => {
     domFireEvent.click(cash); expect(cash.checked).toBe(true); expect(card.checked).toBe(false);
   });
 
+  it.each(["service_unavailable", "internal_error", ""])("segnala il preventivo non verificabile senza inviare ordini (%s)", async code => {
+    const fake = checkoutFixture();
+    fake.quote.mockRejectedValueOnce(code ? { code } : new Error());
+    await openCheckout(fake);
+    await domWaitFor(() => expect(domScreen.getAllByText(/Non è stato possibile verificare il totale/).length).toBeGreaterThan(0));
+    expect(fake.checkout).not.toHaveBeenCalled();
+  });
+
   it("riporta alla modalità senza cambiarla quando la consegna è fuori zona", async () => {
     const fake = checkoutFixture(); const scroll = vi.fn(); const previous = HTMLElement.prototype.scrollIntoView;
     HTMLElement.prototype.scrollIntoView = scroll;

@@ -4,7 +4,7 @@ import type { IndividualActor, IndividualOrder, OrderPushConfiguration, PushSubs
 import type { OrderingRepository, OrderingState } from "../ordering-contract";
 import type { JobOutcome } from "../jobs/contract";
 import type { Diagnostics } from "../diagnostics";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import type { OrderPushPayload } from "./payload";
 import type { OrderPushSubscription, OrderPushState } from "./contract";
 import { selectionAt } from "../ordering-scope";

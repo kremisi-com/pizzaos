@@ -366,9 +366,6 @@ importers:
       '@auth/pg-adapter':
         specifier: 1.11.3
         version: 1.11.3(nodemailer@10.3.1)(pg@8.23.0)
-      '@fastify/cors':
-        specifier: ^11.0.1
-        version: 11.3.0
       '@fastify/rate-limit':
         specifier: 11.3.0
         version: 11.3.0
@@ -411,9 +408,6 @@ importers:
       pino:
         specifier: ^10.4.0
         version: 10.4.0
-      rollup:
-        specifier: 4.69.1
-        version: 4.69.1
       sharp:
         specifier: 0.35.5
         version: 0.35.5(@types/node@22.19.15)
@@ -922,9 +916,6 @@ packages:
 
   '@fastify/ajv-compiler@4.0.6':
     resolution: {integrity: sha512-NtuzM0SfaMJbGlnjr9LWQUN5LzgSrbB8tf/wRZNas+4E1O/Nmzl53e7ruT61HDZyRCJGC6FxIogmNZO1c5ETBA==}
-
-  '@fastify/cors@11.3.0':
-    resolution: {integrity: sha512-ggQGua+xHv1MvePbPr0v//xLYEsCXbWspquXCJS9Ot5YoRXq8J8ZWzHnxDBVnbtXosvistXo6LtNzOJswf64Fw==}
 
   '@fastify/error@4.2.0':
     resolution: {integrity: sha512-RSo3sVDXfHskiBZKBPRgnQTtIqpi/7zhJOEmAxCiBcM7d0uwdGdxLlsCaLzGs8v8NnxIRlfG0N51p5yFaOentQ==}
@@ -4843,11 +4834,6 @@ snapshots:
       ajv: 8.20.0
       ajv-formats: 3.0.1(ajv@8.20.0)
       fast-uri: 4.2.4
-
-  '@fastify/cors@11.3.0':
-    dependencies:
-      fastify-plugin: 6.0.0
-      toad-cache: 3.7.4
 
   '@fastify/error@4.2.0': {}
 

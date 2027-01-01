@@ -54,7 +54,7 @@ export function publicOffer(item: StorePromotion): PublicStorePromotion {
   if (!content.categoryId) throw new OrderingError("not_found", "Promozione non disponibile.");
   return { ...content, ...identity, categoryId: content.categoryId };
 }
-export function activeOffer(item: StorePromotion, at: Date): boolean {
+function activeOffer(item: StorePromotion, at: Date): boolean {
   const content = item.published;
   return Boolean(content && !item.suspended && (!content.startsAt || Date.parse(content.startsAt) <= at.getTime()) && (!content.endsAt || Date.parse(content.endsAt) > at.getTime()));
 }

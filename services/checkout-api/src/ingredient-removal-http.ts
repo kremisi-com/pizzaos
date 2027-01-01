@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { IngredientRemovalRequest, IndividualActor } from "@pizzaos/domain";
 import type { OrderingService } from "./ordering-contract";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 
 export function registerIngredientRemovalRoutes(app: FastifyInstance, options: {
   service: OrderingService; authenticate: (request: FastifyRequest) => Promise<IndividualActor | null>;

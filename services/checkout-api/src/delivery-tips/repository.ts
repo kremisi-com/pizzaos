@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import type { AdminTip, DeliveryTip, IndividualActor, TipLedgerFilters, TipRecipient } from "@pizzaos/domain";
 import { acquireOrderingResources } from "../entity-ordering-storage/resources";
 import { mapRef } from "../entity-ordering-storage/records";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 
 export type Sql = Pick<PoolClient, "query">;
 

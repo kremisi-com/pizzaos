@@ -11,7 +11,7 @@ import { applyOrderingWrite, publishOrderingEmailRevisions, publishOrderingEmail
 import { readCanonicalMaintenanceState } from "./entity-ordering-storage/maintenance";
 import { refreshOrderingQueueContext } from "./entity-ordering-storage/queue-state";
 import { timedOrderingSql } from "./entity-ordering-storage/sql";
-import { cloneOrderingValue } from "./entity-ordering-storage/diagnostics";
+import { cloneOrderingValue, observeDuration } from "./entity-ordering-storage/diagnostics";
 import { projectRealtimeChanges } from "./realtime/repository";
 import { PRICE_HISTORY_MS } from "./cart-prices";
 export { entityOrderingSchemaSql } from "./entity-ordering-storage/schema";
@@ -73,7 +73,7 @@ export function createEntityOrderingRepository(pool: Pool, hooks: OrderingReposi
     const started = performance.now(); let phaseStarted = started;
     const phase = (name: string) => {
       const current = performance.now();
-      try { hooks.observePhase?.(name, current - phaseStarted); } catch { /* Diagnostics cannot change the transaction outcome. */ }
+      observeDuration(hooks, name, current - phaseStarted);
       phaseStarted = current;
     };
     const connection = await pool.connect(); let discard = false; let connectionFailure: Error | undefined;
@@ -155,7 +155,7 @@ export function createEntityOrderingRepository(pool: Pool, hooks: OrderingReposi
     } catch (error) { try { await connection.query("ROLLBACK"); } catch { discard = true; } throw error; }
     finally {
       connection.release(discard); if (!discard) connection.removeListener("error", onError);
-      try { hooks.observePhase?.("total", performance.now() - started); } catch { /* Diagnostics cannot change persistence. */ }
+      observeDuration(hooks, "total", performance.now() - started);
     }
   }
   return { read: (work, selection) => run(false, work, selection), transact: (work, selection) => run(true, work, selection) };

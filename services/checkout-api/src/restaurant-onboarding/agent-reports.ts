@@ -1,7 +1,7 @@
 import type { AgentReport, IndividualActor } from "@pizzaos/domain";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 
 const text = z.string().trim().min(1).max(2000);
 export const agent = z.enum(["coordinator", "product", "tech", "qa", "security", "operations", "payments", "business", "marketing"]);

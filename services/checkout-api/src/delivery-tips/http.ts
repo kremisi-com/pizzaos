@@ -1,6 +1,6 @@
 import { TIP_LEDGER_STATUSES, TIP_RECIPIENTS, type IndividualActor, type TipLedgerFilters, type TipRecipient } from "@pizzaos/domain";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { isTipId, type DeliveryTipService } from "./service";
 
 const invalid = () => new OrderingError("invalid_input", "Controlla i dati della mancia.");

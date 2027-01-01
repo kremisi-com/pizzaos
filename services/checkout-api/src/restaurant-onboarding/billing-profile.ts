@@ -3,7 +3,7 @@ import type Stripe from "stripe";
 import type {
   RestaurantBillingDetails, RestaurantBillingDetailsPatch, RestaurantBillingVat, RestaurantBillingVatChange
 } from "@pizzaos/domain";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { inTransaction, type RegistrationRow } from "./repository";
 
 type LockedOwner = (connection: PoolClient) => Promise<RegistrationRow & { customer_id: string }>;

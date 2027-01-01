@@ -2,7 +2,7 @@ import { defaultPowerPlan, powerReasons, type IndividualActor, type PowerChange,
   type PowerContact, type PowerPlan, type PowerState } from "@pizzaos/domain";
 import type { Pool } from "pg";
 import { z } from "zod";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { agentTransaction } from "./agent-runs";
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);

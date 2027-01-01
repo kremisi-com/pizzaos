@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type Stripe from "stripe";
 import type { RestaurantInvoice, RestaurantPlan } from "@pizzaos/domain";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { billingAllowedUntil } from "./billing-state";
 import { invoiceIssuedAt } from "./invoice-issue-date";
 import { activateExistingStore, billingState, inTransaction, registrationBy, type RegistrationRow } from "./repository";

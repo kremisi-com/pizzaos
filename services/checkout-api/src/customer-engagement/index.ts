@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { CustomerBirthdayCampaign, CustomerCampaign, CustomerCampaignChannel, CustomerCampaignDelivery, CustomerCampaignInput, CustomerDirectoryEntry, IndividualActor } from "@pizzaos/domain";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import type { CampaignPromotionTarget, CustomerEngagementOptions, CustomerEngagementService } from "./contract";
 import { EngagementConsentChangedError } from "./repository";
 import { createReviewRequestService } from "./review-requests";

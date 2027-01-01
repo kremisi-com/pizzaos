@@ -1,4 +1,4 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
+import { createServerlessHandler } from "./serverless-handler";
 import { timingSafeEqual } from "node:crypto";
 import Fastify, { type FastifyRequest } from "fastify";
 import { Pool } from "pg";
@@ -112,20 +112,4 @@ async function start() {
   } catch (error) { await pool.end(); throw error; }
 }
 
-let runtime: ReturnType<typeof start> | undefined;
-export default async function handler(request: IncomingMessage, response: ServerResponse) {
-  try {
-    runtime ??= start().catch(error => { runtime = undefined; throw error; });
-    const app = await runtime;
-    if (response.destroyed || response.writableFinished) return;
-    await new Promise<void>(resolve => {
-      const done = () => { response.off("finish", done); response.off("close", done); resolve(); };
-      response.once("finish", done);
-      response.once("close", done);
-      app.server.emit("request", request, response);
-    });
-  } catch {
-    if (!response.headersSent) response.writeHead(503, { "cache-control": "no-store" });
-    response.end();
-  }
-}
+export default createServerlessHandler(start);

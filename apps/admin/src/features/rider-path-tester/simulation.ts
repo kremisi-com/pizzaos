@@ -211,7 +211,7 @@ function calculate(scenario: Scenario): Simulation["comparison"] {
   return { ...comparison, benchmark: benchmarkTimedRoutes(input, comparison.suggested) };
 }
 
-export function routeSequence(route: TimedRoute): string {
+function routeSequence(route: TimedRoute): string {
   return route.legs.map(leg => leg.kind === "pickup" ? "Pizzeria" : leg.ids[0]).join(" → ");
 }
 

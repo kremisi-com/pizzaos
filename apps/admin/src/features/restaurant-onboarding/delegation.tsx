@@ -6,7 +6,7 @@ type Row = ExecutionState["tasks"][number];
 type Execution = { state: ExecutionState; busy: boolean; send(change: ExecutionChange): void; error: string };
 export const ExecutionContext = createContext<Execution | undefined>(undefined);
 
-export function canAuthorize(row: Row) {
+function canAuthorize(row: Row) {
   return row.eligible && !!row.delegation && row.delegation.kind !== "human" && !row.waiting.length &&
     (!row.current || row.current.stage === "revoked" || row.current.stage === "blocked");
 }

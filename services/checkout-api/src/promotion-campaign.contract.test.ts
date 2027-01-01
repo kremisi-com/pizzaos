@@ -6,7 +6,7 @@ import type { CustomerCampaignInput, IndividualActor } from "@pizzaos/domain";
 import { createCustomerEngagementService, createMemoryEngagementRepository } from "./customer-engagement";
 import type { CustomerCampaignSender, CustomerEngagementOptions } from "./customer-engagement";
 import { createCustomerProfileService, createMemoryCustomerProfiles } from "./customer-profile";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 import { customer, operator, otherCustomer } from "./promotions/promotions.test-fixture";
 
 const storeId = "store-a";

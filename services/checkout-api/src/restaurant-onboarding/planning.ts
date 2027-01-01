@@ -4,7 +4,7 @@ import { automaticCategories, type AgentReport, type ExecutionEvent, type Execut
   type Finding, type Limits, type Planning, type PlanningEvent, type Proposal, type Vision } from "@pizzaos/domain";
 import { z } from "zod";
 import { agent } from "./agent-reports";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 
 const text = z.string().trim().min(1).max(1200);
 const title = text.max(160);

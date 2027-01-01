@@ -30,6 +30,20 @@ function editTitle(value: string) { fireEvent.change(title(), { target: { value 
 afterEach(() => { cleanupDom(); vi.restoreAllMocks(); });
 
 describe("promozioni admin: contratto editor e concorrenza", () => {
+  it("conserva l’errore di sospensione se fallisce anche la rilettura", async () => {
+    const f = fixture();
+    f.setSaved({ ...original, published: original.draft });
+    vi.mocked(f.api.suspend).mockRejectedValueOnce(new Error("Sospensione incerta"));
+    renderDom(<StorePromotionsPanel api={f.api} storeId="store-a" products={[product]} />);
+    const suspend = await screen.findByRole("button", { name: /^Sospendi/ });
+    vi.mocked(f.api.list).mockRejectedValueOnce(new Error("Elenco non disponibile"));
+    fireEvent.click(suspend);
+    await waitFor(() => expect(f.api.list).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(suspend.hasAttribute("disabled")).toBe(false));
+    expect(screen.getByRole("alert").textContent).toBe("Sospensione incerta");
+    expect(f.api.suspend).toHaveBeenCalledTimes(1);
+  });
+
   it("il refresh operativo mantiene aperto l’editor e la sezione selezionata", async () => {
     const f = fixture();
     const view = renderDom(<StorePromotionsPanel api={f.api} storeId="store-a" products={[product]} refreshVersion={0} />);

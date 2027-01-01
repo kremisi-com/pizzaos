@@ -9,7 +9,7 @@ import { DELIVERY_ADDRESS_QUERY_MAX_LENGTH, DELIVERY_ADDRESS_QUERY_MIN_LENGTH, S
 import type { AssistedCartPreview, IndividualActor, IndividualAction, IndividualAdditionRequest, IndividualLine, IndividualCart, IndividualCheckout, IndividualStore } from "@pizzaos/domain";
 import type { DeliveryAddressAutocomplete, DeliveryAddressLocation } from "./delivery-address-autocomplete";
 import type { OrderingService } from "./ordering-contract";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 import { normalizePromotionSelection } from "./promotions/selection";
 import { registerOperationalBoardRoutes } from "./operational-board-http";
 import { registerMenuRoutes } from "./menu-http";

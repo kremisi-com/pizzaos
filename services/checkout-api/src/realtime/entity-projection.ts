@@ -5,13 +5,13 @@ import type { RealtimeGrant, RevisionValue } from "./projection";
 export interface EntityRevisionValue extends RevisionValue { sourceKind: string; sourceId: string; }
 export interface EntityRealtimeGrant extends RealtimeGrant { sourceKind: string; sourceId: string; }
 export interface EntityRealtimeProjection { revisions: EntityRevisionValue[]; grants: EntityRealtimeGrant[]; }
-type Row = Readonly<Record<string, unknown>>;
 const text = (value: unknown) => typeof value === "string" ? value : "";
 const storeTopics: readonly UpdateTopic[] = ["catalog", "configuration", "orders", "groups", "promotions", "emails", "deliveries", "access", "analytics"];
 const customerTopics: readonly UpdateTopic[] = ["orders", "groups", "context", "wallet"];
 
 /** Hash each owned source separately: a partial draft can never replace a collection hash. */
-export function deriveEntityRealtimeProjection(snapshot: Row): EntityRealtimeProjection {
+export function deriveEntityRealtimeProjection(state: object): EntityRealtimeProjection {
+  const snapshot = document(state);
   const revisions: EntityRevisionValue[] = []; const grants: EntityRealtimeGrant[] = [];
   function source(sourceKind: string, sourceId: string) {
     return {

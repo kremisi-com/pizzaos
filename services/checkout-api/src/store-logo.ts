@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { IndividualActor } from "@pizzaos/domain";
 import type { OrderingService } from "./ordering-contract";
 import type { MenuImages } from "./menu-images";
-import { OrderingError } from "./ordering-service";
+import { OrderingError } from "./ordering-error";
 import { optimizeStoreLogo } from "./store-logo-image";
 
 export function registerStoreLogoRoutes(app: FastifyInstance, options: {

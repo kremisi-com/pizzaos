@@ -35,6 +35,18 @@ const dialog = () => domWithin(domScreen.getByRole("dialog", { name: "Box birre"
 function increase(name: string, times = 1) { for (let count = 0; count < times; count++) domFireEvent.click(dialog().getByRole("button", { name: `Aumenta ${name}` })); }
 
 describe("Box da catalogo: configuratore pubblico", () => {
+  it("restituisce il focus al pulsante che ha aperto il configuratore", () => {
+    const trigger = document.createElement("button");
+    document.body.append(trigger);
+    try {
+      trigger.focus();
+      const { view } = setup();
+      expect(document.activeElement).toBe(domScreen.getByRole("dialog").querySelector("button"));
+      view.unmount();
+      expect(document.activeElement).toBe(trigger);
+    } finally { trigger.remove(); }
+  });
+
   it("conta quantità ripetute, mostra il totale e salva solo alla conferma finale", () => {
     const { onSave } = setup();
     expect((dialog().getByRole("button", { name: /Aggiungi al carrello/ }) as HTMLButtonElement).disabled).toBe(true);

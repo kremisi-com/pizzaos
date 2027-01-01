@@ -92,16 +92,3 @@ export function FoodPreferenceEditor({ preferences }: { preferences: MenuPrefere
       <button type="button" onClick={preferences.retry}>Ricarica preferenze</button>}
   </div>;
 }
-
-export function MenuFoodControls({ preferences, filtering, onFilter }: {
-  preferences: MenuPreferences; filtering: boolean; onFilter: (value: boolean) => void;
-}) {
-  return <details className={styles.foodControls}>
-    <summary>Allergeni e preferenze alimentari{preferences.avoid.length ? ` (${preferences.avoid.length})` : ""}</summary>
-    <FoodPreferenceEditor preferences={preferences} />
-    {preferences.avoid.length > 0 && <label className={styles.filterToggle}>
-      <input type="checkbox" checked={filtering} onChange={event => onFilter(event.target.checked)} />Filtra il menu in base alle preferenze
-    </label>}
-    {filtering && preferences.avoid.length > 0 && <p>Il filtro mostra ancora le voci configurabili. Verifica i dati mancanti prima di scegliere.</p>}
-  </details>;
-}

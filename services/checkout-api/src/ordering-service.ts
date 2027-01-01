@@ -85,7 +85,6 @@ function observeProviderCancellation(state: OrderingState, payment: ProviderPaym
 import { OrderingError } from "./ordering-error";
 import { mcpFingerprint, mcpPreviewSignature, mcpStoreWrite } from "./mcp/write-context";
 import type { MenuImportInput } from "./mcp/demo-contract";
-export { OrderingError } from "./ordering-error";
 import { requireRestaurantOrderAccess } from "./restaurant-order-access";
 import { changeClassification, changeCustomerTag, classification, containsGoldenProduct, individualClassification, referencesGoldenProduct, restrictedLine } from "./customer-classification";
 

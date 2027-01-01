@@ -1,5 +1,5 @@
 import type { WithdrawalConfirmation, WithdrawalContract, WithdrawalReceipt } from "@pizzaos/domain";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import type { StoredCustomerMembership } from "./contract";
 
 export function withdrawalContracts(member?: StoredCustomerMembership): WithdrawalContract[] {

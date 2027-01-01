@@ -2,7 +2,7 @@ import type { Pool } from "pg";
 import { marketingNoticeVersion, orderingSubdomainForHost, storePromotionLinkPath } from "@pizzaos/domain";
 import type { IndividualActor } from "@pizzaos/domain";
 import type { OrderingState } from "../ordering-contract";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 import { acquireOrderingResources } from "../entity-ordering-storage/resources";
 import { mapRef } from "../entity-ordering-storage/records";
 import { activePublicOffer, offerHash, promotionTargetsMenu, type OfferCollection } from "../store-promotions/state";

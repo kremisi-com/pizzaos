@@ -36,7 +36,7 @@ export function staffingShifts(
 }
 
 // Named shift identifiers are limited to 200 characters by the public contract.
-export function forecastId(index: number) {
+function forecastId(index: number) {
   return "forecast:".padEnd(201, "-") + index;
 }
 

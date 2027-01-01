@@ -9,7 +9,7 @@ import type {
 import { executionChange } from "./execution-policy";
 import { powerInput } from "./pc-power";
 import { changeInput } from "./sentry";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 
 type Agreements = ReturnType<typeof import("./agreements").restaurantAgreements>;
 export interface RestaurantOnboardingPort extends Agreements {

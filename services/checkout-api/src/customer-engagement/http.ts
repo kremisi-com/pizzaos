@@ -1,7 +1,7 @@
 import type { CustomerBirthdayCampaign, CustomerCampaignInput, StoreMarketingCommand, CustomerFieldChange, CustomerOfMonthMutation, IndividualActor } from "@pizzaos/domain";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { CustomerEngagementService } from "./contract";
-import { OrderingError } from "../ordering-service";
+import { OrderingError } from "../ordering-error";
 
 function exact(value: unknown, keys: string[]) {
   if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== keys.length || keys.some(key => !Object.hasOwn(value, key))) throw new OrderingError("invalid_input", "Richiesta non valida.");

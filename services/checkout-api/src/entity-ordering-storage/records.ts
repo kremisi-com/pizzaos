@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { canonicalEntityDocument } from "../persistence";
-import type { EntityDimensions, EntityRecord, EntityRef, JsonDocument, JsonValue } from "../persistence";
+import type { EntityRef, JsonDocument, JsonValue } from "../persistence";
 import { decomposeOrderingSnapshot, restoreOrderingSnapshot, type SnapshotEntity } from "../ordering-snapshot-conversion";
 
 export const layoutRef = { namespace: "ordering-conversion-manifest", id: "v1" };
@@ -16,7 +16,7 @@ export function hash(value: unknown): string { return createHash("sha256").updat
 const entityFingerprint = (entity: SnapshotEntity) => createHash("sha256").update(canonicalEntityDocument({ document: entity.document, dimensions: { ...entity.dimensions } })).digest("hex");
 export function key(ref: EntityRef): string { return JSON.stringify([ref.namespace, ref.id]); }
 const validId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 200 && !value.includes("\0");
-export function nativeId(value: string): string { return validId(value) ? value : `key:${hash(value)}`; }
+function nativeId(value: string): string { return validId(value) ? value : `key:${hash(value)}`; }
 export function compositeId(...parts: string[]): string { return hash(parts); }
 export function mapRef(field: string, sourceKey: string): EntityRef {
   return { namespace: `ordering-${field}`, id: ["idempotency", "additionIdempotency", "groupJoins", "groupTransfers", "groupTransitions", "groupRefundRequests", "groupAdditionRefundRequests", "groupContexts", "groupLimits"].includes(field) ? hash(sourceKey) : nativeId(sourceKey) };
@@ -90,11 +90,5 @@ export function decodeCanonicalSnapshot(records: readonly SnapshotEntity[]): Jso
 }
 
 export interface StoredCanonicalRecord extends SnapshotEntity { version: number; }
-export function fromEntityRecord(record: EntityRecord): StoredCanonicalRecord { return { ...record, document: record.document }; }
 export function valueOf(record: SnapshotEntity): JsonValue { return record.document.value; }
 export function sourcePath(record: SnapshotEntity): string[] { return record.document.sourcePath as string[]; }
-export function recordDimensions(value: JsonDocument, inherited: EntityDimensions = {}): EntityDimensions {
-  const result = { ...inherited };
-  for (const dimension of ["storeId", "customerId", "orderId", "groupId"] as const) if (validId(value[dimension])) result[dimension] = value[dimension];
-  return result;
-}

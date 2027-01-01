@@ -15,8 +15,12 @@ it("accepts an empty publication and never falls back to default pricing on outa
   vi.stubEnv("PIZZAOS_DEMO_HANDOFF_SECRET", secret);
   vi.stubGlobal("fetch", vi.fn()
     .mockResolvedValueOnce(Response.json(snapshot))
-    .mockResolvedValueOnce(new Response(null, { status: 503 })));
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockRejectedValueOnce(new Error("network unavailable"))
+    .mockResolvedValueOnce(new Response("invalid JSON")));
   expect(serviceHeaders()["x-pizzaos-proxy-secret"]).not.toBe(secret);
   expect(await readSite()).toEqual(snapshot);
-  await expect(readSite()).rejects.toThrow("Listino non disponibile");
+  for (const reason of ["503", "network", "invalid JSON"]) {
+    await expect(readSite(), reason).rejects.toThrow("Listino non disponibile. Riprova tra poco.");
+  }
 });

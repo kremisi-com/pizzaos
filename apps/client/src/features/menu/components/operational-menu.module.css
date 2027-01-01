@@ -160,36 +160,13 @@
   margin-top: 10px;
 }
 
-.foodControls {
-  padding: 13px 15px;
-  border: 1px solid var(--pizzaos-color-border);
-  border-radius: 13px;
-  background: var(--pizzaos-color-surface-muted);
-}
-
-.foodControls summary {
-  cursor: pointer;
-  font-weight: 650;
-}
-
-.foodControls p {
-  font-size: .875rem;
-}
-
 .foodChoices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 8px;
 }
 
-.foodControls label.filterToggle {
-  display: flex;
-  align-items: center;
-  margin: 4px 0;
-  font-weight: 500;
-}
-
-.foodControls input[type="checkbox"], .dialog .option input {
+.dialog .option input {
   flex: 0 0 18px;
   width: 18px;
   height: 18px;
