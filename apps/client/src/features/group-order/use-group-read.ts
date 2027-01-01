@@ -68,27 +68,33 @@ export function useGroupRead({
     if (storeRef.current && terms(storeRef.current) !== terms(catalog)) invalidateQuote();
     storeRef.current = catalog; setStore(catalog);
   }, [activeId, api, individualApi, inviteToken, applyGroup, invalidateQuote, onGroupEnded, identityMounted, activeIdRef, groupRef, storeRef, setLeftGroup, setStore]);
-  const refreshPrices = useCallback(() => {
+  const refreshInBackground = useCallback(async (failure: string) => {
     if (busyRef.current) { refreshQueued.current = true; return; }
-    void refresh().catch(() => setConnection("Non è stato possibile aggiornare i prezzi del gruppo."));
-  }, [refresh, busyRef]);
+    // refresh reserves its request number synchronously before the first await.
+    const pending = refresh();
+    const request = refreshRequest.current;
+    try {
+      await pending;
+      if (request === refreshRequest.current && identityMounted.current) setConnection("");
+    } catch {
+      if (request === refreshRequest.current && identityMounted.current) setConnection(failure);
+    }
+  }, [refresh, busyRef, identityMounted]);
+
+  const refreshPrices = useCallback(() => {
+    void refreshInBackground("Non è stato possibile aggiornare i prezzi del gruppo.");
+  }, [refreshInBackground]);
 
   useEffect(() => {
     if (!activeId) return;
-    let alive = true;
-    const poll = async () => {
-      if (busyRef.current) { refreshQueued.current = true; return; }
-      try { await refresh(); if (alive) setConnection(""); }
-      catch { if (alive) setConnection(interrupted); }
-    };
-    void poll();
-    return () => { alive = false; cancelRefresh(); };
-  }, [activeId, refreshVersion, refresh, cancelRefresh, busyRef]);
+    void refreshInBackground(interrupted);
+    return cancelRefresh;
+  }, [activeId, refreshVersion, refreshInBackground, cancelRefresh]);
 
   function flushRefresh() {
     if (!refreshQueued.current || !identityMounted.current) return;
     refreshQueued.current = false;
-    void refresh().catch(() => setConnection(interrupted));
+    void refreshInBackground(interrupted);
   }
 
   return { connection, setConnection, refresh, refreshPrices, cancelRefresh, flushRefresh };

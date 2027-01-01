@@ -85,7 +85,7 @@
         },
         {
           "path": "apps/client/src/features/group-order/use-group-read.ts",
-          "digest": "5385acc69b041c11288c266d39857c087f67d1ea739923afabac6dbd1c5444de"
+          "digest": "2ed3a8e3a6e347b07d4f84c1321f48b681e41b9b0f6ceee11496e40758e600e7"
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
@@ -141,7 +141,7 @@
         },
         {
           "path": "services/checkout-api/src/entity-ordering-storage/store-read.ts",
-          "digest": "787a275bd5c2f3df091ea5645a1fbf574e81a891fdeac610d1ee7bba553af4b2"
+          "digest": "b71ea16151cb4e527abc543ce12db0a16beeb7e4f092043b6f4e3cf90e95317d"
         },
         {
           "path": "services/checkout-api/src/entity-ordering-storage/write-plan.ts",

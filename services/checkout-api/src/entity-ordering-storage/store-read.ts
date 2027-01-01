@@ -1,4 +1,4 @@
-import { createDefaultWeeklyOrderSchedule, type IndividualOrder } from "@pizzaos/domain";
+import { createDefaultWeeklyOrderSchedule } from "@pizzaos/domain";
 import type { OrderingState } from "../ordering-contract";
 import type { OrderingAvailability, OrderingBenefitContext, OrderingSelection } from "../ordering-selection";
 import type { OrderingRepositoryHooks } from "../postgres-repository";
@@ -49,7 +49,7 @@ export async function readAvailability(
   for (const [ownerId, reservation] of Object.entries(object(state.groupReservations))) ownReservations[ownerId] = object(object(reservation).recipe) as Record<string, number>;
   const optimized = (object(object(store.operationalSettings).planning).enabled === true || !!currentStore?.orderSchedule?.services) &&
     ["pricing","checkout","group","order","operational-board"].includes(selection.kind);
-  const planningOrders: IndividualOrder[] = [];
+  const planningOrders: import("@pizzaos/domain").IndividualOrder[] = [];
   let planningRiders: string[] = [];
   const planningAssignments:Record<string,string> = {};
   if (optimized) {
@@ -57,7 +57,7 @@ export async function readAvailability(
       SELECT id FROM ordering_entity_order_index WHERE store_id=$1 AND status <> 'cancelled' AND payment <> 'failed'
         AND (status <> 'completed' OR slot_starts_at >= $2)
     )`,[storeId,new Date(at-2*86400000).toISOString()],"planning-orders");
-    for (const record of current) planningOrders.push(await hydrate(record) as unknown as IndividualOrder);
+    for (const record of current) planningOrders.push(await hydrate(record) as unknown as import("@pizzaos/domain").IndividualOrder);
     const underway = planningOrders.filter(o=>o.status==="out_for_delivery").map(o=>o.id);
     if (underway.length) {
       const assignments=await connection.query<{id:string;rider:string}>(`SELECT id,document->'value'->>'riderId' AS rider FROM ordering_entity_records
