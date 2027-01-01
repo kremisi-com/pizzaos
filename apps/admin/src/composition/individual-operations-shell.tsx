@@ -118,7 +118,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   }, []);
   const [loading, setLoading] = useState(true);
   const loadGeneration = useRef(0);
-  const retryAccess = useRef(false);
+  const retryAccess = useRef(true);
   const lastSelection = useRef<{ actorId: string; storeId: string } | null>(null);
   const [loadError, setLoadError] = useState("");
   const [orderError, setOrderError] = useState("");
@@ -148,7 +148,6 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
   const load = useCallback(async (background = false) => {
     const generation = ++loadGeneration.current;
     const recovering = retryAccess.current ? lastSelection.current : null;
-    retryAccess.current = false;
     if (!background) setLoading(true);
     try {
       const current = await api.session();
@@ -156,6 +155,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
         ? (await api.stores()).filter(item => current.superadmin || current.storeIds.includes(item.id))
         : [];
       if (!mounted.current || generation !== loadGeneration.current) return;
+      retryAccess.current = false;
       setLoadError("");
       setSession(current);
       setStores(available);
@@ -182,7 +182,7 @@ function OperationalShell({ riderHref, orderingDomain, requireSuperadminStore = 
     }
   }, [api, refresh, requestedStoreId, requireSuperadminStore, manualCreation, explicitIntegration, closeAccess]);
   useEffect(() => { void load(); }, [load]);
-  // An access failure also removes the store subscription and its online listener.
+  // The store listener is absent before the first successful read and after access failures.
   useEffect(() => {
     const recover = () => { if (retryAccess.current) void load(); };
     window.addEventListener("online", recover);

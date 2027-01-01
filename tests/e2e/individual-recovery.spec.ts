@@ -250,7 +250,11 @@ test("due checkout già aperti sullo stesso carrello avviano un solo ordine in c
     await confirm(page).click();
     await expect.poll(() => sends).toBe(1);
     await confirm(other).click();
-    await expect(other.getByRole("button", { name: "Recupera tentativo ordine" })).toBeVisible();
+    const recover = other.getByRole("button", { name: "Recupera tentativo ordine" });
+    await expect(recover).toBeVisible();
+    await recover.click();
+    await expect(other.getByText(/Un pagamento è ancora in verifica/).first()).toBeVisible();
+    expect(sends).toBe(1);
   } finally { release(); }
   await expect(page.getByRole("heading", { name: "Ordine inviato" })).toBeVisible();
   expect(sends).toBe(1);

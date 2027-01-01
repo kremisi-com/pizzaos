@@ -12,8 +12,8 @@ import { useStoreClientTheme, useCustomerContact } from "../../identity";
 import { formatOrderWindow, productType } from "@pizzaos/domain";
 import type { CartPriceView, CustomerContactApi, FoodPreferencesApi, IndividualApi, IndividualAvailability, IndividualCart, IndividualCheckout, IndividualLine, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi, MenuTelemetryApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CartContextChangedError, copyIndividualCart, readIndividualDraft, writeIndividualDraft } from "../draft";
-import { createCheckoutAttempt, readCheckoutAttempt, removeCheckoutAttempt, withCheckoutLock, writeCheckoutAttempt, type IndividualCheckoutAttempt } from "../checkout-attempt";
+import { acknowledgeIndividualDraft, CartContextChangedError, copyIndividualCart, readIndividualDraft, writeIndividualDraft } from "../draft";
+import { createCheckoutAttempt, readCheckoutAttempt, removeCheckoutAttempt, withCheckoutLock, writeCheckoutAttempt, type IndividualCheckoutAttempt, type RetainCheckoutLock } from "../checkout-attempt";
 import { orderingValueSnapshot } from "../ordering-value";
 import { IndividualStripeFields, confirmScopedCardPayment, type ConfirmIndividualPayment } from "./individual-stripe-fields";
 import { IndividualAdditions } from "./individual-additions";
@@ -185,7 +185,7 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
   const confirmationRef = useRef<HTMLElement>(null);
   const attemptRef = useRef<IndividualCheckoutAttempt | null>(attempt);
   const unsavedAttempt = useRef(false);
-  const fallbackLock = useRef<{ key: string; release: () => void } | null>(null);
+  const checkoutLock = useRef<{ key: string; release: () => void } | null>(null);
   const unsavedCart = useRef(false);
   const cartRef = useRef<IndividualCart>(initialData?.cart ?? EMPTY_CART);
   const priceCommand = useRef(false);
@@ -204,10 +204,14 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
   const [pollError, setPollError] = useState("");
   const pendingOrderRead = useRef<number | null>(null);
   const screenMounted = useRef(true);
-  const retireScreen = useCallback(() => {
-    fallbackLock.current?.release(); fallbackLock.current = null;
-    screenMounted.current = false; quoteRequest.current++; loadRequest.current++; ordersRequest.current++; priceRequest.current++;
+  const releaseCheckoutLock = useCallback(() => {
+    unsavedAttempt.current = false;
+    checkoutLock.current?.release(); checkoutLock.current = null;
   }, []);
+  const retireScreen = useCallback(() => {
+    releaseCheckoutLock();
+    screenMounted.current = false; quoteRequest.current++; loadRequest.current++; ordersRequest.current++; priceRequest.current++;
+  }, [releaseCheckoutLock]);
   useEffect(() => {
     screenMounted.current = true;
     return retireScreen;
@@ -420,6 +424,7 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
     cartRef.current = next; quoteRequest.current++; setCart(next); setQuote(null);
     if (sending.current) quoteQueued.current = true;
     setNotice(unsavedCart.current ? "Il browser non consente il salvataggio locale: mantieni aperta questa pagina fino all'invio." : "");
+    return !unsavedCart.current;
   }
   function add(line: IndividualLine) {
     const current = cartRef.current;
@@ -531,29 +536,43 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
       return !!stored && orderingValueSnapshot(copyIndividualCart(stored)) === orderingValueSnapshot(copyIndividualCart(candidate));
     } catch { return null; } // Browser storage can be denied.
   }
-  function updateMarker<T>(submitted: IndividualCheckoutAttempt, change: () => T, ifBusy?: () => void) {
-    return fallbackLock.current?.key === submitted.key ? change() : withCheckoutLock(change, ifBusy);
+  function updateMarker<T>(submitted: IndividualCheckoutAttempt, change: (retain?: RetainCheckoutLock) => T, ifBusy?: () => void) {
+    return checkoutLock.current?.key === submitted.key ? change() : withCheckoutLock(change, ifBusy);
+  }
+  function keepForPost(key: string, retain?: RetainCheckoutLock) {
+    retain?.(new Promise<void>(release => { checkoutLock.current = { key, release }; }));
+  }
+  function showPendingAttempt() {
+    let pending: IndividualCheckoutAttempt | null = null;
+    try { pending = readCheckoutAttempt(localStorage); } catch { /* In-memory checkout. */ }
+    if (pending) { attemptRef.current = pending; setAttempt(pending); }
+    return pending;
   }
   function ownsAttempt(submitted: IndividualCheckoutAttempt) {
     if (!screenMounted.current || attemptRef.current?.key !== submitted.key) return false;
     try {
       const stored = readCheckoutAttempt(localStorage);
       if (stored ? stored.key === submitted.key && stored.actorId === submitted.actorId : unsavedAttempt.current) return true;
+      releaseCheckoutLock();
       attemptRef.current = stored; setAttempt(stored);
       return false;
-    } catch { return true; }
+    } catch { return unsavedAttempt.current; }
   }
   function rememberAttempt(next: IndividualCheckoutAttempt) {
     if (!screenMounted.current) return;
     attemptRef.current = next; setAttempt(next);
-    try { writeCheckoutAttempt(localStorage, next); unsavedAttempt.current = false; }
-    catch { unsavedAttempt.current = true; setNotice("Il browser non consente il salvataggio del tentativo: mantieni aperta questa pagina e recuperalo qui."); }
+    try { writeCheckoutAttempt(localStorage, next); releaseCheckoutLock(); }
+    catch {
+      // Failing to append an order ID does not erase the previously persisted key.
+      if (!next.orderId) unsavedAttempt.current = true;
+      setNotice("Il browser non consente il salvataggio del tentativo: mantieni aperta questa pagina e recuperalo qui.");
+    }
   }
   function forgetAttempt(submitted: IndividualCheckoutAttempt) {
     if (!ownsAttempt(submitted)) return;
     attemptRef.current = null; setAttempt(null);
     try { removeCheckoutAttempt(localStorage); } catch { /* The completed attempt is also cleared in memory. */ }
-    fallbackLock.current?.release(); fallbackLock.current = null;
+    releaseCheckoutLock();
   }
   function clearSubmittedCart(order: IndividualOrder, submitted: IndividualCheckoutAttempt | null) {
     if (!submitted || !ownsAttempt(submitted) || submitted.actorId !== orderActor.current ||
@@ -562,7 +581,11 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
       if (order.submittedAt && order.status !== "cancelled") { setConfirmationOrder(order); setConfirmationStoreId(order.storeId); setConfirmation(order.id); }
       setResumeOrderId(null);
       if (submitted.input && orderingValueSnapshot(copyIndividualCart(cartRef.current)) === orderingValueSnapshot(submitted.input.cart)) {
-        changeCart({ ...cartRef.current, lines: [], notes: "", deliveryInstructions: undefined, benefits: undefined }, draftMatches(submitted.input.cart) === true);
+        const persist = draftMatches(submitted.input.cart) === true;
+        const saved = changeCart({ ...cartRef.current, lines: [], notes: "", deliveryInstructions: undefined, benefits: undefined }, persist);
+        if (persist && saved === false && currentCart()) {
+          try { acknowledgeIndividualDraft(localStorage, submitted.input.cart); } catch { /* Storage may also deny removal. */ }
+        }
       }
       forgetAttempt(submitted);
     } else if (order.payment === "failed") forgetAttempt(submitted);
@@ -595,22 +618,14 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
       let submission: Promise<void> | undefined;
       await withCheckoutLock(retain => {
         if (!current() || attemptRef.current) return;
-        let pending: IndividualCheckoutAttempt | null = null;
-        try { pending = readCheckoutAttempt(localStorage); } catch { /* In-memory checkout. */ }
-        if (pending) {
-          attemptRef.current = pending; setAttempt(pending);
-          return;
-        }
+        if (showPendingAttempt()) return;
         if (!unsavedCart.current && draftMatches(candidate) === false) { setError(changedDraftMessage); return; }
         const input: IndividualCheckout = { cart: candidate, fingerprint: next.fingerprint, phone, method, ...(wallet ? { wallet } : {}), ...(simulation ? { simulation } : {}), idempotencyKey: crypto.randomUUID() };
         const submitted = createCheckoutAttempt(actorId, input);
         rememberAttempt(submitted);
-        // Without a persisted marker the lock itself is the only signal visible to another tab.
-        if (unsavedAttempt.current && retain) {
-          retain(new Promise<void>(release => { fallbackLock.current = { key: submitted.key, release }; }));
-        }
+        keepForPost(submitted.key, retain);
         submission = submitAttempt(submitted, true);
-      }, () => { if (current()) setError(errorText({ code: "payment_unresolved" })); });
+      }, () => { if (current() && !showPendingAttempt()) setError(errorText({ code: "payment_unresolved" })); });
       await submission;
     } catch (failure) {
       if (request === quoteRequest.current) {
@@ -633,18 +648,21 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
     if (!submitted.input || submitted.actorId !== session?.actor?.id || busy) return;
     const input = submitted.input;
     const submittedStore = input.cart.storeId;
-    setBusy(true); setError(""); setOutsideDeliveryArea(false); setNotice("");
+    setBusy(true); setError(""); setOutsideDeliveryArea(false);
+    if (!unsavedAttempt.current) setNotice("");
     setConfirmingPayment(completePayment && submitted.input.method === "card" && quote?.totalCents !== 0);
     let receivedOrder = false;
     try {
       // Initial submission already runs inside the reservation. A visible retry may be stale.
-      const request = completePayment ? { response: api.checkout(input) } : await updateMarker(submitted, () => {
+      const request = completePayment ? { response: api.checkout(input) } : await updateMarker(submitted, retain => {
         if (orderActor.current !== submitted.actorId || !ownsAttempt(submitted)) return;
+        keepForPost(submitted.key, retain);
         return { response: api.checkout(input) };
       }, () => { if (screenMounted.current) setError(errorText({ code: "payment_unresolved" })); });
       if (!request) { await reloadOrders(); return; }
       const result = await request.response;
       receivedOrder = true;
+      if (!unsavedAttempt.current) releaseCheckoutLock();
       const known = { ...submitted, orderId: result.order.id };
       const active = await updateMarker(submitted, () => {
         const order = result.order;
@@ -701,7 +719,10 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
       if (recovered?.submittedAt && recovered.status !== "cancelled" && recovered.status !== "pending_payment") {
         if (await updateMarker(submitted, () => clearSubmittedCart(recovered, known))) setError("");
       }
-    } finally { setConfirmingPayment(false); setBusy(false); }
+    } finally {
+      if (!unsavedAttempt.current && checkoutLock.current?.key === submitted.key) releaseCheckoutLock();
+      setConfirmingPayment(false); setBusy(false);
+    }
   }
   async function recover(order: IndividualOrder, completePayment: boolean) {
     const current = () => screenMounted.current && (view !== "checkout" ||

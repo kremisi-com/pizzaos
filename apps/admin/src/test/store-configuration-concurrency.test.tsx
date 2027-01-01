@@ -120,6 +120,20 @@ async function confirmAi() {
 }
 
 describe("riconnessione della coda dopo la perdita della sede", () => {
+  it("ricontrolla la sede quando la rete torna prima dell'errore iniziale", async () => {
+    const orders = vi.fn<IndividualApi["orders"]>(async () => []);
+    const { api } = fixture({}, store => store, [], orders);
+    let fail!: (reason: Error) => void;
+    const stores = vi.spyOn(api, "stores").mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    await act(async () => {});
+    expect(stores).toHaveBeenCalledTimes(1);
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    await act(async () => { fail(new TypeError("Connessione interrotta")); });
+    expect(stores).toHaveBeenCalledTimes(2);
+    expect(orders).toHaveBeenCalledWith("roma");
+    await domScreen.findByLabelText("Scorta Farina");
+  });
+
   it.each([401, 403])("nasconde la comanda alla revoca durante il polling (%s)", async status => {
     window.history.replaceState(null, "", "/operazioni/ordini");
     const orders = vi.fn<IndividualApi["orders"]>().mockResolvedValueOnce([{

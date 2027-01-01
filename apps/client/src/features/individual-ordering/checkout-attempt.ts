@@ -3,8 +3,10 @@ import { copyIndividualCart, isIndividualCart, orderStorageKey } from "./draft";
 
 const KEY = "pizzaos.individual-checkout.v1";
 
-/** New submissions never queue. If storage is full, the owner can retain the lock across an uncertain response. */
-export async function withCheckoutLock<T>(change: (retain?: (until: Promise<void>) => void) => T, ifBusy?: () => void): Promise<T | undefined> {
+export type RetainCheckoutLock = (until: Promise<void>) => void;
+
+/** Never queue a submission. Retain the lock for the POST and, without storage, until resolution. */
+export async function withCheckoutLock<T>(change: (retain?: RetainCheckoutLock) => T, ifBusy?: () => void): Promise<T | undefined> {
   const key = orderStorageKey(KEY);
   if (!navigator.locks) return change();
   return new Promise<T | undefined>((resolve, reject) => {

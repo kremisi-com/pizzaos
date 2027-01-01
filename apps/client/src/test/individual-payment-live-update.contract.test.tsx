@@ -494,23 +494,94 @@ describe("checkout in contanti in due schede della stessa origine", () => {
     expect(readCheckoutAttempt(localStorage)).toBeNull();
   });
 
-  async function openWithFullStorage() {
-    let held = false;
-    const request = vi.fn(async (_key: string, _options: LockOptions, claim: (lock: object | null) => Promise<void> | void) => {
-      if (held) return claim(null);
-      held = true;
-      try { await claim({}); } finally { held = false; }
+  function installCheckoutLock() {
+    let held: ReturnType<typeof deferred<void>> | null = null;
+    const request = vi.fn(async (_key: string, options: LockOptions, claim: (lock: object | null) => Promise<void> | void) => {
+      if (held && options.ifAvailable) return claim(null);
+      while (held) await held.promise;
+      const owner = deferred<void>();
+      held = owner;
+      try { await claim({}); } finally { held = null; owner.resolve(); }
     });
     vi.stubGlobal("navigator", Object.create(navigator, { locks: { value: { request } } }));
+    return { request, locked: () => !!held };
+  }
+
+  it("non duplica una POST ancora in volo prima del rifiuto e della successiva riapertura", async () => {
+    installCheckoutLock();
+    const { api, views, buttons, response } = await open(2);
+    let reject!: (error: Error) => void;
+    vi.mocked(api.checkout).mockReturnValueOnce(new Promise((_, failure) => { reject = failure; }));
+    await act(async () => { fireEvent.click(buttons[0]); });
+    const old = vi.mocked(api.checkout).mock.calls[0][0];
+    await act(async () => { fireEvent.click(buttons[1]); });
+    const recover = await domWithin(views[1].container).findByRole("button", { name: "Recupera tentativo ordine" });
+    await act(async () => { fireEvent.click(recover); });
+    await act(async () => { reject(Object.assign(new Error("Sospeso"), { code: "ordering_suspended" })); });
+    expect(readCheckoutAttempt(localStorage)).toBeNull();
+    const first = domWithin(views[0].container);
+    const submit = await first.findByRole("button", { name: "Conferma e invia ordine" });
+    await waitFor(() => expect(submit).toHaveProperty("disabled", false));
+    const success = { order: { ...order("paid"), method: "cash" as const, payment: "cash_due" as const, providerIntentId: null } };
+    vi.mocked(api.checkout).mockResolvedValueOnce(success);
+    await act(async () => { fireEvent.click(submit); });
+    await first.findByRole("heading", { name: "Ordine inviato" });
+    await act(async () => { response.resolve(success); });
+    expect(api.checkout).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(api.checkout).mock.calls[1][0].idempotencyKey).not.toBe(old.idempotencyKey);
+  });
+
+  it.each(["chiusura", "risposta persa"])("consente la ripresa della stessa chiave dopo %s nella scheda iniziale", async end => {
+    const { locked } = installCheckoutLock();
+    const { api, views, buttons, response } = await open(2);
+    let reject!: (error: Error) => void;
+    vi.mocked(api.checkout).mockReturnValueOnce(new Promise((_, failure) => { reject = failure; }));
+    await act(async () => { fireEvent.click(buttons[0]); });
+    const original = vi.mocked(api.checkout).mock.calls[0][0];
+    await act(async () => { fireEvent.click(buttons[1]); });
+    const second = domWithin(views[1].container);
+    const recover = await second.findByRole("button", { name: "Recupera tentativo ordine" });
+    await act(async () => { fireEvent.click(recover); });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(locked()).toBe(true);
+    await act(async () => {
+      if (end === "chiusura") views[0].unmount();
+      else reject(new Error("Risposta persa"));
+    });
+    expect(locked()).toBe(false);
+    await act(async () => { fireEvent.click(recover); });
+    expect(api.checkout).toHaveBeenCalledTimes(2);
+    expect(api.checkout).toHaveBeenLastCalledWith(original);
+    expect(locked()).toBe(true);
+    await act(async () => { response.resolve({ order: { ...order("paid"), method: "cash", payment: "cash_due", providerIntentId: null } }); });
+    await second.findByRole("heading", { name: "Ordine inviato" });
+    expect(locked()).toBe(false);
+  });
+
+  async function openWithFullStorage(all = false) {
+    const locks = installCheckoutLock();
     const checkout = await open(2);
     const storage: Storage = Object.getPrototypeOf(localStorage);
     const save = storage.setItem;
     vi.spyOn(storage, "setItem").mockImplementation(function(this: Storage, key, value) {
-      if (key === "pizzaos.individual-checkout.v1") throw new DOMException("Quota", "QuotaExceededError");
+      if (all || key === "pizzaos.individual-checkout.v1") throw new DOMException("Quota", "QuotaExceededError");
       save.call(this, key, value);
     });
-    return { ...checkout, request, locked: () => held };
+    return { ...checkout, ...locks };
   }
+
+  it("a quota esaurita rimuove la bozza confermata e impedisce il secondo invio", async () => {
+    const { api, views, buttons, response } = await openWithFullStorage(true);
+    await act(async () => { fireEvent.click(buttons[0]); });
+    const first = domWithin(views[0].container);
+    const warning = first.queryByText(/Il browser non consente il salvataggio del tentativo/);
+    await act(async () => { response.resolve({ order: { ...order("paid"), method: "cash", payment: "cash_due", providerIntentId: null } }); });
+    await first.findByRole("heading", { name: "Ordine inviato" });
+    await act(async () => { fireEvent.click(buttons[1]); });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(readIndividualDraft(localStorage)).toBeNull();
+    expect(warning).not.toBeNull();
+  });
 
   it("non accoda né invia una seconda richiesta se il salvataggio del marker supera la quota", async () => {
     const { api, views, buttons, response, request, locked } = await openWithFullStorage();

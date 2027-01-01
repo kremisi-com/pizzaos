@@ -9,7 +9,7 @@
       "changes": [
         {
           "path": "apps/admin/src/composition/individual-operations-shell.tsx",
-          "digest": "2ac60ddf5207e5ad539203fca97ba112eb6e67e95c84d44709e023e62d78d186"
+          "digest": "7662d8d9ada0ad050a983ef1fbe765ba7651569db426d28b777ed8f607d7d56c"
         }
       ]
     },
@@ -21,11 +21,11 @@
       "changes": [
         {
           "path": "apps/client/src/features/individual-ordering/checkout-attempt.ts",
-          "digest": "076b89401ab12d0c52ac281ce77f26a8039cacb9f28133a815ada9d84f21afa9"
+          "digest": "42b3bf5cdccbe581d1ccd94ac2c1c1dc9dbff3cf5ba83aec81807021615cd93e"
         },
         {
           "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
-          "digest": "432dabe86c8993ccdac73bdd0b37fdbcde39ed528d8323365b93c9b4b91bb8fe"
+          "digest": "ec3ca3ea86c3206890d143948bbc81378945d6b267b76a018d0bef8954a39253"
         }
       ]
     }
