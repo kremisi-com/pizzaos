@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IndividualCart } from "@pizzaos/domain";
 import { removeCheckoutAttempt, createCheckoutAttempt, readCheckoutAttempt, writeCheckoutAttempt } from "../features/individual-ordering/checkout-attempt";
-import { acknowledgeIndividualDraft, readIndividualDraft, writeIndividualDraft } from "../features/individual-ordering/draft";
+import { acknowledgeIndividualDraft, copyIndividualDraftCart, readIndividualDraft, writeIndividualDraft } from "../features/individual-ordering/draft";
 
 const key = "pizzaos.individual-cart.v1";
 const created = new Date("2026-11-05T18:00:00.000Z");
@@ -17,6 +17,21 @@ class StorageFake {
 }
 
 describe("individual draft persistence", () => {
+  it("confronta la bozza persistibile senza perdere l'indirizzo della richiesta o ignorare quello nuovo", () => {
+    const storage = new StorageFake();
+    const address = { text: "Via del Pilota 7, Roma", latitude: 41.9, longitude: 12.5 };
+    const delivery: IndividualCart = { ...cart, mode: "delivery", address, deliveryInstructions: "Citofono" };
+    writeIndividualDraft(storage, delivery, created);
+    const expected = copyIndividualDraftCart(delivery, created);
+    expect(expected).not.toHaveProperty("address");
+    expect(readIndividualDraft(storage, created)).toEqual(expected);
+    expect(delivery.address).toEqual(address);
+    const changed = { ...delivery, address: { ...address, text: "Via del Pilota 9, Roma", coordinatesAt: created.getTime() } };
+    writeIndividualDraft(storage, changed, created);
+    expect(readIndividualDraft(storage, created)).toEqual(changed);
+    expect(readIndividualDraft(storage, created)).not.toEqual(expected);
+  });
+
   it("isola carrelli e tentativi Sandbox dopo il cambio di account senza ripiegare sul carrello generale", () => {
     const storage = new StorageFake();
     writeIndividualDraft(storage, cart);

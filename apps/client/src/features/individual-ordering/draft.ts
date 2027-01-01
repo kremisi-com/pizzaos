@@ -109,12 +109,18 @@ function normalizeImportedCartReferences(cart: IndividualCart): IndividualCart {
   })) };
 }
 
+/** The current checkout can use an address that is not eligible for draft storage. */
+export function copyIndividualDraftCart(cart: IndividualCart, now = new Date()): IndividualCart {
+  const copy = copyIndividualCart(cart);
+  if (copy.address && !currentDeliveryCoordinates(copy.address.coordinatesAt, now.getTime())) delete copy.address;
+  return copy;
+}
+
 /** Persist browser-owned composition and the anonymous price capability. */
 export function writeIndividualDraft(storage: Pick<Storage, "setItem"> & Partial<Pick<Storage, "getItem">>, cart: IndividualCart, now = new Date()): void {
   if (storage.getItem?.(orderStorageKey("pizzaos.order-modification.v1"))) throw new CartContextChangedError("È in corso una modifica ordine. Riapri il carrello prima di continuare.");
   if (storage.getItem?.(orderStorageKey(`pizzaos.group-active.${cart.storeId}`)) || storage.getItem?.(orderStorageKey(`pizzaos.cart-transition.${cart.storeId}`))) throw new CartContextChangedError();
-  const draft: IndividualDraft = { version: 1, updatedAt: now.toISOString(), cart: copyIndividualCart(cart) };
-  if (draft.cart.address && !currentDeliveryCoordinates(draft.cart.address.coordinatesAt, now.getTime())) delete draft.cart.address;
+  const draft: IndividualDraft = { version: 1, updatedAt: now.toISOString(), cart: copyIndividualDraftCart(cart, now) };
   const key = draftKey();
   if (!key) throw new CartContextChangedError();
   storage.setItem(key, JSON.stringify(draft));

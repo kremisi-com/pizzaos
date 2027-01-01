@@ -12,7 +12,7 @@ import { useStoreClientTheme, useCustomerContact } from "../../identity";
 import { formatOrderWindow, productType } from "@pizzaos/domain";
 import type { CartPriceView, CustomerContactApi, FoodPreferencesApi, IndividualApi, IndividualAvailability, IndividualCart, IndividualCheckout, IndividualLine, IndividualOrder, IndividualQuote, IndividualSession, IndividualStore, PromotionsApi, OrderPushApi, MenuTelemetryApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { acknowledgeIndividualDraft, CartContextChangedError, copyIndividualCart, readIndividualDraft, writeIndividualDraft } from "../draft";
+import { acknowledgeIndividualDraft, CartContextChangedError, copyIndividualCart, copyIndividualDraftCart, readIndividualDraft, writeIndividualDraft } from "../draft";
 import { createCheckoutAttempt, readCheckoutAttempt, removeCheckoutAttempt, withCheckoutLock, writeCheckoutAttempt, type IndividualCheckoutAttempt, type RetainCheckoutLock } from "../checkout-attempt";
 import { orderingValueSnapshot } from "../ordering-value";
 import { IndividualStripeFields, confirmScopedCardPayment, type ConfirmIndividualPayment } from "./individual-stripe-fields";
@@ -533,7 +533,7 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
   function draftMatches(candidate: IndividualCart) {
     try {
       const stored = readIndividualDraft(localStorage);
-      return !!stored && orderingValueSnapshot(copyIndividualCart(stored)) === orderingValueSnapshot(copyIndividualCart(candidate));
+      return !!stored && orderingValueSnapshot(copyIndividualCart(stored)) === orderingValueSnapshot(copyIndividualDraftCart(candidate));
     } catch { return null; } // Browser storage can be denied.
   }
   function updateMarker<T>(submitted: IndividualCheckoutAttempt, change: (retain?: RetainCheckoutLock) => T, ifBusy?: () => void) {
@@ -584,7 +584,7 @@ function OrderingSession({ expire, readOrderSession, orderPoll = 0, view = "all"
         const persist = draftMatches(submitted.input.cart) === true;
         const saved = changeCart({ ...cartRef.current, lines: [], notes: "", deliveryInstructions: undefined, benefits: undefined }, persist);
         if (persist && saved === false && currentCart()) {
-          try { acknowledgeIndividualDraft(localStorage, submitted.input.cart); } catch { /* Storage may also deny removal. */ }
+          try { acknowledgeIndividualDraft(localStorage, copyIndividualDraftCart(submitted.input.cart)); } catch { /* Storage may also deny removal. */ }
         }
       }
       forgetAttempt(submitted);
