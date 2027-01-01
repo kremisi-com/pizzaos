@@ -16,7 +16,8 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { hasDeliveryPoint, IndividualStripeFields, type ConfirmIndividualPayment } from "../../individual-ordering";
 import { appendMenuLine, MealCompositionDetails, MenuLineDetails, MenuLineEditor, OperationalMenu, useMenuPreferences, OrderingCover, OrderingMenuHeader, MenuCartEntry } from "../../menu";
-import { CartPriceTimer, CartPrices, CartProductRow, cartLineUnitPrice, cartPresentationStyles, OrderActionDock, useCartPriceExpiry } from "../../cart";
+import { CartPriceTimer, CartPrices, CartProductRow, cartLineUnitPrice, cartPresentationStyles, OrderActionDock, useCartPriceExpiry, useVisibleCartRefresh } from "../../cart";
+import { publicGroupCatalog, useGroupRead } from "../use-group-read";
 import { GroupCheckout } from "./group-checkout";
 import { inspectGroupCart, type GroupCartIssue } from "../group-cart-readiness";
 import { OrderConfirmation } from "../../order-confirmation";
@@ -31,21 +32,6 @@ const confirmedTerms = (value: GroupQuote) => JSON.stringify([value.quote.subtot
   value.remainingCents ?? value.quote.totalCents, value.quote.cashAllowed]);
 const money = (cents: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(cents / 100);
 const initialFulfillment: GroupFulfillment = { mode: "pickup", slotId: null, notes: "" };
-const terms = (store: IndividualStore) => JSON.stringify({ menu: store.menu, products: store.products, ingredients: store.ingredients,
-  slots: store.slots, deliveryBands: store.deliveryBands, acceptingOrders: store.acceptingOrders });
-function publicGroupCatalog(store: IndividualStore): IndividualStore {
-  const hidden = new Set(store.products.filter(product => product.goldenOnly).map(product => product.id));
-  if (!hidden.size) return store;
-  return {
-    ...store,
-    products: store.products.filter(product => !hidden.has(product.id)).map(product => ({ ...product,
-      ...(product.pairingProductIds ? { pairingProductIds: product.pairingProductIds.filter(id => !hidden.has(id)) } : {})
-    })),
-    ...(store.menu ? { menu: { ...store.menu, sections: store.menu.sections.map(section => ({
-      ...section, productIds: section.productIds.filter(id => !hidden.has(id))
-    })).filter(section => section.productIds.length > 0) } } : {})
-  };
-}
 function paymentLabel(payment: GroupSharePayment) {
   if (payment.simulatedCard && payment.status === "paid") return "Pagamento simulato";
   if (payment.simulatedCard && payment.status === "refunded") return "Rimborso simulato";
@@ -246,7 +232,6 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
   const [error, setError] = useState("");
   const [errorRecovery, setErrorRecovery] = useState<"cart" | "retry" | null>(null);
   const [outsideDeliveryArea, setOutsideDeliveryArea] = useState(false);
-  const [connection, setConnection] = useState("");
   const [inviteCopied, setInviteCopied] = useState(false);
   const [cardReady, setCardReady] = useState(false);
   const [name, setName] = useState("");
@@ -330,66 +315,21 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       fulfillmentRef.current = details; setFulfillment(details);
     }
   }, [invalidateQuote, onGroupEnded, onSnapshot]);
-  const refreshRequest = useRef(0);
-  const refreshQueued = useRef(false);
-  const cancelRefresh = useCallback(() => { refreshRequest.current++; }, []);
-  const refresh = useCallback(async () => {
-    if (!identityMounted.current || !activeId || activeId !== activeIdRef.current) return;
-    const request = ++refreshRequest.current;
-    const knownStoreId = groupRef.current?.storeId;
-    const loadCatalog = individualApi.publicCatalog ?? individualApi.catalog;
-    const catalogRequest = knownStoreId ? loadCatalog(knownStoreId) : null;
-    void catalogRequest?.catch(() => { /* Preserve early failures for the owning await below. */ });
-    const next = await api.read(activeId, inviteToken);
-    if (request !== refreshRequest.current || activeId !== activeIdRef.current) return;
-    const previous = groupRef.current;
-    if (previous?.exitStatus && next.role === "visitor" && !next.participantId) {
-      onGroupEnded?.(previous); setLeftGroup(true); return;
-    }
-    if (previous && next.status === "cancelled" && previous.status !== "cancelled") onGroupEnded?.(next);
-    applyGroup(next);
-    const catalog = publicGroupCatalog(await (knownStoreId === next.storeId && catalogRequest ? catalogRequest : loadCatalog(next.storeId)));
-    if (request !== refreshRequest.current || groupRef.current?.id !== next.id) return;
-    if (storeRef.current && terms(storeRef.current) !== terms(catalog)) invalidateQuote();
-    storeRef.current = catalog; setStore(catalog);
-  }, [activeId, api, individualApi, inviteToken, applyGroup, invalidateQuote, onGroupEnded]);
-  const refreshPrices = useCallback(() => {
-    if (busyRef.current) { refreshQueued.current = true; return; }
-    void refresh().catch(() => setConnection("Non è stato possibile aggiornare i prezzi del gruppo."));
-  }, [refresh]);
-  const hasUnpaidLines = Boolean(group?.participants.some(person => person.lines.length && !lockedPayment(person.payment)));
-  const hasPriceGuarantee = hasUnpaidLines && Boolean(group?.prices?.expiresAt || group?.prices?.reviewRequired);
-  const priceExpired = useCartPriceExpiry(hasPriceGuarantee ? group?.prices?.expiresAt : null, refreshPrices);
-  const pricesBlocked = hasUnpaidLines && Boolean(group?.prices?.reviewRequired || priceExpired);
-  useEffect(() => {
-    if (!hasPriceGuarantee) return;
-    const refreshVisible = () => { if (!document.hidden) refreshPrices(); };
-    window.addEventListener("focus", refreshVisible);
-    document.addEventListener("visibilitychange", refreshVisible);
-    return () => { window.removeEventListener("focus", refreshVisible); document.removeEventListener("visibilitychange", refreshVisible); };
-  }, [hasPriceGuarantee, refreshPrices]);
-
   useEffect(() => {
     identityMounted.current = true;
     setTargetId(new URLSearchParams(window.location.search).get("partecipante"));
     void loadIdentity();
     return () => { identityMounted.current = false; };
   }, [loadIdentity]);
-  useEffect(() => {
-    if (!activeId) return;
-    let alive = true;
-    let inFlight = false;
-    const poll = async () => {
-      if (!alive || inFlight) return;
-      if (busyRef.current) { refreshQueued.current = true; return; }
-      inFlight = true;
-      try { await refresh(); if (alive) setConnection(""); }
-      catch { if (alive) setConnection("Aggiornamenti interrotti. Riprovo automaticamente."); }
-      finally { inFlight = false; }
-    };
-    void poll();
-    return () => { alive = false; cancelRefresh(); };
-  }, [activeId, refreshVersion, refresh, cancelRefresh]);
+  const { connection, setConnection, refresh, refreshPrices, cancelRefresh, flushRefresh } = useGroupRead({
+    activeId, api, individualApi, inviteToken, refreshVersion, activeIdRef, identityMounted, busyRef,
+    groupRef, storeRef, applyGroup, invalidateQuote, onGroupEnded, setLeftGroup, setStore
+  });
+  const hasUnpaidLines = Boolean(group?.participants.some(person => person.lines.length && !lockedPayment(person.payment)));
+  const hasPriceGuarantee = hasUnpaidLines && Boolean(group?.prices?.expiresAt || group?.prices?.reviewRequired);
+  const priceExpired = useCartPriceExpiry(hasPriceGuarantee ? group?.prices?.expiresAt : null, refreshPrices);
+  const pricesBlocked = hasUnpaidLines && Boolean(group?.prices?.reviewRequired || priceExpired);
+  useVisibleCartRefresh(hasPriceGuarantee, refreshPrices);
 
   async function run(work: () => Promise<void>) {
     if (busyRef.current || !contextReadyRef.current) return;
@@ -407,10 +347,7 @@ export function PersistentGroupScreen({ api, individualApi, contactApi, promotio
       if (quoteQueued.current && identityMounted.current) {
         quoteQueued.current = false; setQuoteRetry(value => value + 1);
       }
-      if (refreshQueued.current && identityMounted.current) {
-        refreshQueued.current = false;
-        void refresh().catch(() => setConnection("Aggiornamenti interrotti. Riprovo automaticamente."));
-      }
+      flushRefresh();
     }
   }
   async function runSharePayment(phase: "pay" | "changed" | "recover", work: () => Promise<void>) {

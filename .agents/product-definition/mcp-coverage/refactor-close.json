@@ -1,0 +1,237 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Composizione client e admin",
+      "reason": "Hook, tipi e disposizione delle righe restano interni alle schermate. Le azioni già disponibili nei registri conservano gli stessi permessi e dati.",
+      "coverage": "deferred",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-box-group.tsx",
+          "digest": "4db1ea3d5db993508c38a1172f051c776b0f5a584780866451c94e529bd5252e"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-editor-props.ts",
+          "digest": "fb39e4e12b27ac2d44ba14e4079b9f214b6f0979d3b6f6bb927c47251d7c683d"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-meal-fields.tsx",
+          "digest": "5878e94389393b955e9382ba340f30ccde8e7eba861f445795b4ffb5851078c1"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-pizza-panels.tsx",
+          "digest": "ff49479c15853d241ce451209539d4895e46091fd3de2bcf2dd5abec49383693"
+        },
+        {
+          "path": "apps/admin/src/features/catalog/components/menu-sandwich-panel.tsx",
+          "digest": "d26e03a563da9c1ae7a5d8f87c1fb79daa1899e115ee5f928009f20c7baf58a0"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/individual-operations.module.css",
+          "digest": "610c19e0dda92e343db9b30ab0e0b7b371ad9f3b33ecfc4a776518bd6c419932"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/ingredient-removal-dialog.tsx",
+          "digest": "2e4c4c497f8d4a58a0b44b409d4fffbe0d1b68c12070e431061195b6a22610a4"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/store-configuration.tsx",
+          "digest": "99929a02025a437ff295ea0c257aa8900a920c6fea1d963157f805516040b919"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/store-logo-crop-editor.tsx",
+          "digest": "84dd960729024e3de073113e9e22a98c1b7c21240e11cf488e9a7cd3f9f3d6b4"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/use-modal-dialog.ts",
+          "digest": "418d18ac3ae82873d2e0f2eaf84bb58b5f1b9f3608ccd2f4ecffd11ebcc0a6f4"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/components/weekly-order-calendar.tsx",
+          "digest": "9208f2b333645ef2116019a5244f0356ef0f3c9f43fa21b118517f6618a5ab0d"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/service-calendar.ts",
+          "digest": "df72ce729fe66fcb8b51b753d82f6ab4385b6338a9b11932f26728737a07f8e4"
+        },
+        {
+          "path": "apps/admin/src/features/individual-ordering/use-store-autosave.ts",
+          "digest": "125b6b7058901859b9df86c42e153ebf5f797d2cb2e20efc36216656222108e2"
+        },
+        {
+          "path": "apps/client/src/composition/api/local-client-api.ts",
+          "digest": "306d733c7830c64506d920cc6b6b66f4a7b15117bad9742188bce19b10b01db7"
+        },
+        {
+          "path": "apps/client/src/composition/shared-cart-bootstrap.ts",
+          "digest": "7d75e51d9942db90d59ce0e51e36373f59e41c5d7c77100179965cd85b90ead3"
+        },
+        {
+          "path": "apps/client/src/features/cart/components/cart-prices.tsx",
+          "digest": "16f8c23d53188bf4fa1aea970b1bdb5a7a1571c98745b181691a7fec8207bbf2"
+        },
+        {
+          "path": "apps/client/src/features/cart/index.ts",
+          "digest": "00ebc5d52bacf9c3cbf14f4eed50700112836adb433a9d0fbfdb2e187de0696b"
+        },
+        {
+          "path": "apps/client/src/features/checkout/components/checkout-screen.tsx",
+          "digest": "91421afb2040015aebec6a14870c090c23e1bbe2550ed5f31006c3b9bb621556"
+        },
+        {
+          "path": "apps/client/src/features/group-order/components/persistent-group-screen.tsx",
+          "digest": "98d310e25b54b4f7d393b89ffc2e581815ccc9b14c9ee07960b397c4dd5565a3"
+        },
+        {
+          "path": "apps/client/src/features/group-order/use-group-read.ts",
+          "digest": "2ed3a8e3a6e347b07d4f84c1321f48b681e41b9b0f6ceee11496e40758e600e7"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "4edd79b2247178f0ec49e11a9a4effd6e7daa5ff8d9286a9f5f8162dd37d7d66"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/ordering-errors.ts",
+          "digest": "5a9e341fa28041bc63258f4f3d7fab20fb7e3a1aad83661bcc68bfdbff1c23de"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/use-individual-prices.ts",
+          "digest": "9d1df940ab4d078731458442d5c44dac70c558d4d68be106e60fa45d28d78b08"
+        },
+        {
+          "path": "apps/client/src/features/store-promotions/store-promotions-screen.tsx",
+          "digest": "604debfd605b54959d369f3e72faac2c234585df5de1a1322814947c4e176e50"
+        }
+      ]
+    },
+    {
+      "feature": "Ordinazione, gruppi e persistenza",
+      "reason": "Separazione delle operazioni interne al servizio. I registri operatore e cliente continuano a usare gli stessi contratti. Nessuna nuova azione da esporre.",
+      "coverage": "deferred",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/control.ts",
+          "digest": "a888313357d8b7a1f8633e7762fc600456b4ce5cfbd4586ed804a18f4a11203b"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/conversion.ts",
+          "digest": "913842c4194a470cc2010413b660252d94e3cb48468fa631cbecad6185764fb3"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/document-fields.ts",
+          "digest": "e6ea61d2ed32dd454b34b16172138ec8b6dc15327bc24769f7230f4e9a7986a9"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "1131eb13abd3f5aca0177b744243c9cd62f8bc71f4dfeff4d3019c23a628b239"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/queue-state.ts",
+          "digest": "ae9b93606db5a6fb586ce40a743814f7ab1156ff6270defc9c0b10dc513b2ba4"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/record-reader.ts",
+          "digest": "427962d40d82254557ec7400206ce4aa798265b8eaa7a1f0373d820b8349916c"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "704107f65f34de05c38453b412f9d862e93b0a7d35dbebdbcaa2534fe26553ab"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/store-read.ts",
+          "digest": "b71ea16151cb4e527abc543ce12db0a16beeb7e4f092043b6f4e3cf90e95317d"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/write-plan.ts",
+          "digest": "6f30cf714e36d4ecac987939453467d977bf3e962887d09d75779ce1edeaf8d4"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-participants.ts",
+          "digest": "24d7d6c2a981e6ee038427faa38fb565af115e00585e5b8044bec8b093d23229"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-selection.ts",
+          "digest": "5fb48b569462696ecf935970a64cb752db5db3ff0a35cd30a6c4df7034a5ca52"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-service.ts",
+          "digest": "56bec66fea4c5852d59b1820ceace82be3d9316205be8da1f833a855c41e9164"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-validation.ts",
+          "digest": "8968e27c330470e6cfd52f90ebf8204318c206d37716209572391a72a2eaeb05"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "31d0f9bf366600823c8e0a556a4e7ba636b2a475a038dad8ed7fc758901cc938"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-catalog.ts",
+          "digest": "a8e24358a64f98a79de5c550f1588230410bd3d43faaac6be1416e723d13eb26"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-http-input.ts",
+          "digest": "4de77a4e6b351c28d777c3f793cb65ba0239cb9cefc7d9e877c4a01dcb4c2210"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-input.ts",
+          "digest": "4c2465e3fff412e2416a8e10b0f860f3cceb3c99640c13e49b9544159e1a7ced"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-payments.ts",
+          "digest": "a985bccd2931310c068d5aede209e50e3fc04ae3fbb9636599a3b1f89f85b38a"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-quote.ts",
+          "digest": "90d822c7dd83eaa35836c0d949a5073ebed9555192bd25d5e5d906d5bfdb0029"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "7aabe78afefb7f0680b5e45e9712d7f64a02f2cade8a9b680a7ede1f2379e8b6"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-state.ts",
+          "digest": "cd4a822cfa30dd91a0684a21d10a570d1f99ab944772c696910bec1a77362dd5"
+        },
+        {
+          "path": "services/checkout-api/src/pizza-catalog.ts",
+          "digest": "c80f761f3030e1eee5336d80e02603bc41fdf4b84bb0430c40fc5c6572e1b56d"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "4cfff2a022ebf62b0b7ac2d0a9ffd732f79cd605b6a2843572560bd5e292954f"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/http.ts",
+          "digest": "4374411d72ba45d93ad0e3de23f9c9cf6c7f7458bbbc076efaab6f08a6846df1"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/index.ts",
+          "digest": "0ef6a97b3183758645938caf5ec2923ec33be0810f836ec4cb79755f0e72872f"
+        },
+        {
+          "path": "services/checkout-api/src/stripe-webhooks.ts",
+          "digest": "e5f75902a07dac459a5490c2ca87861f14d218d9e4b7b94be56c9ac38aa258af"
+        }
+      ]
+    },
+    {
+      "feature": "Tipi condivisi e supporto test",
+      "reason": "Riutilizzo del tipo di attivazione esistente senza variazioni di schema o nuove azioni MCP.",
+      "coverage": "deferred",
+      "tools": [],
+      "changes": [
+        {
+          "path": "packages/domain/src/store-promotions.ts",
+          "digest": "c254126803413eb880141c3526f0a99af572d931e3f2fe61a66eb9686dfde73d"
+        },
+        {
+          "path": "packages/testing/package.json",
+          "digest": "18c105d5cfc4d5060ab8c1631cd7dbebe30569dc764efc82bc13746f0d7d7710"
+        }
+      ]
+    }
+  ]
+}

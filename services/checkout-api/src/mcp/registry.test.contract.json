@@ -12,7 +12,7 @@
     "packages/domain/src/pilot-analytics.ts": "e84eec69532f843b6b30b00962cabf9c894b348076361d66268a635ef1224b1a",
     "packages/domain/src/site-cms.ts": "ca708db5fb189462101803482a89f20d031ab380b8f8882022713546e45a3010",
     "packages/domain/src/store-logo.ts": "04187bea49df5d4df80be09dec52b7af796fefa5c6b93855f219a454af89d443",
-    "packages/domain/src/store-promotions.ts": "2c48d29b5907dfeb28b1e1d462f49f4bd994175310abc63ce35a420aa8fa8aa8",
+    "packages/domain/src/store-promotions.ts": "c254126803413eb880141c3526f0a99af572d931e3f2fe61a66eb9686dfde73d",
     "services/checkout-api/src/delivery/delivery-service.ts": "970feb82fcff2344452bc709b0e7fc1201ef789923c4cf018db970c8561ba409",
     "services/checkout-api/src/menu-http.ts": "d9fced259dceaaa299c5902b07c2c6b67836b5977452a72492f6dca26485c242",
     "services/checkout-api/src/ordering-contract.ts": "206f7f74702af367dcceaaa9f76c679a097691135639773b6031a7f3f8f46ef3"

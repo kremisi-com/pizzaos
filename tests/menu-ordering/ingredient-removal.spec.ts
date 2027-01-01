@@ -32,7 +32,7 @@ test("elimina un ingrediente da pubblicato e bozze senza ripristinarlo ai salvat
   const published = await context.request.post(`${adminOrigin}${storePath}/menu-admin/publish`, { headers, data: { revision: (await readMenu()).revision, draftId: "removal-published" } });
   expect(published.ok(), await published.text()).toBe(true);
   await page.goto(`${adminOrigin}/operazioni/magazzino`);
-  const ingredientRow = page.getByLabel("Scorta Pomodoro", { exact: true }).locator("xpath=../..");
+  const ingredientRow = page.getByLabel("Scorta Pomodoro", { exact: true }).locator("xpath=ancestor::div[button][1]");
   const before = await readStore(); const beforeMenu = await readMenu();
   await ingredientRow.getByRole("button", { name: "Rimuovi ingrediente", exact: true }).click();
   let dialog = page.getByRole("dialog", { name: "Elimina ingrediente", exact: true });

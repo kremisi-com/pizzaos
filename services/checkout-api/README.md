@@ -95,3 +95,5 @@ The runtime activates the recurring order calendar for existing stores on first 
 ### Conti Connect per addebiti diretti di prova
 
 [Ambienti, rilascio e collaudo](environment.md#conti-connect-per-addebiti-diretti-di-prova)
+
+Nel servizio ordini, `ordering-service.ts` coordina le operazioni. I moduli `ordering-input`, `ordering-state`, `ordering-catalog`, `ordering-quote` e `ordering-payments` isolano rispettivamente validazione, stato e riserve, proiezioni, preventivi e pagamenti. Il trasporto usa `ordering-http-input` per gli schemi e `stripe-webhooks` per verifica e smistamento degli eventi.

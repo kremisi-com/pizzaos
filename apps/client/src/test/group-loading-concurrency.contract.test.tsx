@@ -21,8 +21,9 @@ function snapshot(id: string, name: string): GroupSnapshot {
 }
 function deferred<Value>() {
   let resolve!: (value: Value) => void;
-  const promise = new Promise<Value>(done => { resolve = done; });
-  return { promise, resolve };
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<Value>((done, fail) => { resolve = done; reject = fail; });
+  return { promise, resolve, reject };
 }
 const unexpected = async (): Promise<never> => { throw new Error("Operazione non prevista dal test di concorrenza"); };
 function ports(initial: GroupSnapshot) {
@@ -111,6 +112,41 @@ describe("carrello condiviso: invalidazioni e letture concorrenti", () => {
     expect(domScreen.getByLabelText("Note per Pizza di Cliente B")).toBeTruthy();
     expect(domScreen.queryByLabelText("Note per Pizza di Cliente A")).toBeNull();
     expect(api.replaceLines).not.toHaveBeenCalled();
+  });
+
+  it("una lettura tardiva del catalogo non sostituisce la versione ricevuta dopo l'invalidazione", async () => {
+    const initial = snapshot("A", "Alice");
+    const { api, individualApi } = ports(initial);
+    const pending = deferred<IndividualStore>();
+    individualApi.catalog.mockReturnValueOnce(pending.promise);
+    const props = { api, individualApi, groupId: "A", initialGroup: initial };
+    const screen = renderDom(<PersistentGroupScreen {...props} view="cart" />);
+    await domWaitFor(() => expect(individualApi.catalog).toHaveBeenCalledTimes(1));
+    screen.rerender(<PersistentGroupScreen {...props} view="cart" refreshVersion={1} />);
+    expect(await domScreen.findByLabelText("Note per Pizza di Alice")).toHaveProperty("value", "Ben cotta");
+    await act(async () => {
+      pending.resolve({ ...store, products: [{ ...store.products[0]!, name: "Pizza precedente" }] });
+    });
+    expect(domScreen.getByLabelText("Note per Pizza di Alice")).toHaveProperty("value", "Ben cotta");
+    expect(api.replaceLines).not.toHaveBeenCalled();
+  });
+
+  it("ignora il guasto di una lettura superata al ritorno sulla scheda e segnala quello corrente", async () => {
+    const initial = snapshot("A", "Alice");
+    initial.prices = { revision: "r", expiresAt: null, reviewRequired: true, canExtend: false, changes: [] };
+    const { api, individualApi } = ports(initial);
+    renderDom(<PersistentGroupScreen api={api} individualApi={individualApi} groupId="A" initialGroup={initial} view="cart" />);
+    await domScreen.findByLabelText("Note per Pizza di Alice");
+    const old = deferred<GroupSnapshot>();
+    api.read.mockReturnValueOnce(old.promise);
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    await act(async () => { old.reject(new Error("offline")); });
+    const warning = /Non è stato possibile aggiornare i prezzi del gruppo/;
+    expect(domScreen.queryByText(warning)).toBeNull();
+    api.read.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(domScreen.getByText(warning)).toBeTruthy();
   });
 
   it("attende il preventivo carta con CTA generica disabilitata e distingue il successivo zero autorevole", async () => {

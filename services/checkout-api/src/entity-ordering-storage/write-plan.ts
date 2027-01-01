@@ -12,8 +12,8 @@ import { observeDuration, stringifyOrderingValue } from "./diagnostics";
 import type { OrderingResource } from "./resources";
 import { emailQueueId, recipientHash, projectEmail, projectGroup, projectMovement, projectOrder, projectPush, projectSubscription } from "./projections";
 
-const object = (value: unknown): JsonDocument => value !== null && typeof value === "object" && !Array.isArray(value) ? value as JsonDocument : {};
-const array = (value: unknown): JsonDocument[] => Array.isArray(value) ? value.map(object) : [];
+import { array, object } from "./document-fields";
+
 const equal = (left: unknown, right: unknown) => canonicalEntityDocument({ value: left ?? null }) === canonicalEntityDocument({ value: right ?? null });
 const ignored = (entity: SnapshotEntity) => key(entity.ref) === key(layoutRef) || sourcePath(entity).length === 1 || entity.ref.namespace === "ordering-operationalEmails-revisions";
 function encode(state: OrderingState) { return new Map(encodeCanonicalSnapshot({ ...state }).filter(entity => !ignored(entity)).map(entity => [key(entity.ref), entity])); }
@@ -29,7 +29,7 @@ export function planOrderingWrite(before: OrderingState, after: OrderingState): 
 function ensureAuthorized(entity: SnapshotEntity, before: OrderingState, after: OrderingState, resources: readonly OrderingResource[]) {
   const exclusive = new Set(resources.filter(resource => resource.mode === "exclusive").map(resource => key(resource.ref)));
   const has = (namespace: string, id: string) => exclusive.has(key({ namespace, id }));
-  const path = sourcePath(entity); const field = path[0]; const rawBefore = before as unknown as JsonDocument; const rawAfter = after as unknown as JsonDocument;
+  const path = sourcePath(entity); const field = path[0]; const rawBefore = object(before); const rawAfter = object(after);
   const orderOwned = (id: string) => has("ordering-orders", id);
   const groupOwned = (id: string) => has("ordering-groups", id);
   if (exclusive.has(key(entity.ref))) return;
@@ -84,7 +84,7 @@ function ensureAuthorized(entity: SnapshotEntity, before: OrderingState, after: 
 }
 
 function orderProjection(state: OrderingState, id: string): JsonDocument {
-  const raw = state as unknown as JsonDocument; const order = object(object(raw.orders)[id]); const quote = object(order.quote);
+  const raw = object(state); const order = object(object(raw.orders)[id]); const quote = object(order.quote);
   const window = order.fulfillmentWindow ? object(order.fulfillmentWindow) : quote;
   const reservationIds = [id, ...array(order.additions).map(value => String(value.id))];
   return { id, refundAttempt: order.refundAttempt ?? null, storeId: order.storeId ?? null, customerId: order.customerId ?? null, status: order.status ?? null, payment: order.payment ?? null,
@@ -94,7 +94,7 @@ function orderProjection(state: OrderingState, id: string): JsonDocument {
     reservations: Object.fromEntries(reservationIds.filter(ownerId => Object.hasOwn(object(raw.reservations), ownerId)).map(ownerId => [ownerId, object(raw.reservations)[ownerId]])) };
 }
 function groupProjection(state: OrderingState, id: string): JsonDocument {
-  const raw = state as unknown as JsonDocument; const group = object(object(raw.groups)[id]);
+  const raw = object(state); const group = object(object(raw.groups)[id]);
   const paymentIds = array(group.payments).map(payment => String(payment.id));
   return { id, revision: group.revision ?? null, storeId: group.storeId ?? null, hostId: group.hostId ?? null, status: group.status ?? null, orderId: group.orderId ?? null,
     previousOrderIds: group.previousOrderIds ?? [], creationKey: group.creationKey ?? null,
@@ -121,7 +121,7 @@ export async function applyOrderingWrite(connection: OrderingSql, materialized: 
     }
     observeBatch(hooks, "write", entity.ref.namespace.replace(/^ordering-/, ""), 1);
   }
-  const rawBefore = before as unknown as JsonDocument; const rawAfter = after as unknown as JsonDocument;
+  const rawBefore = object(before); const rawAfter = object(after);
   for (const id of new Set([...Object.keys(before.orders), ...Object.keys(after.orders)])) if (!equal(orderProjection(before, id), orderProjection(after, id))) await projectOrder(connection, id, Object.hasOwn(after.orders, id) ? object(object(rawAfter.orders)[id]) : undefined, object(rawAfter.reservations));
   for (const id of new Set([...Object.keys(object(rawBefore.groups)), ...Object.keys(object(rawAfter.groups))])) if (!equal(groupProjection(before, id), groupProjection(after, id))) await projectGroup(connection, id, Object.hasOwn(object(rawAfter.groups), id) ? object(object(rawAfter.groups)[id]) : undefined, object(rawAfter.groupReservations));
   for (const change of plan.changes) {
@@ -134,10 +134,14 @@ export async function applyOrderingWrite(connection: OrderingSql, materialized: 
   return plan;
 }
 
+function emailState(state: OrderingState) {
+  return object(object(state).operationalEmails);
+}
+
 /** Shared store metadata is published only after Workflow admission, atomically. */
 export async function publishOrderingEmailRevisions(connection: OrderingSql, before: OrderingState, after: OrderingState, hooks: OrderingRepositoryHooks) {
-  const initial = object(object((before as unknown as JsonDocument).operationalEmails).revisions);
-  const final = object(object((after as unknown as JsonDocument).operationalEmails).revisions);
+  const initial = object(emailState(before).revisions);
+  const final = object(emailState(after).revisions);
   for (const storeId of Object.keys(final).sort()) {
     const delta = Number(final[storeId]) - Number(initial[storeId] ?? 0);
     if (!Number.isSafeInteger(delta) || delta < 0) throw orderingSelectionError();
@@ -165,7 +169,7 @@ export async function publishOrderingEmailSequences(connection: OrderingSql, pla
     for (const [index, entity] of messages.entries()) {
       const value = object(entity.document.value); const queuePosition = value.queuePosition ?? value.sequence; const sequence = start + index;
       await connection.query(`UPDATE ordering_entity_records SET document=jsonb_set(jsonb_set(document,'{value,sequence}',to_jsonb($3::bigint)),'{value,queuePosition}',to_jsonb($4::bigint)) WHERE namespace=$1 AND id=$2`, [entity.ref.namespace, entity.ref.id, sequence, queuePosition]);
-      const stateMessages = array(object((after as unknown as JsonDocument).operationalEmails).messages);
+      const stateMessages = array(emailState(after).messages);
       const stateMessage = stateMessages.find(message => message.id === value.id);
       if (stateMessage) { stateMessage.sequence = sequence; stateMessage.queuePosition = queuePosition; }
       observeBatch(hooks, "write", "operationalEmails", 1);

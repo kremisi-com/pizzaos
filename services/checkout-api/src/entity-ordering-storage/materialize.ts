@@ -2,24 +2,23 @@ import { OrderingError } from "../ordering-error";
 import { marketingNoticeVersion } from "@pizzaos/domain";
 import { createHash } from "node:crypto";
 import type { OrderingSql } from "./sql";
-import { createDefaultWeeklyOrderSchedule, type IndividualStore } from "@pizzaos/domain";
 import type { OrderingState } from "../ordering-contract";
 import type { OrderingAvailability, OrderingBenefitContext, OrderingContext, OrderingSelection } from "../ordering-selection";
 import { mayFinishDelivery, orderingSelectionError } from "../ordering-selection";
-import { upcomingOrderSlots } from "../order-calendar";
 import type { OrderingRepositoryHooks } from "../postgres-repository";
-import type { EntityRef, JsonDocument, JsonValue } from "../persistence";
-import { canonicalRow, type CanonicalRow } from "./conversion";
-import { document, key, mapRef, sourcePath, string, type StoredCanonicalRecord } from "./records";
-import { cloneOrderingValue, observeBatch } from "./diagnostics";
+import type { JsonDocument, JsonValue } from "../persistence";
+import { document, mapRef, sourcePath, string, type StoredCanonicalRecord } from "./records";
+import { observeBatch } from "./diagnostics";
 import { orderingQueueSpecs, readOrderingQueueContexts } from "./queue-state";
 import { customerMembershipKey } from "../customer-memberships";
 import { linkedCustomerAccountsSql } from "../customer-classification";
 import { monthlyOfferActivationId } from "../store-promotions/state";
 export { observeBatch } from "./diagnostics";
 
-const object = (value: JsonValue | undefined): JsonDocument => value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
-const own = (target: JsonDocument, name: string, value: JsonValue) => Object.defineProperty(target, name, { value, writable: true, enumerable: true, configurable: true });
+import { object, own } from "./document-fields";
+import { createRecordReader } from "./record-reader";
+import { readAvailability, readBenefits } from "./store-read";
+
 const plainHash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export interface MaterializedOrdering {
   state: OrderingState;
@@ -28,113 +27,14 @@ export interface MaterializedOrdering {
 }
 export async function materializeOrdering(connection: OrderingSql, selection: OrderingSelection, hooks: OrderingRepositoryHooks = {}, phase: "read" | "planning" | "locked" = "locked"): Promise<MaterializedOrdering> {
   const state: JsonDocument = { stores: {}, orders: {}, memberships: [], idempotency: {}, events: [], cursor: 0, customerPlans: {}, customerMemberships: {} };
-  const records = new Map<string, StoredCanonicalRecord>();
-  const injected = new Set<string>();
+  // Hydration mutates the canonical JSON graph in place. Never use a projected read for a write.
+  const ordering = state as unknown as OrderingState;
+  const reader = createRecordReader(connection, hooks, state);
+  const { records, get, inject, loadMap, loadRows, ids, projectStores } = reader;
   const loadedOrderIds = new Set<string>(); const loadedGroupIds = new Set<string>();
   const storeIds = new Set<string>(); const groupIds = new Set<string>(); const orderIds = new Set<string>();
   const principals = [...new Set([...(selection.principals ?? []), ...(selection.actorId ? [`actor:${selection.actorId}`] : [])])];
   let activeGroupIds: string[] = []; let pendingCheckoutOrderIds: string[] = []; let pendingIndividualCheckoutOrderIds: string[] = [];
-  async function rows(where: string, values: unknown[], entityKind: string): Promise<StoredCanonicalRecord[]> {
-    const result = await connection.query<CanonicalRow>(`SELECT * FROM ordering_entity_records WHERE ${where} ORDER BY id COLLATE "C"`, values);
-    observeBatch(hooks, "read", entityKind, result.rows.length);
-    const found = result.rows.map(canonicalRow);
-    for (const record of found) records.set(key(record.ref), record);
-    return found;
-  }
-  async function get(ref: EntityRef): Promise<StoredCanonicalRecord | undefined> {
-    const existing = records.get(key(ref)); if (existing) return existing;
-    return (await rows("namespace=$1 AND id=$2", [ref.namespace, ref.id], ref.namespace.replace(/^ordering-/, "")))[0];
-  }
-  async function hydrateLayout(input: JsonValue): Promise<JsonValue> {
-    const layout = document(input);
-    if (layout.kind === "entity") {
-      const record = await get({ namespace: String(layout.namespace), id: String(layout.id) });
-      if (!record) throw orderingSelectionError();
-      return hydrate(record);
-    }
-    if (layout.kind === "array") return Promise.all((layout.items as JsonValue[]).map(hydrateLayout));
-    const result: JsonDocument = {};
-    for (const entry of layout.entries as JsonDocument[]) own(result, String(entry.key), await hydrateLayout(entry.layout));
-    return result;
-  }
-  async function preload(layouts: JsonValue[]) {
-    const needed = new Map<string, Set<string>>();
-    function inspect(input: JsonValue) {
-      const layout = document(input);
-      if (layout.kind === "entity") {
-        const ref = { namespace: String(layout.namespace), id: String(layout.id) };
-        if (!records.has(key(ref))) { const ids = needed.get(ref.namespace) ?? new Set<string>(); ids.add(ref.id); needed.set(ref.namespace, ids); }
-      } else if (layout.kind === "array") for (const child of layout.items as JsonValue[]) inspect(child);
-      else for (const entry of layout.entries as JsonDocument[]) inspect(entry.layout);
-    }
-    for (const layout of layouts) inspect(layout);
-    for (const [namespace, ids] of needed) {
-      const found = await rows("namespace=$1 AND id=ANY($2::text[])", [namespace, [...ids]], namespace.replace(/^ordering-/, ""));
-      if (found.length !== ids.size) throw orderingSelectionError();
-    }
-  }
-  async function hydrate(record: StoredCanonicalRecord): Promise<JsonValue> {
-    const result = cloneOrderingValue(record.document.value, hooks);
-    await preload(Object.values(object(record.document.children)));
-    for (const [child, layout] of Object.entries(object(record.document.children))) own(document(result), child, await hydrateLayout(layout));
-    return result;
-  }
-  async function inject(record: StoredCanonicalRecord) {
-    if (injected.has(key(record.ref))) return;
-    injected.add(key(record.ref));
-    if (record.document.retiredReceipt === true) throw orderingSelectionError();
-    const path = sourcePath(record); if (!path?.length) throw orderingSelectionError();
-    const value = await hydrate(record);
-    if (path.length === 1) {
-      const existing = object(state[path[0]]); const scalar = object(value);
-      for (const [name, entry] of Object.entries(scalar)) if (!Object.hasOwn(existing, name)) own(existing, name, entry);
-      own(state, path[0], existing); return;
-    }
-    if (["memberships", "events", "groupPaymentNotifications"].includes(path[0])) {
-      if (!Array.isArray(state[path[0]])) own(state, path[0], []);
-      (state[path[0]] as JsonValue[]).push(value); return;
-    }
-    if (path[0] === "promotions" && path[1] === "coupons" && path.length === 4) {
-      const parent = object(state.promotions); const coupons = object(parent.coupons);
-      const list = Array.isArray(coupons[path[2]]) ? coupons[path[2]] as JsonValue[] : [];
-      list.push(value); own(coupons, path[2], list); own(parent, "coupons", coupons); own(state, "promotions", parent); return;
-    }
-    if (["promotions", "operationalEmails", "orderPush"].includes(path[0]) && ["movements", "messages", "subscriptions"].includes(path[1])) {
-      const parent = object(state[path[0]]); const list = Array.isArray(parent[path[1]]) ? parent[path[1]] as JsonValue[] : [];
-      list.push(value); own(parent, path[1], list); own(state, path[0], parent); return;
-    }
-    let parent = state;
-    for (const name of path.slice(0, -1)) {
-      if (!Object.hasOwn(parent, name)) own(parent, name, {});
-      parent = document(parent[name]);
-    }
-    own(parent, path[path.length - 1], value);
-  }
-  async function loadMap(field: string, id: string) { const record = await get(mapRef(field, id)); if (record) await inject(record); return record; }
-  async function loadRows(namespace: string, predicate = "TRUE", parameters: unknown[] = []) {
-    const found = await rows(`namespace=$1 AND ${predicate}`, [namespace, ...parameters], namespace.replace(/^ordering-/, ""));
-    found.sort((left, right) => { const a = sourcePath(left); const b = sourcePath(right); const comparison = a.slice(0, -1).join("/").localeCompare(b.slice(0, -1).join("/")); return comparison || Number(a[a.length - 1]) - Number(b[b.length - 1]); });
-    for (const record of found) await inject(record);
-    return found;
-  }
-  async function ids(sql: string, parameters: unknown[], entityKind: string): Promise<string[]> {
-    const found = (await connection.query<{ id: string }>(sql, parameters)).rows;
-    observeBatch(hooks, "read", entityKind, found.length);
-    return found.map(row => row.id);
-  }
-  // Project only for repeatable-read callbacks. Never use partial documents for a write.
-  async function projectStores(fields: string[], filter = "TRUE", parameters: unknown[] = [], images = false) {
-    const products = images ? ` || jsonb_build_object('products', COALESCE((
-      SELECT jsonb_agg(jsonb_build_object('id',p->'id','imageId',p->'imageId','goldenOnly',p->'goldenOnly','meal',p->'meal'))
-      FROM jsonb_array_elements(document#>'{value,products}') p
-    ), '[]'::jsonb))` : "";
-    const result = await connection.query<{ source: string; value: JsonDocument }>(`
-      SELECT document#>>'{sourcePath,1}' AS source,
-        (SELECT jsonb_object_agg(k,v) FROM jsonb_each(document->'value') fields(k,v) WHERE k=ANY($1::text[]))${products} AS value
-      FROM ordering_entity_records WHERE namespace='ordering-stores' AND ${filter} ORDER BY id COLLATE "C"`, [fields, ...parameters]);
-    observeBatch(hooks, "read", "store-metadata", result.rows.length);
-    for (const row of result.rows) own(object(state.stores), row.source, row.value);
-  }
   const reading = phase === "read";
   if ("storeId" in selection && selection.storeId) storeIds.add(selection.storeId);
   if (selection.kind === "store" && selection.operation === "duplicate" && selection.sourceStoreId) storeIds.add(selection.sourceStoreId);
@@ -348,6 +248,7 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     return { at, from, through };
   }
   const availabilityByStore: Record<string, OrderingAvailability> = {}; const benefitsByStore: Record<string, OrderingBenefitContext> = {};
+  const storeRead = { connection, hooks, state, selection, orderIds, reader };
   for (const storeId of storeIds) {
     if (selection.kind === "store" && selection.operation === "duplicate") {
       await loadMap("stores", storeId);
@@ -397,10 +298,10 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
         if (object(award).customerId === selection.actorId) activationIds.add(monthlyOfferActivationId(storeId, awardId));
       }
     }
-    const inspectOfferLines = (value: JsonValue | undefined) => {
+    const inspectOfferLines = (value: unknown) => {
       if (Array.isArray(value)) for (const line of value) { const id = string(object(line).promotionActivationId); if (id) activationIds.add(id); }
     };
-    if ("cart" in selection) inspectOfferLines(selection.cart?.lines as unknown as JsonValue);
+    if ("cart" in selection) inspectOfferLines(selection.cart?.lines);
     for (const group of Object.values(object(state.groups))) for (const person of Array.isArray(object(group).participants) ? object(group).participants as JsonValue[] : []) inspectOfferLines(object(person).lines);
     for (const order of Object.values(object(state.orders))) inspectOfferLines(object(object(order).cart).lines);
     for (const activationId of activationIds) await loadMap("offerActivations", activationId);
@@ -412,7 +313,6 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     await loadRows("ordering-memberships", "store_id=$2", [storeId]);
     if (selection.kind === "order" && ["notes", "read", "authorize"].includes(selection.operation)) continue;
     await loadMap("stores", storeId);
-    const store = object(object(state.stores)[storeId]);
     if (selection.kind === "store" || !reading && ["stores", "pricing", "checkout", "group", "group-context", "order"].includes(selection.kind)) {
       await loadMap("menuDrafts", storeId);
     }
@@ -421,75 +321,10 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     const promotionState = object(state.promotions); const programs = object(promotionState.programs);
     if (!Object.hasOwn(programs, storeId)) own(programs, storeId, { enabled: true, pointsPerEuro: 1, rewardPoints: 100, rewardCents: 500, revision: 0 });
     own(promotionState, "programs", programs); own(state, "promotions", promotionState);
-    const { at, from, through } = await loadCalendar(storeId);
-    const ingredients = Array.isArray(store.ingredients) ? store.ingredients.map(ingredient => string(object(ingredient).id)).filter((id): id is string => id !== undefined) : [];
-    const reservedRows = (await connection.query<{ ingredient_id: string; quantity: string }>("SELECT ingredient_id,quantity FROM ordering_entity_stock_totals WHERE store_id=$1 AND ingredient_id=ANY($2::text[])", [storeId, ingredients])).rows;
-    observeBatch(hooks, "read", "stock-totals", reservedRows.length);
-    const reservedIngredients = Object.fromEntries(reservedRows.map(row => [row.ingredient_id, Number(row.quantity)]));
-    const legacySlots = Array.isArray(store.slots) ? store.slots.map(slot => string(object(slot).id)).filter((id): id is string => id !== undefined) : [];
-    const currentStore = store as unknown as IndividualStore;
-    const calendarSlots = Object.hasOwn(store, "id") ? upcomingOrderSlots(state as unknown as OrderingState, currentStore, at).map(slot => slot.id) : [];
-    if (!currentStore.orderSchedule && Object.hasOwn(store, "id")) calendarSlots.push(...upcomingOrderSlots(state as unknown as OrderingState, { ...currentStore, orderSchedule: createDefaultWeeklyOrderSchedule() }, at).map(slot => slot.id));
-    const ownSlots = [...orderIds].flatMap(id => {
-      const order = object(object(state.orders)[id]);
-      const slot = string(object(order.fulfillmentWindow).slotId) ?? string(object(order.quote).slotId);
-      return slot ? [slot] : [];
-    });
-    const requestedSlots = [...new Set([...legacySlots, ...calendarSlots, ...ownSlots, ...(selection.kind === "operational-board" && selection.slotId ? [selection.slotId] : []), ...(selection.plan?.slotIds ?? [])])];
-    const slots = (await connection.query<{ slot_id: string; starts_at: string | null; occupied: number; active: number }>("SELECT slot_id,starts_at,occupied,active FROM ordering_entity_slot_totals WHERE store_id=$1 AND (slot_id=ANY($2::text[]) OR (starts_at >= $3 AND starts_at <= $4))", [storeId, requestedSlots, from, `${through}T23:59:59.999Z`])).rows;
-    observeBatch(hooks, "read", "slot-totals", slots.length);
-    const ownReservations: Record<string, Record<string, number>> = {};
-    for (const [ownerId, reservation] of Object.entries(object(state.reservations))) ownReservations[ownerId] = object(object(reservation).ingredients) as Record<string, number>;
-    for (const [ownerId, reservation] of Object.entries(object(state.groupReservations))) ownReservations[ownerId] = object(object(reservation).recipe) as Record<string, number>;
-    const optimized = (object(object(store.operationalSettings).planning).enabled === true || !!currentStore.orderSchedule?.services) &&
-      ["pricing","checkout","group","order","operational-board"].includes(selection.kind);
-    const planningOrders: import("@pizzaos/domain").IndividualOrder[] = [];
-    let planningRiders: string[] = [];
-    const planningAssignments:Record<string,string> = {};
-    if (optimized) {
-      const current = await rows(`namespace='ordering-orders' AND store_id=$1 AND id IN (
-        SELECT id FROM ordering_entity_order_index WHERE store_id=$1 AND status <> 'cancelled' AND payment <> 'failed'
-          AND (status <> 'completed' OR slot_starts_at >= $2)
-      )`,[storeId,new Date(at-2*86400000).toISOString()],"planning-orders");
-      for (const record of current) planningOrders.push(await hydrate(record) as unknown as import("@pizzaos/domain").IndividualOrder);
-      const underway = planningOrders.filter(o=>o.status==="out_for_delivery").map(o=>o.id);
-      if (underway.length) {
-        const assignments=await connection.query<{id:string;rider:string}>(`SELECT id,document->'value'->>'riderId' AS rider FROM ordering_entity_records
-          WHERE namespace='ordering-delivery-assignments' AND id=ANY($1::text[])`,[underway]);
-        for(const row of assignments.rows) planningAssignments[row.id]=row.rider;
-      }
-      planningRiders = await ids(`SELECT document->'value'->>'id' AS id FROM ordering_entity_records
-        WHERE namespace='ordering-delivery-riders' AND store_id=$1 AND document->'value'->>'active'='true'`, [storeId],"planning-riders");
-    }
-    availabilityByStore[storeId] = { ...(optimized ? {planningOrders, planningRiders, planningAssignments} : {}), storeId, ingredientIds: new Set(ingredients), slotIds: new Set([...requestedSlots, ...slots.map(row => row.slot_id)]), coveredSlotRange: { from: `${from}T00:00:00.000Z`, through: `${through}T23:59:59.999Z` }, reservedIngredients, ownReservations,
-      slotOccupancy: Object.fromEntries(slots.map(row => [row.slot_id, row.occupied])), occupiedSlots: slots.map(row => ({ slotId: row.slot_id, startsAt: row.starts_at ?? "", count: row.occupied, activeCount: row.active })) };
-    const customerId = selection.plan?.walletCustomerId ?? ("customerId" in selection ? selection.customerId : undefined) ?? selection.actorId ?? [...orderIds].map(id => string(object(object(state.orders)[id]).customerId)).find(Boolean);
-    const membershipCustomers = new Set([customerId, ...[...orderIds].map(id => string(object(object(state.orders)[id]).customerId))].filter((value): value is string => Boolean(value)));
-    for (const customer of membershipCustomers) await loadMap("customerMemberships", customerMembershipKey(customer, storeId));
-    const totals = (await connection.query<{ coupon_id: string; customer_id: string; reserved: number; consumed: number }>("SELECT coupon_id,customer_id,reserved,consumed FROM ordering_entity_coupon_totals WHERE store_id=$1 AND customer_id=ANY($2::text[])", [storeId, ["", ...(customerId ? [customerId] : [])]])).rows;
-    observeBatch(hooks, "read", "coupon-totals", totals.length);
-    const couponUsage: OrderingBenefitContext["couponUsage"] extends Readonly<infer T> ? T : never = {};
-    const configuredCoupons = object(object(state.promotions).coupons)[storeId];
-    for (const coupon of Array.isArray(configuredCoupons) ? configuredCoupons : []) {
-      const id = string(object(coupon).id); if (id) couponUsage[id] = { reserved: 0, consumed: 0, personalReserved: 0, personalConsumed: 0 };
-    }
-    for (const row of totals) {
-      const current = couponUsage[row.coupon_id] ??= { reserved: 0, consumed: 0, personalReserved: 0, personalConsumed: 0 };
-      if (row.customer_id === "") { current.reserved = row.reserved; current.consumed = row.consumed; }
-      else { current.personalReserved = row.reserved; current.personalConsumed = row.consumed; }
-    }
-    const wallets: Record<string, { balancePoints: number; heldPoints: number }> = {};
-    let erasurePending = false;
-    if (customerId) {
-      const wallet = (await connection.query<{ balance_points: string; held_points: string; erasing: boolean }>(`SELECT w.balance_points,w.held_points,
-        EXISTS(SELECT FROM customer_privacy_requests WHERE user_id::text=$2 AND kind='erase'
-          AND status<>'done' AND (store_id IS NULL OR store_id=$1)) erasing
-        FROM (SELECT 1) x LEFT JOIN ordering_entity_wallet_totals w ON w.store_id=$1 AND w.customer_id=$2`, [storeId, customerId])).rows;
-      erasurePending = wallet[0]?.erasing === true;
-      observeBatch(hooks, "read", "wallet-totals", wallet.length);
-      wallets[customerId] = { balancePoints: Number((erasurePending ? wallet[0]?.held_points : wallet[0]?.balance_points) ?? 0), heldPoints: Number(wallet[0]?.held_points ?? 0) };
-    }
-    benefitsByStore[storeId] = { storeId, customerId, couponUsage, wallets, ...(erasurePending ? { erasurePending } : {}) };
+    availabilityByStore[storeId] = await readAvailability(storeRead, storeId, ordering, await loadCalendar(storeId));
+    const benefits = await readBenefits(storeRead, storeId);
+    benefitsByStore[storeId] = benefits;
+    const { customerId } = benefits;
     if (selection.kind === "promotions" && selection.operation === "wallet" && customerId) await loadRows("ordering-promotions-movements", "store_id=$2 AND customer_id=$3", [storeId, customerId]);
     if (selection.kind === "analytics") await loadRows("ordering-analytics-entries", "store_id=$2", [storeId]);
     if (profiling) await loadRows("ordering-analytics-entries", "store_id=$2 AND order_id=ANY($3::text[])", [storeId, [...orderIds]]);
@@ -546,7 +381,7 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     own(emails, "sequence", Math.max(0, ...values.map(value => Number(value.sequence) || 0)));
   }
   if (state.orderPush) { const push = document(state.orderPush); if (!push.subscriptions) own(push, "subscriptions", []); if (!push.messages) own(push, "messages", []); }
-  const queues = await readOrderingQueueContexts(connection, orderingQueueSpecs(state as unknown as OrderingState, selection), hooks);
+  const queues = await readOrderingQueueContexts(connection, orderingQueueSpecs(ordering, selection), hooks);
   let classificationCustomerLinked: boolean | undefined;
   if (selection.kind === "classification" && selection.targetCustomerId) {
     const { rows } = await connection.query<{ linked: boolean }>(`SELECT EXISTS (
@@ -569,5 +404,5 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     ...(storeIds.size === 1 ? { availability: availabilityByStore[[...storeIds][0]], benefits: benefitsByStore[[...storeIds][0]] } : {}), availabilityByStore, benefitsByStore,
     activeGroupIds, pendingCheckoutOrderIds, pendingIndividualCheckoutOrderIds, queues };
   Object.defineProperty(state, "__context", { value: context, enumerable: false });
-  return { state: state as unknown as OrderingState, context, records };
+  return { state: ordering, context, records };
 }

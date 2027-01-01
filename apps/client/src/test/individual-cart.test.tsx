@@ -82,6 +82,25 @@ describe("contratto della vista carrello individuale", () => {
     expect(domScreen.getByText("Margherita")).toBeTruthy();
   });
 
+  it("al ritorno sulla scheda rilegge il listino senza inviare ordini o rinnovare il prezzo", async () => {
+    const { api, store } = fixture();
+    seed();
+    const readPrices = vi.fn<NonNullable<IndividualApi["cartPrices"]>>().mockResolvedValue({
+      revision: "reserved", expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      canExtend: true, reviewRequired: false, catalog: store, changes: []
+    });
+    api.cartPrices = readPrices;
+    renderDom(<IndividualOrderingScreen api={api} view="cart" />);
+    await domScreen.findByRole("timer");
+    const { priceToken, lines } = persistedCart();
+    expect(priceToken).toBeTruthy();
+    readPrices.mockClear();
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    await domWaitFor(() => expect(readPrices).toHaveBeenCalledWith("roma", { token: priceToken, action: "read", lines }));
+    expect(readPrices).toHaveBeenCalledTimes(1);
+    expect(api.checkout).not.toHaveBeenCalled();
+  });
+
   it("ripristina il prezzo del carrello e chiede conferma del prezzo corrente dopo la scadenza", async () => {
     const { api, store } = fixture([{ ...pizza, priceCents: 1000 }]);
     const token = "1b67718a-26cb-4fa9-afea-e1d9cff38967";

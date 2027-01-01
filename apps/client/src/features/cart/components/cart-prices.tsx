@@ -8,8 +8,15 @@ import styles from "./cart-prices.module.css";
 type PriceChange = CartPriceView["changes"][number];
 const money = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
+export interface TransferPrice {
+  lineIndex: number;
+  name: string;
+  before: number | null;
+  after: number | null;
+}
+
 export function TransferPriceChanges({ prices }: {
-  prices: readonly { lineIndex: number; name: string; before: number | null; after: number | null }[];
+  prices: readonly TransferPrice[];
 }) {
   const changes = prices.filter(price => price.before !== price.after || price.after === null);
   if (!changes.length) return null;
@@ -33,6 +40,19 @@ export function cartLineUnitPrice(line: IndividualLine, store: IndividualStore |
     ? resolveMealComposition(product, line.mealSelections ?? [], store.products)
     : resolveMenuComposition(product, selections);
   return resolved.valid ? resolved.unitCents : null;
+}
+
+export function useVisibleCartRefresh(enabled: boolean, onRefresh: () => void) {
+  useEffect(() => {
+    if (!enabled) return;
+    const refresh = () => { if (!document.hidden) onRefresh(); };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [enabled, onRefresh]);
 }
 
 export function useCartPriceExpiry(expiresAt: string | null | undefined, onExpire: () => void): boolean {

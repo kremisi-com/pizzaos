@@ -2,17 +2,16 @@
 
 import { PizzaLoading } from "@/features/loading";
 import Image from "next/image";
-import { storePromotionImagePath, storePromotionLinkPath, type IndividualLine, type PublicStorePromotion, type StorePromotionActivation, type StorePromotionContext, type StorePromotionsClientApi } from "@pizzaos/domain";
+import { storePromotionImagePath, storePromotionLinkPath, type IndividualLine, type PublicStorePromotion, type StorePromotionActivation, type StorePromotionActivationInput, type StorePromotionContext, type StorePromotionsClientApi } from "@pizzaos/domain";
 import { useEffect, useRef, useState } from "react";
 import { MenuProductConfigurator } from "../menu";
 import { promotionBoundaryDelay, promotionMoney, promotionOfferLabel, promotionPreviewCatalog, promotionUnitPrice } from "./promotion-model";
 import styles from "./store-promotions.module.css";
 
-type Pending = { requestId: string; expectedRevision: number; expectedCatalogRevision: string; line: IndividualLine; groupId?: string };
 const pendingKey = (store: string, promotion: string) => `pizzaos.offer-add.${store}.${promotion}`;
 
 /** Recover only browser-owned composition and retry identity; ownership remains in HttpOnly cookies. */
-function recoverPending(key: string): Pending | null {
+function recoverPending(key: string): StorePromotionActivationInput | null {
   try {
     const raw: unknown = JSON.parse(sessionStorage.getItem(key) ?? "null");
     if (!raw || typeof raw !== "object" || !("requestId" in raw) || typeof raw.requestId !== "string"
@@ -38,7 +37,7 @@ export function StorePromotionsScreen({ api, storeId, promotionId, groupId, onAd
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [pending, setPending] = useState<Pending | null>(null);
+  const [pending, setPending] = useState<StorePromotionActivationInput | null>(null);
   const inFlight = useRef(false);
   const alive = useRef(true);
   const listVersion = promotionId ? 0 : refreshVersion;
@@ -80,7 +79,7 @@ export function StorePromotionsScreen({ api, storeId, promotionId, groupId, onAd
     } finally { inFlight.current = false; if (alive.current) setBusy(false); }
   }
 
-  async function add(input: Pending) {
+  async function add(input: StorePromotionActivationInput) {
     if (!promotionId || !onAdd || inFlight.current || disabled) return;
     if (input.groupId !== groupId) { setError("Il carrello è cambiato. Recupera le tue scelte prima di continuare."); return; }
     inFlight.current = true; setBusy(true); setError(""); setPending(input); setConfiguring(false);

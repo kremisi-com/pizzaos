@@ -78,6 +78,15 @@ jobs:
           base="${MCP_COVERAGE_BASE:-HEAD^}"
           if [[ "$base" =~ ^0+$ ]]; then base=HEAD^; fi
           node scripts/check-mcp-coverage.mjs "$base"
+      - if: inputs.verified == ''
+        name: Confronta la qualità delle sorgenti con la base Git
+        env:
+          QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          node --test scripts/check-quality.test.mjs
+          base="${QUALITY_BASE:-HEAD^}"
+          if [[ "$base" =~ ^0+$ ]]; then base=HEAD^; fi
+          node scripts/check-quality.mjs "$base" HEAD
       # Controlli statici in parallelo al browser, dopo la verifica MCP sul checkout pulito.
       - if: inputs.verified == '' && inputs.scope != 'full'
         env:

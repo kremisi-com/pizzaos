@@ -37,3 +37,5 @@ I limiti persistenti distinguono identità e rete: in una finestra di dieci minu
 ## Cronologia della coda operativa
 
 La creazione registra `createdAt` nell'unità atomica già proprietaria del gruppo, con gli stessi permessi e la stessa idempotenza: un retry non cambia l'istante originale. La proiezione `GroupOperationalOrder` lo restituisce agli operatori senza inventare date per i record storici che ne sono privi. Il campo è conservato nel documento persistente del gruppo; non richiede una migrazione SQL. Test: `shared-cart.contract.test.ts` (retry, incasso, riavvio e gruppo storico senza data).
+
+`group-service` governa le transazioni. `group-selection` determina le chiavi delle ricevute e le risorse necessarie, `group-participants` controlla accessi e viste e `group-validation` valida richieste e prezzi attesi.

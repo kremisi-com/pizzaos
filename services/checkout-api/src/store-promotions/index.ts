@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { containsGoldenProduct, referencesGoldenProduct } from "../customer-classification";
 import { isDeepStrictEqual } from "node:util";
-import type { IndividualActor, IndividualLine, IndividualStore, PurchasableStorePromotion, StorePromotion, StorePromotionCreation, StorePromotionDestination, StorePromotionContent, StorePromotionMutation, StorePromotionContext, StorePromotionActivation } from "@pizzaos/domain";
+import type { IndividualActor, StorePromotionActivationInput, IndividualStore, PurchasableStorePromotion, StorePromotion, StorePromotionCreation, StorePromotionDestination, StorePromotionContent, StorePromotionMutation, StorePromotionContext, StorePromotionActivation } from "@pizzaos/domain";
 import { isCatalogBundle, resolveMealComposition, resolveMenuComposition } from "@pizzaos/domain";
 import type { OrderingServiceOptions, OrderingState } from "../ordering-contract";
 import type { GroupAccess } from "../group/group-service";
@@ -240,7 +240,7 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
       if (!grant || grant.storeId !== storeId || !(host && grant.promotion.audience !== "monthly-award") && !grant.principals.some(value => principals.includes(value))) throw new OrderingError("not_found", "Attivazione non disponibile.");
       return contextIn(state, storeId, grant.promotion, grant.products);
     }, select(storeId, "read", access.actor, activationId)),
-    activate: (access: GroupAccess, storeId: string, promotionId: string, input: { requestId: string; expectedRevision: number; expectedCatalogRevision: string; line: IndividualLine; groupId?: string }): Promise<StorePromotionActivation> => {
+    activate: (access: GroupAccess, storeId: string, promotionId: string, input: StorePromotionActivationInput): Promise<StorePromotionActivation> => {
       const principals = offerPrincipals(access); if (!principals.length) throw new OrderingError("unauthorized", "Riapri il carrello per continuare.");
       shape(input, ["requestId", "expectedRevision", "expectedCatalogRevision", "line"], ["groupId"]); id(input.requestId); revision(input.expectedRevision); id(input.expectedCatalogRevision); if (input.groupId !== undefined) id(input.groupId);
       id(promotionId);

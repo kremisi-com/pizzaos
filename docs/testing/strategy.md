@@ -35,6 +35,12 @@ Service tests run in Node; browser suites keep DOM setup. PostgreSQL/real Auth.j
 
 Use the nearest app, package, or service README for narrower commands while iterating.
 
+## Configurazioni browser degli ordini
+
+La [preparazione dei server](../../tests/fixtures/ordering-servers.ts) avvia il servizio isolato e due processi Next per `individual`, `pilot-extensions`, `group-ordering`, `promotions-loyalty`, `operational-emails` e `session-demo`. Ogni configurazione specifica le porte e il percorso di compilazione separato, oltre alle sole opzioni della propria prova. Il servizio individuale usa la porta predefinita 3104. Il riuso di server esistenti è disattivato. Eseguire una suite per volta, anche per evitare scritture concorrenti ai file dei tipi Next.
+
+Confrontare prima e dopo `pnpm exec playwright test --config playwright.<nome>.config.ts --list` per controllare i casi selezionati. La raccolta da sola non esegue i percorsi browser. Il [catalogo operativo](../../tests/menu-ordering/README.md) usa un proprio progetto TypeScript e il reset della sede prima di ogni caso. Eseguire `pnpm exec playwright test --config playwright.menu-ordering.config.ts --forbid-only` senza override dei percorsi.
+
 ## Verifica del pilota
 
 `pnpm e2e:pilot` esegue in sequenza le configurazioni Playwright `individual` e `pilot-extensions`. Installare Chromium con `pnpm exec playwright install chromium`. Usare un checkout libero da server sulle porte 3101/3102/3104 e 3401/3402/3404. Evitare modifiche simultanee alle configurazioni Next durante le prove. Il runner ripristina i file dei tipi, salva rapporti JSON in `.codex/evidence` e conserva le tracce degli errori in `.codex/test-results`. Un errore, una suite vuota, un test escluso, instabile o marcato `.only` blocca la verifica.

@@ -12,4 +12,4 @@ Per il codice partire dal README del modulo e dalle sue istruzioni locali, come 
 
 Lo [stato del sistema](product-definition/current-state.md) delimita le verifiche. La [roadmap](product-definition/roadmap.md) raccoglie il lavoro residuo. I [design datati](design/) e l’[archivio POC](archive/README.md) conservano il contesto storico. Le fonti correnti hanno precedenza. Non spostare o cancellare l’archivio POC finché ogni parte utile non è migrata o esplicitamente scartata.
 
-Per misurare il debito tecnico consultare la [procedura di inventario](../docs/quality-audit.md).
+Per misurare il debito tecnico consultare la [procedura di inventario e confronto incrementale](../docs/quality-audit.md).

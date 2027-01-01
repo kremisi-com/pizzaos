@@ -1,14 +1,13 @@
 import type { OrderingSql } from "./sql";
 import type { OrderingState } from "../ordering-contract";
 import type { OrderingContext, OrderingQueueContext, OrderingSelection } from "../ordering-selection";
-import type { JsonDocument } from "../persistence";
 import type { OrderingRepositoryHooks } from "../postgres-repository";
 import { emailQueueId, recipientHash } from "./projections";
 import { observeBatch } from "./diagnostics";
-const object = (value: unknown): JsonDocument => value !== null && typeof value === "object" && !Array.isArray(value) ? value as JsonDocument : {};
-const array = (value: unknown): JsonDocument[] => Array.isArray(value) ? value.map(object) : [];
+import { array, object } from "./document-fields";
+
 export function orderingQueueSpecs(state: OrderingState, selection: OrderingSelection): Record<string, OrderingQueueContext> {
-  const raw = state as unknown as JsonDocument; const queues: Record<string, OrderingQueueContext> = {};
+  const raw = object(state); const queues: Record<string, OrderingQueueContext> = {};
   function email(orderId: string, digest: string) {
     const id = emailQueueId(orderId, digest); queues[`email:${id}`] = { kind: "email", id, orderId, recipientHash: digest, headId: null, pendingCount: 0, nextPosition: 1, membershipGeneration: 0 };
   }

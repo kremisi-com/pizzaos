@@ -10,7 +10,7 @@ test("conferma gli extra correnti e pubblica senza aggiornare manualmente la boz
   const store = await (await context.request.get(`${adminOrigin}${storePath}`)).json() as IndividualStore;
   const extraId = "publication-olive";
   const configured = await context.request.put(`${adminOrigin}${storePath}`, { headers: { origin: adminOrigin }, data: {
-    ...store, ingredients: [...store.ingredients, { id: extraId, name: "Olive", stock: 100,
+    ...store, ingredients: [...store.ingredients, { id: extraId, name: "Olive", stock: 100, productDose: 1,
       food: { contains: [], mayContain: [] }, extra: { enabled: true, priceCents: 100, dose: 1 } }]
   } });
   expect(configured.ok(), await configured.text()).toBe(true);
@@ -36,7 +36,7 @@ test("conferma gli extra correnti e pubblica senza aggiornare manualmente la boz
   const latest = await (await context.request.get(`${adminOrigin}${storePath}`)).json() as IndividualStore;
   const changed = await context.request.put(`${adminOrigin}${storePath}`, { headers: { origin: adminOrigin }, data: {
     ...latest, ingredients: latest.ingredients.map(item => item.id === extraId
-      ? { ...item, extra: { enabled: true, priceCents: 150, dose: null }, food: { contains: ["Latte"], mayContain: [] } } : item)
+      ? { ...item, productDose: null, extra: { enabled: true, priceCents: 150, dose: null }, food: { contains: ["Latte"], mayContain: [] } } : item)
   } });
   expect(changed.ok(), await changed.text()).toBe(true);
   await page.getByRole("button", { name: "Pubblica menu", exact: true }).click();
