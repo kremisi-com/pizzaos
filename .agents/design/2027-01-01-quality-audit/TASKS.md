@@ -1,0 +1,3 @@
+- [x] **scripts**: inventario ripetibile e controlli dei confini
+- [x] **.agents**: accesso mirato alle fonti e conservazione delle prove
+- [x] **tests**: navigazione documentale verificata

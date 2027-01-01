@@ -1,14 +1,6 @@
 # Definizione di prodotto PizzaOS
 
-Questa cartella descrive il prodotto corrente. Iniziare dallo [stato del sistema e punto zero](current-state.md), poi caricare il solo flusso interessato. Le decisioni non ancora confermate restano aperte: non vanno inferite dai mock, dalla landing o da contratti non implementati.
-
-## Stato
-
-- [`flow-inventory.md`](flow-inventory.md) — indice corrente dei flussi, delle fonti proprietarie e delle lacune residue.
-- `decisions.md` — registro canonico delle decisioni, stato, dipendenze e blocchi.
-- `flows/` — specifiche per flussi utente e operativi; l'ordinazione pilota è in `flows/customer-ordering-and-payment.md`.
-- `architecture/` — topologia del pilota e configurazione per ambiente.
-- [`roadmap.md`](roadmap.md) — lavoro residuo e criteri di rilascio; la sequenza completata è nell'[archivio](../archive/README.md).
+Per una richiesta su un flusso individuare l’ID Fxx nell’[inventario](flow-inventory.md) e leggere la specifica collegata. Per lo stato complessivo consultare il [punto zero](current-state.md) e la [roadmap](roadmap.md). La tabella [Fonti e responsabilità](#fonti-e-responsabilità) indica dove aggiornare ciascuna informazione.
 
 ## Stato e verifiche
 
@@ -26,7 +18,7 @@ La pianificazione POC, la ricerca iniziale, la sequenza completata e il piano di
 
 Per una funzionalità nuova o modificata, registrare la decisione sulla [copertura MCP](mcp-coverage/README.md) per i sorgenti interessati. I gate delle pull request e del rilascio verificano le decisioni della candidata.
 
-Prima di un'attività, caricare l'indice e solo la specifica del flusso interessato. Verificare in `decisions.md` le decisioni indispensabili: se una è aperta, rinviata o da validare, fermare la parte dipendente e chiedere quella scelta; segnalare ID e alternative. Non bloccare parti indipendenti e non ripetere domande già risolte. Il registro centrale va aggiornato ogni volta che l'utente conferma o cambia una scelta.
+Applicare la [regola di blocco del registro](decisions.md#regola-di-blocco-per-progressive-disclosure) alle decisioni necessarie, comprese quelle rinviate. Chiedere solo le scelte ancora irrisolte.
 
 ## Fonti e responsabilità
 
@@ -55,4 +47,4 @@ Responsabile dell'allineamento è chi modifica il flusso, anche quando è un age
 5. Registrare i controlli realmente eseguiti e gli eventuali skip. Separare **approvato**, **implementato**, **verificato localmente** e **verificato online**, indicando versione/ambiente per le prove online. Modificare un documento non rinnova la data delle prove precedenti.
 6. Rileggere il diff per contraddizioni tra le fonti coinvolte e controllare che i link locali risolvano. Prima di un rilascio, riesaminare anche le lacune della roadmap e l'applicabilità delle evidenze al rilascio.
 
-I controlli automatici di test, contratti e collegamenti aiutano a rilevare regressioni e riferimenti rotti; la coerenza semantica tra decisione, specifica e codice resta parte del riesame. Il test esistente `tests/repository-documentation.test.ts` controlla la presenza dei README e degli entry point, non la correttezza dei flussi né tutti i loro link.
+[Il controllo delle fonti](../../tests/repository-documentation.test.ts) verifica la presenza dei README e degli entry point. Il [controllo dei collegamenti](../../tests/documentation-links.test.ts) verifica i percorsi locali e le ancore Markdown dei collegamenti inline nella documentazione corrente. In riesame verificare anche la coerenza tra decisione, specifica e codice.
