@@ -49,3 +49,36 @@ node scripts/check-architecture.mjs --review-features
 Eseguire `node --test scripts/check-quality.test.mjs` e `node scripts/check-quality.mjs e936d9de HEAD` dopo il commit. Per una nuova modifica sostituire la prima revisione con la base del ramo. Il workflow API confronta i due alberi con lo stesso parser. Blocca un nuovo doppio cast o una copia aggiuntiva di un corpo identico di almeno quattro istruzioni. Confronta le frequenze delle impronte del codice stampato da TypeScript senza commenti. Eliminare una forma diversa non compensa un'aggiunta. Spostare la stessa forma a parità di quantità è ammesso. La posizione indicata per un duplicato è un esempio del gruppo e può appartenere al codice preesistente.
 
 Catch vuoti, strutture di tipi uguali e funzioni con indice ≥ 20 restano segnali da esaminare. Il conteggio delle copie esclude il primo elemento di ciascun gruppo. Per interpretare i dati conservare il JSON delle due revisioni e distinguere i conteggi delle copie da quelli dei gruppi.
+
+## Esito del refactoring rispetto a e936d9de
+
+Sorgenti misurate su 22f5a4da con lo stesso TypeScript 5.9.3. Per riprodurre il risultato dopo lo squash usare il commit di integrazione che contiene queste sorgenti.
+
+| Indicatore | Base | Dopo |
+| --- | ---: | ---: |
+| File analizzati | 917 | 936 |
+| Funzioni con corpo | 13.707 | 13.738 |
+| Funzioni con indice ≥ 20 | 306 | 312 |
+| Funzioni con indice ≥ 100 | 10 | 8 |
+| Doppi cast | 26 | 7 |
+| Catch senza istruzioni | 60 | 58 |
+| Copie di corpi | 3 | 2 |
+| Copie di strutture di tipi | 11 | 4 |
+
+La suddivisione di validazione pizza e selezione delle risorse produce più funzioni sopra 19. Il massimo in `resources.ts` scende da 161 a 55. La materializzazione passa da 305 a 272, la schermata individuale da 262 a 245. La schermata del gruppo resta a 347. L'estrazione delle letture ne separa il ciclo asincrono, ma restano numerose condizioni nel componente.
+
+Il conteggio per proprietario cambia solo in checkout-api (159 → 165). Restano admin 68, client 66, domain 7, landing 5 e realtime 1. Per ripetere la classificazione dell'intero array `complex` applicare nell'ordine queste regole.
+
+1. Prima esaminare i percorsi contenenti checkout-api, group-order, individual-ordering, checkout, cart o promotions (206 → 212). Su carrello e pagamento conservare prove di concorrenza e ripetizione delle richieste. Nello storage verificare la selezione delle risorse dentro la transazione.
+2. Tra i restanti dare precedenza a indice ≥ 50 o almeno quattro modifiche negli ultimi 80 commit (21 → 21). Controllare calendario, configurazione e proiezioni con esempi di input prima delle estrazioni.
+3. Per gli altri intervenire con il prossimo cambiamento del modulo (79 → 79). Il segnale da solo non giustifica un nuovo livello di astrazione.
+
+### Eccezioni e limiti
+
+- Le due coppie di corpi riguardano accesso admin/client e presentazione di magazzino/menu. Le superfici mantengono cicli di vita distinti. I tipi residui appartengono a sezioni della landing, contratti carrello/MCP, modelli e fixture, conversione e persistenza. La stessa forma non stabilisce un proprietario condiviso.
+- I sette doppi cast restano in cinque punti di lettura o manutenzione dei dati persistiti e due adattamenti HTTP MCP. Per rimuoverli servono prove sui dati storici e sulle interfacce di trasporto. Nei catch vuoti distinguere recuperi facoltativi da errori che richiedono un esito visibile. I test del gruppo verificano sia il guasto superato sia quello corrente.
+- Knip 5.85.0 segnala 164 file nella base. Comprendono 38 configurazioni, 72 test e fixture, 35 evidenze, 14 ingressi API, quattro script e il worker delle notifiche. Verificare sempre i riferimenti indiretti. Nel pacchetto testing è stato rimosso jest-dom, già dichiarato da admin. jsdom serve all'ambiente Vitest. Le configurazioni dei workspace, gli strumenti di build e le dipendenze E2E richiedono una verifica sui comandi che li caricano.
+
+Per le verifiche di prodotto vedere la [checklist di collaudo](testing/refactor-close.md).
+
+A parità di versione Knip, dopo l'intervento restano 164 file segnalati, 42 export (da 44), 151 tipi, 21 dipendenze di sviluppo (da 22) e zero export duplicati (da due). Il nuovo helper dei server è caricato dalle configurazioni Playwright. Il controllo dei confini passa, con 43 riferimenti consultivi tra feature da valutare separatamente.
