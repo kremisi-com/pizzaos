@@ -1,8 +1,24 @@
-import { orderStorageKey } from "./draft";
 import type { IndividualCheckout } from "@pizzaos/domain";
-import { copyIndividualCart, isIndividualCart } from "./draft";
+import { copyIndividualCart, isIndividualCart, orderStorageKey } from "./draft";
 
 const KEY = "pizzaos.individual-checkout.v1";
+
+export type RetainCheckoutLock = (until: Promise<void>) => void;
+
+/** Never queue a submission. Retain the lock for the POST and, without storage, until resolution. */
+export async function withCheckoutLock<T>(change: (retain?: RetainCheckoutLock) => T, ifBusy?: () => void): Promise<T | undefined> {
+  const key = orderStorageKey(KEY);
+  if (!navigator.locks) return change();
+  return new Promise<T | undefined>((resolve, reject) => {
+    void navigator.locks.request(key, { ifAvailable: Boolean(ifBusy) }, lock => {
+      if (key !== orderStorageKey(KEY)) return resolve(undefined);
+      if (!lock) { ifBusy?.(); return resolve(undefined); }
+      let held: Promise<void> | undefined;
+      resolve(change(until => { held = until; }));
+      return held;
+    }).catch(reject);
+  });
+}
 
 export interface IndividualCheckoutAttempt {
   key: string;

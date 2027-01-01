@@ -4,6 +4,7 @@ import type { IndividualApi, IndividualStore, InventoryApi, InventoryMutation, S
 import { cleanupDom, domFireEvent, domScreen, domWaitFor, renderDom } from "@pizzaos/testing";
 import { IndividualOperationsShell } from "../composition/individual-operations-shell";
 import { AdminToastProvider } from "../composition/admin-toast";
+import { rememberActiveStore } from "../composition/active-store";
 
 const { create, refresh, poll } = vi.hoisted(() => ({ create: vi.fn(), poll: { current: undefined as (() => void) | undefined }, refresh: { current: undefined as (() => void) | undefined } }));
 vi.mock("../composition/api/individual-api", () => ({ createIndividualApi: create }));
@@ -88,9 +89,9 @@ function fixture(initial: Partial<IndividualStore> = {}, response: (store: Indiv
     stores: async () => [structuredClone(current), ...structuredClone(otherStores)], catalog, orders, saveStore, saveInventory, saveProfile, suggestQuantities: async () => [], suggestAllergens: async () => [{ ingredientId: "farina", name: "Farina", food: { contains: ["Glutine"], mayContain: [] } }],
     quote: unexpected, checkout: unexpected, reconcile: unexpected, action: unexpected, notes: unexpected, invite: unexpected
   };
-  create.mockReturnValue(api);
+  create.mockReturnValue(Object.assign(api, { setup: async () => ({ settings: { departments: [] } }) }));
   renderDom(<AdminToastProvider><IndividualOperationsShell /></AdminToastProvider>);
-  return { saveStore, saveInventory, saveProfile, catalog,
+  return { api, saveStore, saveInventory, saveProfile, catalog,
     change: (change: Partial<IndividualStore>) => { current = { ...current, ...change }; },
     snapshot: () => structuredClone(current)
   };
@@ -117,6 +118,93 @@ async function confirmAi() {
   domFireEvent.click(await domScreen.findByRole("checkbox", { name: "Verificato Farina" }));
   domFireEvent.click(domScreen.getByRole("button", { name: "Conferma e salva" }));
 }
+
+describe("riconnessione della coda dopo la perdita della sede", () => {
+  it("ricontrolla la sede quando la rete torna prima dell'errore iniziale", async () => {
+    const orders = vi.fn<IndividualApi["orders"]>(async () => []);
+    const { api } = fixture({}, store => store, [], orders);
+    let fail!: (reason: Error) => void;
+    const stores = vi.spyOn(api, "stores").mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    await act(async () => {});
+    expect(stores).toHaveBeenCalledTimes(1);
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    await act(async () => { fail(new TypeError("Connessione interrotta")); });
+    expect(stores).toHaveBeenCalledTimes(2);
+    expect(orders).toHaveBeenCalledWith("roma");
+    await domScreen.findByLabelText("Scorta Farina");
+  });
+
+  it.each([401, 403])("nasconde la comanda alla revoca durante il polling (%s)", async status => {
+    window.history.replaceState(null, "", "/operazioni/ordini");
+    const orders = vi.fn<IndividualApi["orders"]>().mockResolvedValueOnce([{
+      id: "test-1", storeId: "roma", customerId: "alice", revision: 1,
+      contact: { name: "Alice", email: "alice@example.test", phone: "3331234567" },
+      cart: { storeId: "roma", mode: "pickup", slotId: "slot", notes: "", lines: [] },
+      quote: { fingerprint: "q", subtotalCents: 800, deliveryCents: 0, totalCents: 800, slotId: "slot",
+        slotStartsAt: "2026-11-27T20:00:00.000Z", lines: [] },
+      createdAt: "2026-11-27T18:00:00.000Z", submittedAt: "2026-11-27T18:00:00.000Z",
+      status: "awaiting_acceptance", payment: "cash_due", method: "cash", notes: "",
+      acceptanceDeadline: null, reservationExpiresAt: null, reservationReleased: false,
+      unavailableProductIds: [], providerIntentId: null, refundId: null, refundAttempt: 0,
+    }]).mockRejectedValue(Object.assign(new Error("Accesso revocato"), { status }));
+    fixture({}, store => store, [], orders);
+    const name = "Apri ordine test-1 di Alice";
+    await domScreen.findByRole("button", { name });
+    await act(async () => { poll.current?.(); });
+    expect(orders).toHaveBeenCalledTimes(2);
+    expect(domScreen.queryByRole("button", { name })).toBeNull();
+    expect(domScreen.queryByRole("link", { name: "Visualizzazione Operativa" })).toBeNull();
+  });
+
+  it("recupera la sede della scheda anche se un'altra scheda ha cambiato preferenza", async () => {
+    const orders = vi.fn<IndividualApi["orders"]>(async () => []);
+    const { api } = fixture({}, store => store, [{
+      id: "altra", name: "Altra", latitude: 0, longitude: 0, acceptingOrders: true,
+      ingredients: [], products: [], slots: [], deliveryBands: [],
+    }], orders);
+    await domScreen.findByLabelText("Scorta Farina");
+    vi.spyOn(api, "stores").mockRejectedValueOnce(new TypeError("Connessione interrotta"));
+    await act(async () => { refresh.current?.(); });
+    rememberActiveStore("altra");
+    orders.mockClear();
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(orders).toHaveBeenCalledWith("roma");
+  });
+
+  it.each([true, false])("ricontrolla i permessi prima di riaprire, accesso %s", async allowed => {
+    const orders = vi.fn<IndividualApi["orders"]>(async () => []);
+    const { api } = fixture({}, store => store, [], orders);
+    await domScreen.findByLabelText("Scorta Farina");
+    const session = vi.spyOn(api, "session");
+    vi.spyOn(api, "stores").mockRejectedValueOnce(new TypeError("Connessione interrotta"));
+    await act(async () => { refresh.current?.(); });
+    expect(domScreen.queryByLabelText("Scorta Farina")).toBeNull();
+    orders.mockClear();
+    if (!allowed) session.mockResolvedValue({ actor: null, storeIds: [], superadmin: false });
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    expect(session).toHaveBeenCalledTimes(2);
+    if (allowed) {
+      expect(orders).toHaveBeenCalledWith("roma");
+      await domScreen.findByLabelText("Scorta Farina");
+    } else {
+      expect(orders).not.toHaveBeenCalled();
+      expect(domScreen.queryByLabelText("Scorta Farina")).toBeNull();
+    }
+  });
+
+  it("una lettura tardiva non ripristina una sede revocata", async () => {
+    const { api, snapshot } = fixture();
+    await domScreen.findByLabelText("Scorta Farina");
+    let finish!: (stores: IndividualStore[]) => void;
+    vi.spyOn(api, "stores").mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce([]);
+    await act(async () => { refresh.current?.(); });
+    await act(async () => { refresh.current?.(); });
+    expect(domScreen.queryByLabelText("Scorta Farina")).toBeNull();
+    await act(async () => { finish([snapshot()]); });
+    expect(domScreen.queryByLabelText("Scorta Farina")).toBeNull();
+  });
+});
 
 describe("salvataggio configurazione dalla bozza operatore", () => {
   it("attende il risultato della coda lenta prima del polling successivo", async () => {

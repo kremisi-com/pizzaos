@@ -30,9 +30,11 @@ const stripeEnv = {
   PIZZAOS_SANDBOX_STRIPE_WEBHOOK_SECRET: "whsec_" + "b".repeat(32),
 };
 
-function testProvider(duplicate: boolean) {
+function testProvider(scenario: string) {
+  const duplicate = scenario === "ambiguous", interruptRefund = scenario === "refund-interrupted";
   let wrongPlatform = true, status = "requires_payment_method", creates = 0, refunds = 0, accounts = 0;
   let losePaymentRead = false, refundKey = "", cancelled = 0;
+  const refundRecovery = { lookupFails: interruptRefund, readFails: interruptRefund, lookupErrors: 0, readErrors: 0 };
   let metadata: Record<string, string> = {};
   const registrations: URLSearchParams[] = [];
   const account = { id: "acct_testStore", type: "none", country: "IT", metadata: { pizzaosSandbox: "" },
@@ -69,16 +71,29 @@ function testProvider(duplicate: boolean) {
     }
     if (path === "GET /v1/payment_intents/pi_test") {
       if (losePaymentRead) { losePaymentRead = false; throw new Error("Read timeout"); }
-      return Response.json({ id: "pi_test", status, metadata });
+      return Response.json({ id: "pi_test", status, metadata, client_secret: "pi_test_secret_mock" });
     }
     if (path === "POST /v1/payment_intents/pi_test/cancel") {
       cancelled++;
       status = "canceled";
       return Response.json({ id: "pi_test", status, metadata });
     }
-    if (path === "GET /v1/refunds") return Response.json({ data: refundKey ? [
-      { id: "re_test", status: "succeeded", metadata: { pizzaosOperationKey: refundKey } },
-    ] : [], has_more: false });
+    if (path === "GET /v1/refunds") {
+      if (refundKey && refundRecovery.lookupFails) {
+        refundRecovery.lookupErrors++;
+        throw new Error("Refund lookup timeout");
+      }
+      return Response.json({ data: refundKey ? [
+        { id: "re_test", status: interruptRefund ? "pending" : "succeeded", metadata: { pizzaosOperationKey: refundKey } },
+      ] : [], has_more: false });
+    }
+    if (path === "GET /v1/refunds/re_test") {
+      if (refundRecovery.readFails) {
+        refundRecovery.readErrors++;
+        throw new Error("Refund read timeout");
+      }
+      return Response.json({ id: "re_test", status: "succeeded" });
+    }
     if (path === "POST /v1/refunds") {
       refunds++;
       refundKey = params.get("metadata[pizzaosOperationKey]") ?? "";
@@ -86,12 +101,12 @@ function testProvider(duplicate: boolean) {
     }
     throw new Error("Unexpected request");
   });
-  return { fetch, account, registrations, cancelCount: () => cancelled, challenge: () => { status = "requires_action"; },
+  return { fetch, account, registrations, refundRecovery, cancelCount: () => cancelled, challenge: () => { status = "requires_action"; },
     wrong: () => { wrongPlatform = true; }, verify: () => { wrongPlatform = false; }, pay: () => { status = "succeeded"; losePaymentRead = true; },
     counts: () => ({ accounts, creates, refunds }) };
 }
 
-it.each(["cash", "card", "abandoned", "mismatch", "addition", "existing", "wrong-controller", "ambiguous"])("riapre la copia, isola i ruoli e verifica il checkout (%s)", async scenario => {
+it.each(["cash", "card", "refund-interrupted", "abandoned", "mismatch", "addition", "existing", "wrong-controller", "ambiguous"])("riapre la copia, isola i ruoli e verifica il checkout (%s)", async scenario => {
   const cards = scenario !== "cash";
   const blocked = scenario === "mismatch" || scenario === "wrong-controller" || scenario === "ambiguous";
   const target = new URL(db);
@@ -100,7 +115,7 @@ it.each(["cash", "card", "abandoned", "mismatch", "addition", "existing", "wrong
   const schema = "sandbox_" + randomUUID().replaceAll("-", "");
   const pool = new Pool({ connectionString: db, options: "-c search_path=" + schema });
   const network = vi.fn(() => { throw new Error("Chiamata esterna"); });
-  const provider = testProvider(scenario === "ambiguous");
+  const provider = testProvider(scenario);
   vi.stubGlobal("fetch", cards ? provider.fetch : network);
   const app = await buildOperationalSandbox(pool, config, cards ? stripeEnv : {
     PIZZAOS_SANDBOX_RECONCILE_AUTH: stripeEnv.PIZZAOS_SANDBOX_RECONCILE_AUTH,
@@ -226,8 +241,8 @@ it.each(["cash", "card", "abandoned", "mismatch", "addition", "existing", "wrong
     const input = { cart, fingerprint, phone, method: "cash", idempotencyKey: randomUUID() };
     if (cards) {
       const card = { ...input, method: "card" };
-      const tick = async (token = stripeEnv.PIZZAOS_SANDBOX_RECONCILE_AUTH, params = "") =>
-        (await app.inject({ method: "POST", url: "/v1/internal/sandbox-reconcile" + params,
+      const tick = async (token = stripeEnv.PIZZAOS_SANDBOX_RECONCILE_AUTH, params = "", receiver = app) =>
+        (await receiver.inject({ method: "POST", url: "/v1/internal/sandbox-reconcile" + params,
           headers: { authorization: "Bearer " + token } })).statusCode;
       expect(await tick(randomUUID())).toBe(403);
       expect(await tick(undefined, "?storeId=copia")).toBe(400);
@@ -268,6 +283,8 @@ it.each(["cash", "card", "abandoned", "mismatch", "addition", "existing", "wrong
       expect((await call(customer, "POST", "checkouts", card)).json()).toMatchObject({ order: { id: order.id } });
       if (scenario === "abandoned") {
         provider.challenge();
+        expect((await call(customer, "POST", "orders/" + order.id + "/reconcile", {})).json())
+          .toMatchObject({ authenticationRequired: true, order: { id: order.id, status: "pending_payment" } });
         expect(await tick()).toBe(204);
         expect(provider.cancelCount()).toBe(0);
         vi.setSystemTime(new Date(Date.parse(order.reservationExpiresAt!) + 1000));
@@ -278,29 +295,92 @@ it.each(["cash", "card", "abandoned", "mismatch", "addition", "existing", "wrong
         return;
       }
       const stripe = new Stripe(stripeEnv.PIZZAOS_SANDBOX_STRIPE_SECRET_KEY);
-      const send = async (change: object, secret = stripeEnv.PIZZAOS_SANDBOX_STRIPE_WEBHOOK_SECRET) => {
+      const send = async (change: object, secret = stripeEnv.PIZZAOS_SANDBOX_STRIPE_WEBHOOK_SECRET, receiver = app) => {
         const payload = JSON.stringify({ id: "evt_1", type: "payment_intent.succeeded", account: provider.account.id,
           livemode: false, data: { object: { id: "pi_test", object: "payment_intent" } }, ...change });
         const signature = stripe.webhooks.generateTestHeaderString({ payload, secret });
-        return app.inject({ method: "POST", url: "/v1/stripe/connect-webhook", payload,
+        return receiver.inject({ method: "POST", url: "/v1/stripe/connect-webhook", payload,
           headers: { "content-type": "application/json", "stripe-signature": signature } });
       };
       provider.pay();
       expect((await send({}, "other")).statusCode).toBe(400);
       expect((await send({ livemode: true })).statusCode).toBe(400);
       expect((await send({ account: "acct_other" })).statusCode).toBe(400);
+      await pool.query("INSERT INTO ordering_entity_records(namespace,id,version,document) VALUES('ordering-stores','second',1,'{}')");
+      const connect = createSandboxStripe(pool, stripeEnv)!;
+      await connect.ensure("second");
+      const accounts = await connect.accounts(pool, [store.id, "second"], false);
+      expect(accounts.get(store.id)).toBe(provider.account.id);
+      expect(accounts.get("second")).toBe("acct_second");
+      await expect(connect.payments.create({ orderId: order.id, totalCents: 800, key: "blocked", stripeAccount: "acct_second" })).rejects.toThrow();
+      expect(provider.counts().creates).toBe(1);
+      const history = async () => (await call(operator, "GET", "orders?storeId=copia")).json<IndividualOrder[]>();
+      const pending = await history();
+      expect(pending).toMatchObject([{ id: order.id, status: "pending_payment" }]);
+      const callsBefore = provider.fetch.mock.calls.length;
+      const foreign = { id: "evt_foreign", account: "acct_second", data: { object: {
+        id: "pi_test", object: "payment_intent", metadata: { individualOrderId: order.id },
+      } } };
+      expect((await send(foreign)).statusCode).toBe(204);
+      expect(await history()).toEqual(pending);
+      expect(provider.fetch.mock.calls.slice(callsBefore).some(([, init]) =>
+        new Headers(init.headers).get("Stripe-Account") === provider.account.id)).toBe(false);
       expect((await send({})).statusCode).toBe(503);
       expect((await pool.query("SELECT id FROM runtime_stripe_events WHERE id='evt_1'")).rowCount).toBe(0);
+      const cold = await buildOperationalSandbox(pool, config, stripeEnv);
+      try {
+        const duplicates = await Promise.all([send({}), send({}, undefined, cold)]);
+        expect(duplicates.map(response => response.statusCode)).toEqual([204, 204]);
+      } finally { await cold.close(); }
+      const paid = await history();
+      expect(paid).toMatchObject([{ id: order.id, payment: "paid", status: "awaiting_acceptance" }]);
+      expect(paid[0].revision).toBe(pending[0].revision + 1);
+      const restarted = await buildOperationalSandbox(pool, config, stripeEnv);
+      const callsAfterPayment = provider.fetch.mock.calls.length;
+      try {
+        expect((await send({}, undefined, restarted)).statusCode).toBe(204);
+      } finally { await restarted.close(); }
       expect((await send({})).statusCode).toBe(204);
-      expect((await send({})).statusCode).toBe(204);
-      expect((await call(operator, "GET", "orders?storeId=copia")).json()).toMatchObject([{ id: order.id, payment: "paid" }]);
+      expect(await history()).toEqual(paid);
+      expect(provider.fetch.mock.calls.slice(callsAfterPayment).some(([url]) => url.includes("/payment_intents/"))).toBe(false);
       await call(operator, "POST", "orders/" + order.id + "/actions", { action: "cancel" });
       expect((await pool.query("SELECT document->'value'->>'payment' as payment FROM ordering_entity_records WHERE namespace='ordering-orders'")).rows[0].payment).toBe("refund_pending");
+      expect(provider.counts().refunds).toBe(1);
+      if (scenario === "refund-interrupted") {
+        const peer = await buildOperationalSandbox(pool, config, stripeEnv);
+        try {
+          expect(await Promise.all([tick(), tick(undefined, "", peer)])).toEqual([204, 204]);
+        } finally { await peer.close(); }
+        expect(provider.refundRecovery.lookupErrors).toBeGreaterThan(0);
+        expect(await history()).toMatchObject([{ id: order.id, status: "cancelled", payment: "refund_pending" }]);
+        provider.refundRecovery.lookupFails = false;
+        expect(await tick()).toBe(204);
+        const refunded = { id: "evt_refund", type: "refund.updated",
+          data: { object: { id: "re_test", object: "refund", payment_intent: "pi_test", status: "succeeded" } } };
+        const errorsBeforeWebhook = provider.refundRecovery.readErrors;
+        expect((await send(refunded)).statusCode).toBe(503);
+        expect(provider.refundRecovery.readErrors).toBeGreaterThan(errorsBeforeWebhook);
+        expect((await pool.query("SELECT id FROM runtime_stripe_events WHERE id='evt_refund'")).rowCount).toBe(0);
+        expect(await history()).toMatchObject([{ id: order.id, status: "cancelled", payment: "refund_pending" }]);
+        provider.refundRecovery.readFails = false;
+        expect((await send(refunded)).statusCode).toBe(204);
+        expect((await send(refunded)).statusCode).toBe(204);
+        expect((await pool.query("SELECT id FROM runtime_stripe_events WHERE id='evt_refund'")).rowCount).toBe(1);
+        const settled = await history();
+        expect(settled).toMatchObject([{ id: order.id, status: "cancelled", payment: "refunded" }]);
+        // A distinct, delayed payment success must not undo the later refund.
+        expect((await send({ id: "evt_late_success" })).statusCode).toBe(204);
+        expect(await history()).toEqual(settled);
+      }
       expect(await tick()).toBe(204);
       expect(await tick()).toBe(204);
       expect((await call(customer, "GET", "orders")).json()).toMatchObject([{ id: order.id, payment: "refunded" }]);
       expect((await send({})).statusCode).toBe(204);
-      expect(provider.counts()).toEqual({ accounts: 1, creates: 1, refunds: 1 });
+      expect(provider.counts()).toEqual({ accounts: 2, creates: 1, refunds: 1 });
+      const refunds = provider.fetch.mock.calls.filter(([url, init]) => url.endsWith("/refunds") && init.method === "POST");
+      expect(refunds).toHaveLength(1);
+      expect(new Headers(refunds[0][1].headers).get("Stripe-Account")).toBe(provider.account.id);
+      expect(new URLSearchParams(String(refunds[0][1].body)).get("payment_intent")).toBe("pi_test");
       expect((await pool.query("SELECT id FROM runtime_stripe_events WHERE id='evt_1'")).rowCount).toBe(1);
       const update = { id: "evt_account", type: "account.updated" };
       provider.account.charges_enabled = false;
@@ -313,14 +393,6 @@ it.each(["cash", "card", "abandoned", "mismatch", "addition", "existing", "wrong
       provider.account.capabilities.card_payments = "active";
       expect((await send({ ...update, id: "evt_reactivated" })).statusCode).toBe(204);
       expect((await call(customer, "GET", path)).json<IndividualStore>().acceptingCards).toBe(true);
-      await pool.query("INSERT INTO ordering_entity_records(namespace,id,version,document) VALUES('ordering-stores','second',1,'{}')");
-      const connect = createSandboxStripe(pool, stripeEnv)!;
-      await connect.ensure("second");
-      const accounts = await connect.accounts(pool, [store.id, "second"], false);
-      expect(accounts.get(store.id)).toBe(provider.account.id);
-      expect(accounts.get("second")).toBe("acct_second");
-      await expect(connect.payments.create({ orderId: order.id, totalCents: 800, key: "blocked", stripeAccount: "acct_second" })).rejects.toThrow();
-      expect(provider.counts().creates).toBe(1);
       return;
     }
     await call(customer, "POST", "checkouts", { ...input, method: "card" }, 409);

@@ -4,9 +4,10 @@ import type { CardElementProps } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js/pure";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IndividualApi, IndividualCart, IndividualCheckoutResult, IndividualOrder, IndividualQuote, IndividualStore, PromotionsApi } from "@pizzaos/domain";
-import { cleanupDom as cleanup, renderDom as render, domScreen as screen, domFireEvent as fireEvent, domWaitFor as waitFor } from "@pizzaos/testing";
+import { cleanupDom as cleanup, renderDom as render, domScreen as screen, domFireEvent as fireEvent, domWaitFor as waitFor, domWithin } from "@pizzaos/testing";
 import { IndividualOrderingScreen } from "../features/individual-ordering/components/individual-ordering-screen";
-import { writeIndividualDraft } from "../features/individual-ordering";
+import { readCheckoutAttempt, readIndividualDraft, writeIndividualDraft } from "../features/individual-ordering";
+import { createCheckoutAttempt, writeCheckoutAttempt } from "../features/individual-ordering/checkout-attempt";
 
 type CardProbe = { id: number; value: string; active: boolean; unmount: () => void };
 const stripe = vi.hoisted(() => ({
@@ -400,5 +401,335 @@ describe("preventivo verificato durante refresh equivalente individuale", () => 
     const confirm = screen.getByRole("button", { name: /Conferma e paga/ }); expect(confirm).toHaveProperty("disabled", true);
     expect(confirm.textContent).not.toMatch(/8,00/); expect(await screen.findByRole("button", { name: /Riprova/i })).toBeTruthy();
     expectOriginalFields(fields); expect(api.checkout).not.toHaveBeenCalled(); expect(stripe.confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkout in contanti in due schede della stessa origine", () => {
+  it.each([false, true])("riprende la consegna dopo ricarica senza cancellare un nuovo indirizzo (%s)", async changed => {
+    const { api } = fixture();
+    const address = { text: "Via del Pilota 7, Roma", latitude: 41.9, longitude: 12.5 };
+    const delivery: IndividualCart = { ...cart, mode: "delivery", address };
+    const input = { cart: delivery, fingerprint: quote.fingerprint, phone: "3331234567", method: "cash" as const, idempotencyKey: "delivery-retry" };
+    writeIndividualDraft(localStorage, delivery);
+    writeCheckoutAttempt(localStorage, createCheckoutAttempt("customer", input));
+    expect(readIndividualDraft(localStorage)?.address).toBeUndefined();
+    const next = { ...address, text: "Via del Pilota 9, Roma", coordinatesAt: Date.now() };
+    if (changed) writeIndividualDraft(localStorage, { ...delivery, address: next });
+    vi.mocked(api.checkout).mockResolvedValueOnce({ order: { ...order("paid"), cart: delivery, method: "cash", payment: "cash_due", providerIntentId: null } });
+    render(<IndividualOrderingScreen api={api} contactApi={savedCustomerContact} view="checkout" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Recupera tentativo ordine" }));
+    await screen.findByRole("heading", { name: "Ordine inviato" });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(api.checkout).toHaveBeenCalledWith(input);
+    expect(readCheckoutAttempt(localStorage)).toBeNull();
+    expect(readIndividualDraft(localStorage)?.lines).toEqual(changed ? delivery.lines : []);
+    if (changed) expect(readIndividualDraft(localStorage)?.address).toEqual(next);
+  });
+
+  async function open(tabs = 1) {
+    const { api } = fixture();
+    const response = deferred<IndividualCheckoutResult>();
+    vi.mocked(api.checkout).mockReturnValue(response.promise);
+    writeIndividualDraft(localStorage, cart);
+    const views = Array.from({ length: tabs }, () =>
+      render(<IndividualOrderingScreen api={api} contactApi={savedCustomerContact} view="checkout" />));
+    const buttons = await waitFor(() => {
+      const submit = screen.getAllByRole("button", { name: "Conferma e invia ordine" });
+      expect(submit).toHaveLength(tabs);
+      for (const button of submit) expect(button).toHaveProperty("disabled", false);
+      return submit;
+    }, { timeout: 4000 });
+    return { api, views, buttons, response };
+  }
+
+  async function setup(tabs = 1) {
+    const { api, views, buttons, response } = await open(tabs);
+    fireEvent.click(buttons[0]);
+    await waitFor(() => expect(api.checkout).toHaveBeenCalledTimes(1));
+    const input = vi.mocked(api.checkout).mock.calls[0][0];
+    const complete = () => act(async () => {
+      response.resolve({ order: { ...order("paid"), method: "cash", payment: "cash_due", providerIntentId: null } });
+    });
+    return { api, views, buttons, input, complete };
+  }
+
+  it("una seconda scheda già aperta recupera il tentativo in corso senza generare un altro invio", async () => {
+    const { api, views, buttons, input, complete } = await setup(2);
+    await act(async () => { fireEvent.click(buttons[1]); });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(readCheckoutAttempt(localStorage)?.key).toBe(input.idempotencyKey);
+    const second = domWithin(views[1].container);
+    const recover = await second.findByRole("button", { name: "Recupera tentativo ordine" });
+    expect(recover).toHaveProperty("disabled", false);
+    await complete();
+    vi.mocked(api.orders).mockClear();
+    await act(async () => { fireEvent.click(recover); });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(api.orders).toHaveBeenCalled();
+    expect(readCheckoutAttempt(localStorage)).toBeNull();
+  });
+
+  it("non reinvia la vecchia chiave rifiutata se un altro tentativo è già stato completato", async () => {
+    const { api, views, buttons } = await open(2);
+    let reject!: (error: Error) => void;
+    vi.mocked(api.checkout).mockReturnValueOnce(new Promise((_, failure) => { reject = failure; }));
+    await act(async () => { fireEvent.click(buttons[0]); });
+    await act(async () => { fireEvent.click(buttons[1]); });
+    const second = domWithin(views[1].container);
+    const recover = await second.findByRole("button", { name: "Recupera tentativo ordine" });
+    const old = vi.mocked(api.checkout).mock.calls[0][0];
+    await act(async () => { reject(Object.assign(new Error("Sospeso"), { code: "ordering_suspended" })); });
+    expect(readCheckoutAttempt(localStorage)).toBeNull();
+    const first = domWithin(views[0].container);
+    const submit = await first.findByRole("button", { name: "Conferma e invia ordine" });
+    await waitFor(() => expect(submit).toHaveProperty("disabled", false));
+    vi.mocked(api.checkout).mockResolvedValue({ order: { ...order("paid"), method: "cash", payment: "cash_due", providerIntentId: null } });
+    await act(async () => { fireEvent.click(submit); });
+    await first.findByRole("heading", { name: "Ordine inviato" });
+    expect(vi.mocked(api.checkout).mock.calls[1][0].idempotencyKey).not.toBe(old.idempotencyKey);
+    vi.mocked(api.orders).mockClear();
+    await act(async () => { fireEvent.click(recover); });
+    expect(api.checkout).toHaveBeenCalledTimes(2);
+    expect(api.orders).toHaveBeenCalled();
+    expect(second.queryByRole("heading", { name: "Ordine inviato" })).toBeNull();
+  });
+
+  it("blocca il carrello superato dopo la conferma in un'altra scheda senza marker residuo", async () => {
+    const { api, buttons, complete } = await setup(2);
+    await complete();
+    expect(readCheckoutAttempt(localStorage)).toBeNull();
+    await act(async () => { fireEvent.click(buttons[1]); });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(readIndividualDraft(localStorage)?.lines).toEqual([]);
+    expect((await screen.findByRole("alert")).textContent).toContain("Il carrello è stato modificato in un'altra scheda");
+  });
+
+  it("mantiene il tentativo in memoria se il salvataggio locale fallisce", async () => {
+    const { api, buttons, response } = await open();
+    const storage: Storage = Object.getPrototypeOf(localStorage);
+    vi.spyOn(storage, "setItem").mockImplementation(() => { throw new DOMException("Quota", "QuotaExceededError"); });
+    fireEvent.click(buttons[0]);
+    await waitFor(() => expect(api.checkout).toHaveBeenCalledTimes(1));
+    await act(async () => { response.resolve({ order: { ...order("paid"), method: "cash", payment: "cash_due", providerIntentId: null } }); });
+    await screen.findByRole("heading", { name: "Ordine inviato" });
+    expect(readCheckoutAttempt(localStorage)).toBeNull();
+  });
+
+  function installCheckoutLock() {
+    let held: ReturnType<typeof deferred<void>> | null = null;
+    const request = vi.fn(async (_key: string, options: LockOptions, claim: (lock: object | null) => Promise<void> | void) => {
+      if (held && options.ifAvailable) return claim(null);
+      while (held) await held.promise;
+      const owner = deferred<void>();
+      held = owner;
+      try { await claim({}); } finally { held = null; owner.resolve(); }
+    });
+    vi.stubGlobal("navigator", Object.create(navigator, { locks: { value: { request } } }));
+    return { request, locked: () => !!held };
+  }
+
+  it("non duplica una POST ancora in volo prima del rifiuto e della successiva riapertura", async () => {
+    installCheckoutLock();
+    const { api, views, buttons, response } = await open(2);
+    let reject!: (error: Error) => void;
+    vi.mocked(api.checkout).mockReturnValueOnce(new Promise((_, failure) => { reject = failure; }));
+    await act(async () => { fireEvent.click(buttons[0]); });
+    const old = vi.mocked(api.checkout).mock.calls[0][0];
+    await act(async () => { fireEvent.click(buttons[1]); });
+    const recover = await domWithin(views[1].container).findByRole("button", { name: "Recupera tentativo ordine" });
+    await act(async () => { fireEvent.click(recover); });
+    await act(async () => { reject(Object.assign(new Error("Sospeso"), { code: "ordering_suspended" })); });
+    expect(readCheckoutAttempt(localStorage)).toBeNull();
+    const first = domWithin(views[0].container);
+    const submit = await first.findByRole("button", { name: "Conferma e invia ordine" });
+    await waitFor(() => expect(submit).toHaveProperty("disabled", false));
+    const success = { order: { ...order("paid"), method: "cash" as const, payment: "cash_due" as const, providerIntentId: null } };
+    vi.mocked(api.checkout).mockResolvedValueOnce(success);
+    await act(async () => { fireEvent.click(submit); });
+    await first.findByRole("heading", { name: "Ordine inviato" });
+    await act(async () => { response.resolve(success); });
+    expect(api.checkout).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(api.checkout).mock.calls[1][0].idempotencyKey).not.toBe(old.idempotencyKey);
+  });
+
+  it.each(["chiusura", "risposta persa"])("consente la ripresa della stessa chiave dopo %s nella scheda iniziale", async end => {
+    const { locked } = installCheckoutLock();
+    const { api, views, buttons, response } = await open(2);
+    let reject!: (error: Error) => void;
+    vi.mocked(api.checkout).mockReturnValueOnce(new Promise((_, failure) => { reject = failure; }));
+    await act(async () => { fireEvent.click(buttons[0]); });
+    const original = vi.mocked(api.checkout).mock.calls[0][0];
+    await act(async () => { fireEvent.click(buttons[1]); });
+    const second = domWithin(views[1].container);
+    const recover = await second.findByRole("button", { name: "Recupera tentativo ordine" });
+    await act(async () => { fireEvent.click(recover); });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(locked()).toBe(true);
+    await act(async () => {
+      if (end === "chiusura") views[0].unmount();
+      else reject(new Error("Risposta persa"));
+    });
+    expect(locked()).toBe(false);
+    await act(async () => { fireEvent.click(recover); });
+    expect(api.checkout).toHaveBeenCalledTimes(2);
+    expect(api.checkout).toHaveBeenLastCalledWith(original);
+    expect(locked()).toBe(true);
+    await act(async () => { response.resolve({ order: { ...order("paid"), method: "cash", payment: "cash_due", providerIntentId: null } }); });
+    await second.findByRole("heading", { name: "Ordine inviato" });
+    expect(locked()).toBe(false);
+  });
+
+  async function openWithFullStorage(all = false) {
+    const locks = installCheckoutLock();
+    const checkout = await open(2);
+    const storage: Storage = Object.getPrototypeOf(localStorage);
+    const save = storage.setItem;
+    vi.spyOn(storage, "setItem").mockImplementation(function(this: Storage, key, value) {
+      if (all || key === "pizzaos.individual-checkout.v1") throw new DOMException("Quota", "QuotaExceededError");
+      save.call(this, key, value);
+    });
+    return { ...checkout, ...locks };
+  }
+
+  it("a quota esaurita rimuove la bozza confermata e impedisce il secondo invio", async () => {
+    const { api, views, buttons, response } = await openWithFullStorage(true);
+    await act(async () => { fireEvent.click(buttons[0]); });
+    const first = domWithin(views[0].container);
+    const warning = first.queryByText(/Il browser non consente il salvataggio del tentativo/);
+    await act(async () => { response.resolve({ order: { ...order("paid"), method: "cash", payment: "cash_due", providerIntentId: null } }); });
+    await first.findByRole("heading", { name: "Ordine inviato" });
+    await act(async () => { fireEvent.click(buttons[1]); });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(readIndividualDraft(localStorage)).toBeNull();
+    expect(warning).not.toBeNull();
+  });
+
+  it("non accoda né invia una seconda richiesta se il salvataggio del marker supera la quota", async () => {
+    const { api, views, buttons, response, request, locked } = await openWithFullStorage();
+    await act(async () => { fireEvent.click(buttons[0]); });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(readCheckoutAttempt(localStorage)).toBeNull();
+    await act(async () => { fireEvent.click(buttons[1]); });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[1][1]).toMatchObject({ ifAvailable: true });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(locked()).toBe(true);
+    await domWithin(views[1].container).findByRole("alert");
+    await act(async () => { response.resolve({ order: { ...order("paid"), method: "cash", payment: "cash_due", providerIntentId: null } }); });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(locked()).toBe(false);
+    await domWithin(views[0].container).findByRole("heading", { name: "Ordine inviato" });
+    expect(readIndividualDraft(localStorage)?.lines).toEqual([]);
+  });
+
+  it.each(["recupero", "smontaggio"])("dopo un esito incerto senza spazio mantiene il lock fino al %s", async end => {
+    const { api, views, buttons, response, locked } = await openWithFullStorage();
+    vi.mocked(api.checkout).mockRejectedValueOnce(new Error("Risposta persa"));
+    await act(async () => { fireEvent.click(buttons[0]); });
+    const input = vi.mocked(api.checkout).mock.calls[0][0];
+    const recover = await domWithin(views[0].container).findByRole("button", { name: "Recupera tentativo ordine" });
+    await act(async () => { fireEvent.click(buttons[1]); });
+    expect(api.checkout).toHaveBeenCalledTimes(1);
+    expect(locked()).toBe(true);
+    if (end === "smontaggio") {
+      await act(async () => { views[0].unmount(); });
+    } else {
+      await act(async () => { fireEvent.click(recover); });
+      expect(api.checkout).toHaveBeenCalledTimes(2);
+      expect(api.checkout).toHaveBeenLastCalledWith(input);
+      await act(async () => { response.resolve({ order: { ...order("paid"), method: "cash", payment: "cash_due", providerIntentId: null } }); });
+      await domWithin(views[0].container).findByRole("heading", { name: "Ordine inviato" });
+      expect(readIndividualDraft(localStorage)?.lines).toEqual([]);
+    }
+    expect(locked()).toBe(false);
+  });
+
+  it("una bozza in memoria non cancella la modifica salvata nel frattempo da un'altra scheda", async () => {
+    const { api, buttons, response } = await open();
+    const storage: Storage = Object.getPrototypeOf(localStorage);
+    const saving = vi.spyOn(storage, "setItem").mockImplementation(() => { throw new DOMException("Quota", "QuotaExceededError"); });
+    fireEvent.change(screen.getByRole("textbox", { name: "Note per l'ordine" }), { target: { value: "Nota locale" } });
+    await waitFor(() => expect(buttons[0]).toHaveProperty("disabled", false));
+    fireEvent.click(buttons[0]);
+    await waitFor(() => expect(api.checkout).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.checkout).mock.calls[0][0].cart.notes).toBe("Nota locale");
+    saving.mockRestore();
+    const next = { ...cart, notes: "Nuova nota" };
+    writeIndividualDraft(localStorage, next);
+    await act(async () => { response.resolve({ order: { ...order("paid"), method: "cash", payment: "cash_due", providerIntentId: null } }); });
+    await screen.findByRole("heading", { name: "Ordine inviato" });
+    expect(readIndividualDraft(localStorage)).toEqual(next);
+  });
+
+  it.each(["cliente", "sede", "carrello di un'altra sede"])("senza marker controlla il contesto prima della conferma (%s)", async change => {
+    const { api, buttons, response } = await open();
+    fireEvent.click(buttons[0]);
+    await waitFor(() => expect(api.checkout).toHaveBeenCalledTimes(1));
+    localStorage.removeItem("pizzaos.individual-checkout.v1");
+    if (change === "carrello di un'altra sede") writeIndividualDraft(localStorage, { ...cart, storeId: "altra" });
+    const result = { ...order("paid"), method: "cash" as const, payment: "cash_due" as const, providerIntentId: null };
+    if (change === "cliente") result.customerId = "altro";
+    if (change === "sede") result.storeId = "altra";
+    await act(async () => { response.resolve({ order: result }); });
+    expect(screen.queryByRole("heading", { name: "Ordine inviato" })).toBeNull();
+    expect(readCheckoutAttempt(localStorage)).toBeNull();
+  });
+
+  it.each(["account", "sede", "unmount"])("ricontrolla %s mentre attende il lock", async change => {
+    const gate = deferred<void>();
+    const request = vi.fn(async (_key: string, _options: LockOptions, claim: (lock: object) => void) => { await gate.promise; claim({}); });
+    vi.stubGlobal("navigator", Object.create(navigator, { locks: { value: { request } } }));
+    const { api, views, buttons } = await open();
+    fireEvent.click(buttons[0]);
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    if (change === "unmount") views[0].unmount();
+    if (change === "account") {
+      const replacement = fixture().api;
+      vi.mocked(replacement.session).mockResolvedValue({ actor: null, superadmin: false, storeIds: [] });
+      views[0].rerender(<IndividualOrderingScreen api={replacement} contactApi={savedCustomerContact} view="checkout" />);
+    }
+    if (change === "sede") writeIndividualDraft(localStorage, { ...cart, storeId: "altra" });
+    await act(async () => { gate.resolve(); });
+    expect(api.checkout).not.toHaveBeenCalled();
+    expect(readCheckoutAttempt(localStorage)).toBeNull();
+  });
+
+  it("la conferma tardiva non svuota il carrello modificato da un'altra scheda", async () => {
+    const { complete } = await setup();
+    const changed = { ...cart, lines: [{ ...cart.lines[0], quantity: 2 }] };
+    writeIndividualDraft(localStorage, changed);
+    await complete();
+    expect(readIndividualDraft(localStorage)).toEqual(changed);
+    expect(readCheckoutAttempt(localStorage)).toBeNull();
+  });
+
+  it("la conferma tardiva non sovrascrive né elimina il tentativo successivo", async () => {
+    const { complete, input } = await setup();
+    const next = createCheckoutAttempt("customer", { ...input, idempotencyKey: "successivo" });
+    writeCheckoutAttempt(localStorage, next);
+    await complete();
+    expect(readCheckoutAttempt(localStorage)).toEqual(next);
+    expect(readIndividualDraft(localStorage)).toEqual(cart);
+  });
+
+  it.each([2, 3])("ricontrolla il marker sotto lock prima di aggiornarlo o rimuoverlo (passaggio %i)", async step => {
+    const gate = deferred<void>();
+    let calls = 0;
+    const request = vi.fn(async (_key: string, _options: LockOptions, claim: (lock: object) => boolean | void) => {
+      if (++calls === step) await gate.promise;
+      return claim({});
+    });
+    vi.stubGlobal("navigator", Object.create(navigator, { locks: { value: { request } } }));
+    const { complete, input } = await setup();
+    await complete();
+    expect(request).toHaveBeenCalledTimes(step);
+    expect(request.mock.calls[step - 1][1]).toMatchObject({ ifAvailable: false });
+    const next = createCheckoutAttempt("customer", { ...input, idempotencyKey: "successivo" });
+    writeCheckoutAttempt(localStorage, next);
+    await act(async () => { gate.resolve(); });
+    expect(readCheckoutAttempt(localStorage)).toEqual(next);
+    expect(readIndividualDraft(localStorage)).toEqual(cart);
+    expect(screen.queryByRole("heading", { name: "Ordine inviato" })).toBeNull();
+    expect(screen.queryByText(/Ordine inviato. Il ristorante/)).toBeNull();
   });
 });

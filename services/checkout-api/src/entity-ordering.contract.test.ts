@@ -13,7 +13,7 @@ import { registerRealtimeRoutes } from './realtime/http';
 import { registerPizzaOsMcp } from './mcp/http';
 import { registerMenuRoutes } from './menu-http';
 import { createPostgresMenuImages } from './menu-images';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { activateOrderingEntityStorage, convertOrderingStorage, createEntityOrderingRepository, entityOrderingSchemaSql } from './entity-ordering-repository';
 import { createOperationalEmailServices } from './operational-emails/index';
 import { createGroupOrderingService } from './group/group-service';
@@ -31,7 +31,6 @@ const schema = `entity_ordering_${randomUUID().replaceAll('-', '')}`;
 const admin = new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 2000 });
 const poolA = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schema}`, max: 4, connectionTimeoutMillis: 2000 });
 const poolB = new Pool({ connectionString: databaseUrl, options: `-c search_path=${schema}`, max: 4, connectionTimeoutMillis: 2000 });
-const fixtures: { schema: string; pools: Pool[] }[] = [];
 const now = () => new Date('2026-12-02T10:00:00.000Z');
 const operator: IndividualActor = { id: 'operator', name: 'Operatore', email: 'operator@example.test' };
 const customer = (id: string): IndividualActor => ({ id, name: `Cliente ${id}`, email: `${id}@example.test` });
@@ -75,19 +74,22 @@ function payments() {
   };
   return { gateway, create, refund, createEffects, refundEffects };
 }
-function runtime(pool: Pool, payment: ReturnType<typeof payments>, hooks?: OrderingRepositoryHooks) {
+function runtime(pool: Pool, payment: ReturnType<typeof payments>, hooks?: OrderingRepositoryHooks, clock = now) {
   const repository = createEntityOrderingRepository(pool, hooks);
-  const operational = createOperationalEmailServices({ repository, payments: payment.gateway, now,
+  const operational = createOperationalEmailServices({ repository, payments: payment.gateway, now: clock,
     superadminEmails: [operator.email], email: { mode: 'test_open', environment: 'test', from: 'noreply@example.test', sender: { send: async () => {} } },
   });
-  const groups = createGroupOrderingService({ repository: operational.repository, ordering: operational.service, payments: payment.gateway, now });
+  const groups = createGroupOrderingService({ repository: operational.repository, ordering: operational.service, payments: payment.gateway, now: clock });
   return { service: operational.service, groups, repository };
 }
 async function setup(stores: IndividualStore[] = [store()], hooks?: OrderingRepositoryHooks, orders: Record<string, IndividualOrder> = {}) {
   const fixtureSchema = `entity_commerce_${randomUUID().replaceAll('-', '')}`;
-  const pools = [0, 1].map(() => new Pool({ connectionString: databaseUrl, options: `-c search_path=${fixtureSchema}`, max: 4, connectionTimeoutMillis: 2000 }));
-  fixtures.push({ schema: fixtureSchema, pools });
   await admin.query(`CREATE SCHEMA "${fixtureSchema}"`);
+  const pools = [0, 1].map(() => new Pool({ connectionString: databaseUrl, options: `-c search_path=${fixtureSchema}`, max: 4, connectionTimeoutMillis: 2000 }));
+  onTestFinished(async () => {
+    await Promise.all(pools.map(pool => pool.end()));
+    await admin.query(`DROP SCHEMA IF EXISTS "${fixtureSchema}" CASCADE`);
+  }, 10000);
   await pools[0]!.query(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
   const source: OrderingState = { stores: Object.fromEntries(stores.map((value) => [value.id, value])), orders, memberships: [], idempotency: {}, events: [], cursor: 0 };
   await pools[0]!.query('INSERT INTO individual_ordering_state(id,snapshot) VALUES (1,$1)', [JSON.stringify(source)]);
@@ -142,22 +144,18 @@ beforeAll(async () => {
 afterAll(async () => {
   await Promise.all([poolA.end(), poolB.end()]);
   try {
-    for (const fixture of fixtures) {
-      await Promise.all(fixture.pools.map((pool) => pool.end()));
-      await admin.query(`DROP SCHEMA IF EXISTS "${fixture.schema}" CASCADE`);
-    }
     await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
   }
   finally { await admin.end(); }
 }, 10000);
 
 describe('writer commerciale canonico per entità', () => {
-  it('conserva il listino del carrello tra pool e concede una sola proroga', async () => {
+  it('conserva il listino tra pool con una sola proroga e blocca il checkout scaduto fino alla conferma', async () => {
     const source = store();
     source.menu = { id: 'published', name: 'Menu', sections: [{ id: 'products', name: 'Prodotti', productIds: source.products.map(product => product.id) }] };
-    const { a, b } = await setup([source]);
+    const { a, b, pools, payment } = await setup([source]);
     const token = randomUUID();
-    const rows = [line()];
+    const rows = [{ ...line(), notes: 'Ben cotta' }];
     const started = await a.service.cartPrices!('A', { token, action: 'start', lines: rows, expectedUnitCents: 1000 });
     await b.service.menu!.updatePublished!(operator, 'A', {
       menuId: source.menu.id, changes: [{ path: ['products', 'product-1', 'priceCents'], expected: 1000, value: 1200 }]
@@ -169,7 +167,23 @@ describe('writer commerciale canonico per entità', () => {
     expect(attempts.map(attempt => attempt.status).sort()).toEqual(['fulfilled', 'rejected']);
     const extended = await b.service.cartPrices!('A', { token, action: 'read', lines: rows });
     expect(extended).toMatchObject({ expiresAt: '2026-12-02T10:20:00.000Z', canExtend: false });
-  });
+
+    const alice = customer('alice');
+    const draft = { ...cart(), priceToken: token, lines: rows };
+    const stale = await request(a.service, alice, draft);
+    const late = runtime(pools[1]!, payment, undefined, () => new Date('2026-12-02T10:20:00.000Z')).service;
+    await expect(late.checkout(alice, stale)).rejects.toMatchObject({ code: 'price_changed' });
+    expect(await late.customerAttempt!(alice, 'A', stale.idempotencyKey)).toBeNull();
+    expect(await late.orders(operator, 'A')).toHaveLength(0);
+    const review = await late.cartPrices!('A', { token, action: 'read', lines: rows });
+    expect(review).toMatchObject({
+      reviewRequired: true, changes: [{ previousUnitCents: 1000, currentUnitCents: 1200 }],
+    });
+    await late.cartPrices!('A', { token, action: 'renew', lines: rows, revision: review.revision });
+    const { order } = await late.checkout(alice, await request(late, alice, draft));
+    expect(order.quote).toMatchObject({ totalCents: 1200, lines: [{ notes: 'Ben cotta' }] });
+    expect(await late.orders(operator, 'A')).toHaveLength(1);
+  }, 15000);
   it.each(['meal', 'box', 'box-included', 'box-repeat'])('salva e recupera un checkout misto carta con composizione %s', async mode => {
     const configuration = store();
     const pizza = configuration.products[0]!;
@@ -210,7 +224,7 @@ describe('writer commerciale canonico per entità', () => {
   });
 
   for (const limiting of ['stock', 'slot'] as const) {
-    it(`due pool non superano l’ultima disponibilità ${limiting}`, async () => {
+    it(`due pool contendono l’ultima disponibilità ${limiting} e la riutilizzano dopo rifiuto e annullamento`, async () => {
       const { a, b } = await setup([store('A', limiting === 'stock' ? 1 : null, limiting === 'slot' ? 1 : 20)]);
       const alice = customer('alice'); const bob = customer('bob');
       const [inputA, inputB] = await Promise.all([request(a.service, alice), request(b.service, bob)]);
@@ -220,9 +234,56 @@ describe('writer commerciale canonico per entità', () => {
       const error = failure?.status === 'rejected' ? failure.reason as { code?: string } : null;
       if (limiting === 'slot') expect(error?.code).toBe('slot_unavailable');
       else expect(error?.code).toMatch(/^(inventory_changed|product_unavailable)$/);
-      expect(await a.service.orders(operator, 'A')).toHaveLength(1);
+      const orders = await a.service.orders(operator, 'A');
+      expect(orders).toHaveLength(1);
+      const first = orders[0]!;
+      const [loser, lostInput] = outcomes[0].status === 'rejected' ? [alice, inputA] : [bob, inputB];
+      expect(await b.service.customerAttempt!(loser, 'A', lostInput.idempotencyKey)).toBeNull();
+      expect(await b.service.action(operator, first.id, { action: 'cancel' }))
+        .toMatchObject({ status: 'cancelled', reservationReleased: true });
+
+      const retry = await request(a.service, loser, lostInput.cart);
+      const [left, right] = await Promise.all([
+        a.service.checkout(loser, retry), b.service.checkout(loser, structuredClone(retry)),
+      ]);
+      expect(left.order.id).toBe(right.order.id);
+      expect(left.order.id).not.toBe(first.id);
+      expect(await b.service.customerAttempt!(loser, 'A', retry.idempotencyKey))
+        .toMatchObject({ order: { id: left.order.id, status: 'awaiting_acceptance' } });
+      await a.service.action(operator, first.id, { action: 'cancel' });
+      await expect(b.service.quote(lostInput.cart, loser)).rejects.toMatchObject({ code: error!.code });
+      expect(await a.service.action(loser, left.order.id, { action: 'cancel' }, true))
+        .toMatchObject({ status: 'cancelled', reservationReleased: true });
+      expect((await b.service.quote(lostInput.cart, loser)).fingerprint).toBe(retry.fingerprint);
+      expect(await b.service.orders(operator, 'A')).toHaveLength(2);
     }, 15000);
   }
+
+  it('rivalida il ciclo del forno al checkout e propone il primo ritiro ancora preparabile', async () => {
+    const source = store();
+    source.products[0]!.pizza = { kind: 'formula', sourceId: 'p', defaultSelections: [] };
+    source.orderSchedule = { ...createDefaultWeeklyOrderSchedule(), services: {
+      week: Array.from({ length: 7 }, () => ({ kitchen: [{ from: 630, until: 720 }], pickup: [{ from: 660, until: 720 }], delivery: [] })),
+      exceptions: {}, ovens: [{ id: 'oven', size: 1, cycle: 15 }], interval: 15, deliveryLead: 0, age: 30, reserve: 0,
+    } };
+    const { pools, payment } = await setup([source]);
+    const early = runtime(pools[0]!, payment, undefined, () => new Date('2026-12-02T10:30:00+01:00')).service;
+    const late = runtime(pools[1]!, payment, undefined, () => new Date('2026-12-02T11:10:00+01:00')).service;
+    const alice = customer('alice');
+    const slots = (await early.catalog('A')).slots;
+    for (const minute of ['00', '15']) {
+      const start = new Date(`2026-12-02T11:${minute}:00+01:00`).toISOString();
+      const slot = slots.find(item => item.startsAt === start && item.service === 'pickup')!;
+      const stale = await request(early, alice, cart('A', 'product-1', slot.id));
+      await expect(late.checkout(alice, stale)).rejects.toMatchObject({ code: 'slot_unavailable' });
+      await expect(late.quote(stale.cart, alice)).rejects.toMatchObject({ code: 'slot_unavailable' });
+    }
+    expect(await late.orders(operator, 'A')).toHaveLength(0);
+    const input = await request(late, alice, { ...cart(), slotId: null });
+    const { order } = await late.checkout(alice, input);
+    expect(order.quote.slotStartsAt).toBe('2026-12-02T10:30:00.000Z');
+    expect(await late.orders(operator, 'A')).toHaveLength(1);
+  }, 15000);
 
   it('completed conserva occupazione originaria mentre annullato libera lo slot', async () => {
     const { a, b } = await setup([store('A', null, 1)]);
