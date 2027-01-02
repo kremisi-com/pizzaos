@@ -3,7 +3,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { ReleaseApi, ReleaseReport } from "@pizzaos/domain";
 import Releases from "../features/release-control";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 const sha = "a".repeat(40);
 const data: ReleaseReport = {
   checked: new Date().toISOString(),
@@ -29,6 +32,22 @@ const data: ReleaseReport = {
 function api() {
   return { read: vi.fn<ReleaseApi["read"]>().mockResolvedValue(data), request: vi.fn<ReleaseApi["request"]>() };
 }
+it.each([
+  [undefined, "Solo ricezione privata", "sola API privata"],
+  ["false", "Solo ricezione privata", "sola API privata"],
+  ["true", "Piattaforma pubblica", "piattaforma pubblica"]
+])("mostra il profilo di Produzione con disponibilità %s", async (flag, label, scope) => {
+  vi.stubEnv("NEXT_PUBLIC_PIZZAOS_PRODUCTION_AVAILABLE", flag);
+  const service = api();
+  render(<Releases api={service} />);
+  const heading = await screen.findByRole("heading", { name: "Produzione" });
+  expect(heading.closest("section")?.textContent).toContain(label);
+  fireEvent.click(screen.getByText("Aggiorna Produzione"));
+  const name = `Confermo l’aggiornamento della ${scope} di Produzione alla versione v44.`;
+  expect(screen.getByRole("checkbox", { name })).toBeTruthy();
+  expect(screen.getByText("Pubblica in Produzione").hasAttribute("disabled")).toBe(true);
+  expect(service.request).not.toHaveBeenCalled();
+});
 it("richiede una conferma distinta in Produzione e blocca il doppio invio", async () => {
   const service = api();
   service.request.mockImplementation(() => new Promise(() => {}));

@@ -1,5 +1,6 @@
 import { pilotOrigins, sandboxDemoOrigins, type ReleaseTarget } from "@pizzaos/domain";
 import { useEffect, useRef } from "react";
+import { productionAvailable } from "../production-available";
 import { SandboxAccess } from "./sandbox-invite";
 import styles from "./platform-environment.module.css";
 
@@ -40,7 +41,7 @@ export function PlatformEnvironment({ target, operational, sandboxAvailable = fa
     <ul aria-label="Ambiente">
       {Object.entries(destinations).map(([id, { label, domain }]) => (
         <li key={id} aria-current={id === target ? "true" : undefined}>
-          {target !== "production" && id === "production" && process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION_AVAILABLE === "true"
+          {target !== "production" && id === "production" && productionAvailable()
             ? <a href={pilotOrigins.admin.original + "/piattaforma"} rel="noreferrer">
                 <strong>{label}</strong><small>{domain}</small>
               </a>

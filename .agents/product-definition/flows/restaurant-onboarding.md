@@ -6,8 +6,11 @@ Dal Pilot, il SuperAdmin apre **Ambienti e rilasci** nella barra laterale.
 La console mostra le revisioni attive per componente, la cronologia Pilot con
 numero di esecuzione, modifiche, collegamenti alle prove, anomalie e compatibilità
 delle copie. Il Pilot resta automatico. Il comando Aggiorna apre la scelta della
-versione verificata. Per la Produzione la conferma riguarda la sola API privata.
-La pubblicazione non attiva il sito, i pagamenti o l'onboarding commerciale.
+versione verificata. Dopo il trasferimento, la stessa abilitazione del selettore
+mostra **Piattaforma pubblica** e la conferma indica la piattaforma pubblica di Produzione.
+Con il valore assente o diverso da `true`, la scheda mostra **Solo ricezione privata**
+e la conferma indica la sola API privata. L'indicazione di build non autorizza rilasci
+e non attiva pagamenti o sedi.
 
 Verifica non pubblica. Il controllo finale comprende il dominio e la sonda
 firmata della destinazione. L'accesso Sandbox deve risultare compatibile.
