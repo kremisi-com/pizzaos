@@ -28,6 +28,7 @@ import { offerGuestCapability } from "./store-promotions/http";
 import { attachOfferPrincipals, offerPrincipals } from "./store-promotions/state";
 
 export interface OrderingHttpOptions {
+  publicReleaseSha?: string;
   releaseControl?: ReturnType<typeof import("./release-control").configureReleases>;
   requestLimits?: ReturnType<typeof requestLimits>;
   environmentCopy?: ReturnType<typeof import("./restaurant-onboarding/environment-copy").environmentCopy>;
@@ -192,7 +193,11 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   registerIngredientRemovalRoutes(app, { ...options, authenticate });
   registerStoreLogoRoutes(app, { service, authenticate, menuImages: options.menuImages });
   registerStoreHeaderRoutes(app, { service, authenticate, menuImages: options.menuImages });
-  app.get("/health", async () => ({ status: "ok" }));
+  app.get("/health", async (_request, reply) => {
+    if (!options.publicReleaseSha) return { status: "ok" };
+    reply.header("cache-control", "no-store");
+    return { status: "ok", target: "production", mode: "public", sha: options.publicReleaseSha };
+  });
   app.get("/v1/pilot/ordering-site", async request => {
     const site = requestSites.get(request);
     if (!site) throw new OrderingError("not_found", "Il sito ordini di questa sede non è configurato.");

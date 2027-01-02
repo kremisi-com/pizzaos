@@ -88,6 +88,21 @@ async function settlesWithin(work: Promise<void>, timeoutMs = 1_000) {
 }
 
 describe("serverless handler observable lifecycle", () => {
+  it("does not boot Pilot or the private receiver from a public production build", async () => {
+    const { default: handler } = await import("./public-api");
+    const server = await boundary(handler);
+    try {
+      for (const [target, mode] of [["pilot", "public"], ["production", "private"], ["production", undefined]]) {
+        vi.stubEnv("PIZZAOS_RELEASE_TARGET", target);
+        vi.stubEnv("PIZZAOS_PRODUCTION_MODE", mode);
+        const response = await server.send();
+        expect(response.status).toBe(503);
+        expect(response.headers["cache-control"]).toBe("no-store");
+        expect(JSON.parse(response.body)).toEqual({ code: "service_unavailable" });
+      }
+      expect(factories.runtime).not.toHaveBeenCalled();
+    } finally { vi.unstubAllEnvs(); }
+  });
   it("waits for response finish and for the diagnostic flush before resolving", async () => {
     const { diagnostics, flush } = diagnosticsFixture();
     const handling = deferred<ServerResponse>();

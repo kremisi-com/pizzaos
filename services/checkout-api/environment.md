@@ -87,8 +87,8 @@ ruolo fissati. [Pubblicazione](../../.agents/product-definition/architecture/pil
 Per ciascun profilo isolato usare lo SHA della versione Pilot verificata scelta per quel profilo.
 La composizione Nitro non installa workflow o cron. Il controllo di avvio
 verifica progetto Vercel, host Neon, ruolo applicativo, database e modalità.
-La build di produzione seleziona sempre il ricevitore isolato. Senza
-PIZZAOS_COPY_RECEIVER=private il runtime di produzione resta chiuso.
+In assenza del profilo pubblico esplicito, la build di Produzione seleziona
+il ricevitore isolato, che richiede PIZZAOS_COPY_RECEIVER=private.
 
 1. Verificare schema e privilegi col workflow commerciale verify. Per un archivio
    nuovo verificare separatamente progetto, ramo, database e identità SuperAdmin
@@ -194,6 +194,39 @@ Il profilo Sandbox operational-stripe-test-v2 impedisce di ripristinare il
 lettore Custom dopo la prima operazione sul nuovo conto. Il registro confronta
 il profilo completo, quindi anche una futura pubblicazione privata deve usare
 una fonte compatibile. Il ricevitore installato e il protocollo restano invariati.
+
+## T024 · API di Produzione pubblica
+
+Per la build Nitro e il runtime impostare insieme PIZZAOS_RELEASE_TARGET=production,
+PIZZAOS_ENVIRONMENT=production e PIZZAOS_PRODUCTION_MODE=public. Omettere
+PIZZAOS_COPY_RECEIVER. Il profilo privato continua a richiedere
+PIZZAOS_COPY_RECEIVER=private senza PIZZAOS_PRODUCTION_MODE. Conservare i vincoli
+Vercel, database, ruolo, TLS, revisione PIZZAOS_RELEASE_SHA e collegamenti firmati
+a Pilot e Sandbox del ricevitore. Il profilo pubblico controlla ruolo, database e
+stato dello storage prima di accettare richieste anche quando non esistono sedi.
+La lettura iniziale non installa dati di prova. Restano necessari i parametri
+ordinari di autenticazione, SMTP e Stripe live. Il segreto webhook di Connect
+deve essere diverso da quello della piattaforma. Nessun cron pubblico automatico.
+Le funzioni Workflow restano disponibili per le operazioni applicative.
+
+Usare PIZZAOS_ALLOWED_ORIGINS=https://admin.pizzaos.app,https://rider.pizzaos.app,https://client.pizzaos.app,
+PIZZAOS_ORDERING_DOMAIN=pizzaos.app e PIZZAOS_ORDERING_AUTH_ORIGIN=https://client.pizzaos.app.
+PIZZAOS_SITE_PROXY_SECRET di almeno 32 caratteri, distinto da AUTH_SECRET e
+PIZZAOS_PROXY_SECRET, è condiviso solo con la landing di Produzione. La firma
+HMAC del sito consente le tre operazioni anonime senza cookie su origine Admin.
+Nessun invio implicito dei contatti all'endpoint del Pilota. Non impostare
+variabili demo, Sandbox, alias Pilot, MCP attivo o ANALYTICS_WAREHOUSE_*.
+
+Il controllo GET /health restituisce in Produzione pubblica status ok,
+target production, mode public e sha senza cache. Verificare anche la risposta
+403 JSON a GET /v1/pilot/session senza autorizzazione proxy. In caso di errore
+ripristinare insieme configurazione e artefatto precedenti prima di spostare i domini.
+
+Per Pilot dopo il passaggio, PIZZAOS_PILOT_ALIASES=dedicated richiede solo
+https://admin.pilot.pizzaos.app, https://rider.pilot.pizzaos.app e
+https://client.pilot.pizzaos.app, con dominio ordini pilot.pizzaos.app e
+origine di accesso del Client dedicato. Allineare origini di onboarding, media,
+MCP e demo ai rispettivi indirizzi Pilot prima di abilitare questa modalità.
 
 ## Apertura e collaudo sandbox tramite MCP
 

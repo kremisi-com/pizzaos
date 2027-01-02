@@ -11,7 +11,8 @@ export interface RestaurantStripeConfiguration {
 
 export function restaurantStripeConfiguration(env: Record<string, string | undefined>, runtime: RuntimeConfiguration) {
   const allowedOrigins = new Set(runtime.origins);
-  const adminOrigin = env.PIZZAOS_ONBOARDING_ORIGIN?.trim() || (allowedOrigins.has("https://admin.pizzaos.app") ? "https://admin.pizzaos.app" : undefined);
+  const adminOrigin = env.PIZZAOS_ONBOARDING_ORIGIN?.trim() || (env.PIZZAOS_PILOT_ALIASES === "dedicated"
+    ? "https://admin.pilot.pizzaos.app" : allowedOrigins.has("https://admin.pizzaos.app") ? "https://admin.pizzaos.app" : undefined);
   const priceId = env.PIZZAOS_GROW_STRIPE_PRICE_ID?.trim();
   const connectClientId = env.PIZZAOS_STRIPE_CONNECT_CLIENT_ID?.trim();
   const connectWebhookSecret = env.PIZZAOS_STRIPE_CONNECT_WEBHOOK_SECRET?.trim();

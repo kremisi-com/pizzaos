@@ -1,7 +1,10 @@
-import { classifyReleaseTarget, commercialReleaseEnabled, pilotOrigins, type ReleaseTarget } from "@pizzaos/domain";
+import { checkDedicatedOrigins, checkProductionProfile } from "./public-production";
+import { classifyReleaseTarget, pilotOrigins, type ReleaseTarget } from "@pizzaos/domain";
 
 export interface RuntimeConfiguration {
   releaseTarget?: ReleaseTarget;
+  publicReleaseSha?: string;
+  siteProxySecret?: string;
   databaseUrl: string;
   authSecret: string;
   proxySecret: string;
@@ -30,7 +33,8 @@ export function readRuntimeConfiguration(env: Record<string, string | undefined>
   if (!releaseTarget && (env.PIZZAOS_RELEASE_TARGET !== undefined || env.VERCEL_ENV === "production")) {
     throw new Error("PIZZAOS_RELEASE_TARGET non coerente con PIZZAOS_ENVIRONMENT.");
   }
-  if (releaseTarget && releaseTarget !== "pilot" && !commercialReleaseEnabled(releaseTarget)) {
+  const production = checkProductionProfile(env, releaseTarget);
+  if (releaseTarget === "sandbox") {
     throw new Error("Rilascio commerciale non abilitato.");
   }
   const required = (name: string): string => {
@@ -55,7 +59,8 @@ export function readRuntimeConfiguration(env: Record<string, string | undefined>
   });
   const orderingDomain = env.PIZZAOS_ORDERING_DOMAIN?.trim().toLowerCase() || undefined;
   const orderingAuthOrigin = env.PIZZAOS_ORDERING_AUTH_ORIGIN?.trim() || undefined;
-  for (const pair of [pilotOrigins.admin, pilotOrigins.rider, pilotOrigins.client]) {
+  const dedicated = checkDedicatedOrigins(env, releaseTarget, origins, orderingDomain, orderingAuthOrigin);
+  for (const pair of dedicated ? [] : [pilotOrigins.admin, pilotOrigins.rider, pilotOrigins.client]) {
     if (origins.includes(pair.pilot)) throw new Error("Origine Pilot riservata al rilascio tecnico.");
     if (releaseTarget === "pilot" && origins.includes(pair.original)) {
       if (pair === pilotOrigins.client && (orderingAuthOrigin !== pair.original || orderingDomain !== "pizzaos.app")) {
@@ -87,7 +92,7 @@ export function readRuntimeConfiguration(env: Record<string, string | undefined>
   const demoHandoff = handoffSecret && handoffSecret.length >= 32 && landingOrigin
     ? { secret: handoffSecret, origin: landingOrigin } : undefined;
   return {
-    ...(releaseTarget && { releaseTarget }),
+    ...production, ...(releaseTarget && { releaseTarget }),
     databaseUrl, authSecret, proxySecret, origins, orderingDomain, orderingAuthOrigin, superadminEmails, environment, reservationMs,
     googleClientId: required("AUTH_GOOGLE_ID"), googleClientSecret: required("AUTH_GOOGLE_SECRET"),
     smtpUrl: required("SMTP_URL"), emailFrom: required("AUTH_EMAIL_FROM"), stripeSecretKey,

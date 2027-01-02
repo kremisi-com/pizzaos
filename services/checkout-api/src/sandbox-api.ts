@@ -13,7 +13,7 @@ const apiHost = new URL(sandboxDemoOrigins.api).host;
 const invalid = () => new Error("Configurazione Sandbox non valida.");
 
 export function sandboxConfiguration(env: NodeJS.ProcessEnv) {
-  if (env.PIZZAOS_RELEASE_TARGET !== "sandbox" || env.PIZZAOS_ENVIRONMENT !== "test" ||
+  if (env.PIZZAOS_PRODUCTION_MODE !== undefined || env.PIZZAOS_RELEASE_TARGET !== "sandbox" || env.PIZZAOS_ENVIRONMENT !== "test" ||
       env.PIZZAOS_SANDBOX_MODE !== "demo" || env.PIZZAOS_EXPECTED_ENVIRONMENT !== "test" ||
       env.PIZZAOS_EXPECTED_DATABASE_HOST !== databaseHost || env.PIZZAOS_EXPECTED_DATABASE_NAME !== "pizzaos_sandbox" ||
       env.VERCEL_ENV !== "production" || env.VERCEL_PROJECT_ID && env.VERCEL_PROJECT_ID !== "prj_eErlRhbnbvgJb0ruR9gQa2piJ9dU") throw invalid();

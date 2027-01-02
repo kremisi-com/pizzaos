@@ -17,6 +17,7 @@ export interface OrderingAuthOptions {
   orderingDomain?: string;
   orderingAuthOrigin?: string;
   googleClientId: string; googleClientSecret: string; smtpUrl: string; emailFrom: string;
+  siteProxySecret?: string;
   demoPassword?: string;
   demoHandoff?: { secret: string; origin: string };
   diagnostics?: Diagnostics;
@@ -155,11 +156,13 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       if (!knownOrigin(origin)) return false;
       if (equalSecret(request.headers["x-pizzaos-proxy-secret"], options.proxySecret)) return true;
       // The landing credential is domain-separated and only valid on the three acquisition routes.
-      if (!options.demoHandoff || !options.origins.includes(origin) || request.headers.cookie) return false;
+      const siteSecret = options.siteProxySecret ?? options.demoHandoff?.secret;
+      if (!siteSecret || !options.origins.includes(origin) || request.headers.cookie
+        || options.siteProxySecret && origin !== pilotOrigins.admin.original) return false;
       const route = request.routeOptions?.url;
       if (!(request.method === "GET" && route === "/v1/site") &&
           !(request.method === "POST" && (route === "/v1/site/events" || route === "/v1/site/leads"))) return false;
-      const key = createHmac("sha256", options.demoHandoff.secret).update("pizzaos:site-proxy:v1").digest("hex");
+      const key = createHmac("sha256", siteSecret).update("pizzaos:site-proxy:v1").digest("hex");
       return equalSecret(request.headers["x-pizzaos-proxy-secret"], key);
     },
     async authHandler(request: FastifyRequest): Promise<Response> {

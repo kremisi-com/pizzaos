@@ -87,6 +87,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     }
     const onboardingStripe = stripeConfiguration ? new Stripe(config.stripeSecretKey, { timeout: 4000, maxNetworkRetries: 0 }) : stripe;
     const environmentCopy = configureEnvironmentCopy(pool, config, env);
+    if (config.releaseTarget === "production" && !environmentCopy) throw new Error("Collegamento commerciale non disponibile.");
     const onboarding = createRestaurantOnboarding({ pool, copyDestinations: environmentCopy?.destinations, proposalSecret: config.authSecret, adminOrigin, releaseTarget: config.releaseTarget, demoStores: context.demoStores, email: context.email, stripe: onboardingStripe, configuration: stripeConfiguration, orderingDomain: config.orderingDomain,
       repository: operational.repository, ordering: service, superadminEmails: config.superadminEmails, integrations: context.integrations });
     const customerIssuer = config.orderingAuthOrigin;
@@ -101,7 +102,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     }
     const customerContacts = createPostgresCustomerContacts(pool, { environment: config.environment, availableChannels: context.phoneVerificationChannels });
     const deliveryAddressAutocomplete = config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined;
-    const app = buildOrderingApp({ service, ...auth,
+    const app = buildOrderingApp({ service, ...auth, publicReleaseSha: config.publicReleaseSha,
       environmentCopy,
       releaseControl: configureReleases(pool,config.releaseTarget,environmentCopy?.probe,env),
       suggestQuantities: createQuantitySuggestions(pool, env.OPENAI_API_KEY),
@@ -153,8 +154,9 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       }
     }
     registerSiteRoutes(app, { pool,
-      mailEndpoint: env.KREMISI_MAIL_ENDPOINT ?? (env.VERCEL_ENV === "production" ? "https://api.kremisi.com/pizzaos-mail.php" : undefined),
-      authenticate: auth.authenticate, superadminEmails: config.superadminEmails, mediaOrigin: env.PIZZAOS_SITE_MEDIA_ORIGIN ?? (env.VERCEL ? "https://api.pizzaos.app" : undefined) });
+      mailEndpoint: env.KREMISI_MAIL_ENDPOINT ?? (env.VERCEL_ENV === "production" && config.releaseTarget !== "production" ? "https://api.kremisi.com/pizzaos-mail.php" : undefined),
+      authenticate: auth.authenticate, superadminEmails: config.superadminEmails, mediaOrigin: env.PIZZAOS_SITE_MEDIA_ORIGIN ??
+        (env.PIZZAOS_PILOT_ALIASES === "dedicated" ? "https://api.pilot.pizzaos.app" : env.VERCEL ? "https://api.pizzaos.app" : undefined) });
     registerPlatformIntegrationRoutes(app, { integrations: context.integrations, authenticate: auth.authenticate });
     registerPhoneVerificationRoutes(app, { verifications: context.verifications, authenticate: auth.authenticate });
     registerRestaurantOnboardingRoutes(app, { authenticate: auth.authenticate, onboarding: onboarding.port, callback: onboarding.callback, adminOrigin,

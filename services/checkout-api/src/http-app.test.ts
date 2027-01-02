@@ -36,6 +36,25 @@ const openApps: FastifyInstance[] = [];
 afterEach(async () => { await Promise.all(openApps.splice(0).map((app) => app.close())); });
 
 describe("individual ordering HTTP boundary", () => {
+  it("reports the server-bound public release with zero stores and no caller-selected mode", async () => {
+    const sha = "a".repeat(40);
+    for (const publicReleaseSha of [sha, undefined]) {
+      const service = fakeService();
+      const app = buildOrderingApp({ service, publicReleaseSha, authenticate: async () => null, authorizeProxy: () => false });
+      openApps.push(app);
+      const response = await app.inject({ url: "/health?mode=public", headers: { "x-pizzaos-release-sha": "x".repeat(40) } });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual(publicReleaseSha
+        ? { status: "ok", target: "production", mode: "public", sha }
+        : { status: "ok" });
+      if (publicReleaseSha) expect(response.headers["cache-control"]).toBe("no-store");
+      const session = await app.inject("/v1/pilot/session");
+      expect(session.statusCode).toBe(403);
+      expect(session.json()).toMatchObject({ code: "forbidden" });
+      expect(service.session).not.toHaveBeenCalled();
+      expect(service.stores).not.toHaveBeenCalled();
+    }
+  });
   it("verifies the raw Connect delivery tip webhook without accepting the ordering signing secret", async () => {
     const stripe = new Stripe("sk_test_fixture");
     const providerEvent = vi.fn(async () => {});
