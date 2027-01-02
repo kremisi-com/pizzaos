@@ -42,9 +42,34 @@ function seed() { localStorage.setItem(draftKey, JSON.stringify({ version: 1, up
 function confirmButton() { return domScreen.getByRole<HTMLButtonElement>("button", { name: /^Conferma e paga/ }); }
 
 beforeEach(() => { cleanupDom(); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); });
-afterEach(cleanupDom);
+afterEach(() => { cleanupDom(); vi.unstubAllEnvs(); });
 
 describe("stati iniziali dell'ordinazione senza dati temporanei ingannevoli", () => {
+  it("non mostra né cancella il carrello del Pilot quando cambia il rilascio sullo stesso host", async () => {
+    seed();
+    const original = localStorage.getItem(draftKey);
+    vi.stubEnv("NEXT_PUBLIC_PIZZAOS_PRODUCTION", "1");
+    const api = fixture();
+    renderDom(<IndividualOrderingScreen api={api} view="menu" />);
+    await domWaitFor(() => expect(api.catalog).toHaveBeenCalled());
+    await domWaitFor(() => expect(domScreen.queryByRole("status")).toBeNull());
+    expect(localStorage.getItem(draftKey)).toBe(original);
+    expect(api.quote).not.toHaveBeenCalled();
+  });
+
+  it("a zero sedi pubblicate ignora il carrello precedente e non avvia ordini o cataloghi demo", async () => {
+    seed();
+    const api = fixture();
+    api.stores.mockResolvedValue([]);
+    api.session.mockResolvedValue(guest);
+    renderDom(<IndividualOrderingScreen api={api} view="menu" />);
+    expect(await domScreen.findByText("Non ci sono sedi disponibili per ordinare.")).toBeTruthy();
+    expect(domScreen.queryByText("Margherita")).toBeNull();
+    expect(api.catalog).not.toHaveBeenCalled();
+    expect(api.quote).not.toHaveBeenCalled();
+    expect(api.checkout).not.toHaveBeenCalled();
+  });
+
   it("attende la sessione prima di mostrare il profilo o collegare l'accesso ospite", async () => {
     const api = fixture(); const pending = deferred<IndividualSession>(); api.session.mockReturnValue(pending.promise);
     renderDom(<IndividualOrderingScreen api={api} view="menu" />);

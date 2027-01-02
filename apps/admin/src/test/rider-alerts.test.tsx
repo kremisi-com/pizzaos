@@ -5,7 +5,29 @@ import { RiderAlerts } from "../features/rider-deliveries/rider-alerts";
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+it("ignora l’endpoint Pilot se la chiave VAPID è diversa e interrompe il rinnovo non confermato", async () => {
+  vi.stubEnv("NEXT_PUBLIC_PIZZAOS_PRODUCTION", "1");
+  const old = { endpoint: "https://example.test/old", unsubscribe: vi.fn().mockResolvedValue(false),
+    options: { applicationServerKey: new Uint8Array([0]).buffer } };
+  const pushManager = { getSubscription: vi.fn().mockResolvedValue(old), subscribe: vi.fn() };
+  vi.stubGlobal("Notification", { requestPermission: async () => "granted" });
+  vi.stubGlobal("PushManager", class {});
+  vi.stubGlobal("navigator", { serviceWorker: { register: vi.fn(), ready: Promise.resolve({ pushManager }) } });
+  const api = { configuration: vi.fn().mockResolvedValue({ enabled: true, subscribed: false, publicKey: "BA" }),
+    subscribe: vi.fn(), unsubscribe: vi.fn() };
+  const load: RiderLoad = { storeId: "a", storeName: "Roma", riderId: "r", version: "v", availabilityVersion: null,
+    unavailable: false, returningFrom: null, underway: false, orderIds: ["a"], wait: false };
+  render(<RiderAlerts api={api} loads={[load]} soundVersion={0} />);
+  expect(old.unsubscribe).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Attiva notifiche" }));
+  await waitFor(() => expect(old.unsubscribe).toHaveBeenCalledTimes(1));
+  expect(api.configuration.mock.calls).toEqual([["a", undefined]]);
+  expect(api.subscribe).not.toHaveBeenCalled();
+  expect(pushManager.subscribe).not.toHaveBeenCalled();
 });
 
 it("suona una volta per nuove assegnazioni live anche se il browser non consente il push", async () => {

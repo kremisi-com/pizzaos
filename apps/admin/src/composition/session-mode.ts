@@ -1,8 +1,9 @@
 import { proxyNetwork } from "@pizzaos/proxy-network";
 import { sandboxDemoCookies } from "@pizzaos/domain";
-import { sandboxMode } from "./operational-host";
+import { productionRequested, sandboxMode } from "./operational-host";
 /** The service, never a browser flag, decides whether this request can use the POC. */
 export async function getExperienceMode(source: Pick<Headers, "get">, cookieHeader: string, requestOrigin?: string): Promise<"live" | "demo"> {
+  if (productionRequested()) return "live";
   if (!/(?:^|;\s*)(?:__Host-)?pizzaos\.demo-session=/.test(cookieHeader)) return "live";
   const sandbox = sandboxMode(source);
   if (sandbox === "blocked" || sandbox === "operational") return "live";

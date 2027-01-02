@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sandboxDemoOrigins } from "@pizzaos/domain";
 import { getExperienceMode, readSandboxSession } from "./src/composition/session-mode";
-import { resolveClientHost, sandboxMode } from "./src/composition/ordering-host";
+import { resolveClientHost, productionRequested, sandboxMode } from "./src/composition/ordering-host";
 
 const demoPage = /^\/(?:poc|menu|products|product\/[^/]+|cart|checkout|orders|group-order|rewards|profile)?$/;
 
@@ -33,6 +33,7 @@ async function routeRequest(request: NextRequest) {
   const routedHeaders = new Headers(request.headers);
   routedHeaders.delete("x-pizzaos-invitation");
   routedHeaders.delete("x-pizzaos-sandbox-actor");
+  if (productionRequested() && (route.startsWith("/poc"))) return new NextResponse(null, { status: 404 });
   if (sandbox === "blocked") return new NextResponse(null, { status: 404 });
   if (sandbox === "operational") {
     if (route === "/invito") {

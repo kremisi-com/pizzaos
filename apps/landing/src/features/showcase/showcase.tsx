@@ -8,6 +8,7 @@ import type {
   TopicId,
 } from "@pizzaos/domain";
 import Image from "next/image";
+import { sandbox } from "./sandbox";
 
 import { useEffect, useRef, useState } from "react";
 import { record } from "./attribution";
@@ -116,6 +117,10 @@ export function Showcase({
   function open(intent: Intent | "access", cta: string) {
     if (preview || form) return;
     const context = click(cta, intent === "waitlist" ? "complete" : undefined);
+    if (intent === "access" && origins.client === sandbox.client) {
+      window.location.assign(sandbox.client);
+      return;
+    }
     if (intent === "demo" || intent === "access")
       trackDemoAcquisition("demo_form_open", "demo-access");
     setForm({ intent, attribution: context });

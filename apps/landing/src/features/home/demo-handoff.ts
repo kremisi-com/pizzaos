@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { deployedDestinations } from "../showcase/destinations";
+import { deployedDestinations, publicLandingRequested } from "../showcase/destinations";
 
 export interface DemoHandoff {
   readonly action: string;
@@ -13,6 +13,7 @@ export interface DemoAccess {
 
 /** Called by the landing server after the existing lead submission succeeds. */
 export function createDemoAccess(host?: string | null): DemoAccess | undefined {
+  if (publicLandingRequested()) return undefined;
   const secret = process.env.PIZZAOS_DEMO_HANDOFF_SECRET?.trim();
   if (!secret || secret.length < 32) return undefined;
   return signDemoPasses(secret, deployedDestinations(host));

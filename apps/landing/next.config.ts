@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   // Never serialize the entire environment or credentials into the bundle.
   ...(process.env.VERCEL_ENV === "production" ? {
     env: {
+      PIZZAOS_PILOT_ALIASES: process.env.PIZZAOS_PILOT_ALIASES ?? "",
+      PIZZAOS_PRODUCTION_MODE: process.env.PIZZAOS_PRODUCTION_MODE ?? "",
+      PIZZAOS_COPY_RECEIVER: process.env.PIZZAOS_COPY_RECEIVER ?? "",
       PIZZAOS_RELEASE_TARGET: process.env.PIZZAOS_RELEASE_TARGET ?? "",
       PIZZAOS_ENVIRONMENT: process.env.PIZZAOS_ENVIRONMENT ?? "",
       PIZZAOS_SANDBOX_MODE: process.env.PIZZAOS_SANDBOX_MODE ?? "",

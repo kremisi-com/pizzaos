@@ -6,9 +6,11 @@ import {
 import { createDemoAccess, signDemoPasses } from "@/features/home/demo-handoff";
 import { POLICY_CONSENT_MESSAGE } from "@/features/home/policy-links";
 import { forwardSite, postSite } from "@/features/showcase/post-site";
+import { publicLandingRequested } from "@/features/showcase/destinations";
 import { isSandbox, sandbox, sandboxAuthority, sandboxCredentials } from "@/features/showcase/sandbox";
 
 export async function POST(request: Request): Promise<Response> {
+  if (publicLandingRequested()) return new Response(null, { status: 404 });
   const host = request.headers.get("host");
   const credentials = isSandbox() ? sandboxCredentials(host) : null;
   const reply = (status: number, demo = false) =>

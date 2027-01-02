@@ -36,9 +36,28 @@ function browser(options: { permission?: NotificationPermission; result?: Notifi
 const props = { accountId: "buyer", storeId: "store", orderId: "order" };
 let scenario = 0;
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); props.orderId = `order-${++scenario}`; });
-afterEach(() => { cleanupDom(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { vi.unstubAllEnvs(); cleanupDom(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("invito notifiche ordine", () => {
+  it("non espone l’endpoint precedente e lo rinnova solo dopo il consenso esplicito", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PIZZAOS_PRODUCTION", "1");
+    const native = browser({ permission: "granted", existing: true });
+    const service = api();
+    const previous = { ...browserSubscription, endpoint: "https://example.test/old", unsubscribe: vi.fn().mockResolvedValue(true),
+      options: { applicationServerKey: new Uint8Array(65).buffer } };
+    native.getSubscription.mockResolvedValue(previous);
+    const key = Uint8Array.from(atob(publicKey), c => c.charCodeAt(0));
+    native.subscribe.mockResolvedValue({ ...browserSubscription, options: { applicationServerKey: key.buffer } });
+    renderDom(<OrderPushPrompt {...props} api={service} />);
+    const button = await screen.findByRole("button", { name: "Ok" });
+    expect(service.configuration).toHaveBeenCalledWith(props.storeId);
+    expect(previous.unsubscribe).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await waitFor(() => expect(service.subscribe).toHaveBeenCalledWith(props.storeId, data));
+    expect(previous.unsubscribe).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(service.configuration.mock.calls)).not.toContain(previous.endpoint);
+  });
+
   it("richiede il permesso direttamente dal clic e conferma solo dopo la registrazione server", async () => {
     const native = browser();
     const service = api();

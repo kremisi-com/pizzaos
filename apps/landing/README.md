@@ -1,5 +1,22 @@
 # @pizzaos/landing
 
+## Produzione pubblica
+
+Il profilo pubblico richiede `PIZZAOS_RELEASE_TARGET=production`, `PIZZAOS_ENVIRONMENT=production`,
+`PIZZAOS_PRODUCTION_MODE=public`, `PIZZAOS_SERVICE_URL=https://api.pizzaos.app`, senza ricevitore privato
+o modalità Sandbox. Fornire lo stesso profilo durante build e avvio. Su un host pubblico valido,
+`GET /api/deploy-probe` restituisce solo target, modalità, superficie e revisione Git completa
+da `PIZZAOS_RELEASE_SHA`. Le proprietà di misurazione del Pilot sono escluse.
+
+Su `www.pizzaos.app` il CMS usa `PIZZAOS_SITE_PROXY_SECRET` dedicato di almeno 32 caratteri,
+con origine Admin. La registrazione punta ad Admin e l’accesso dimostrativo al Client Sandbox,
+che applica il suo invito personale. Nessun pass o dato di contatto passa dalla Produzione.
+Lasciare vuoti LINK_ADMIN e LINK_CLIENT oppure indicare solo le origini Sandbox corrispondenti.
+Non configurare la chiave pubblicabile Stripe sulla landing.
+
+Il Pilot con `PIZZAOS_PILOT_ALIASES=dedicated` usa solo `pilot.pizzaos.app`, con target pilot,
+ambiente test, API dedicata e link /poc sui propri domini Admin e Client.
+
 ## Sandbox operativa
 
 Con target sandbox, ambiente test, PIZZAOS_SANDBOX_MODE=operational e

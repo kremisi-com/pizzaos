@@ -20,7 +20,7 @@ function chime(context: AudioContext, start: number) {
 }
 
 export function OrderAudio({ storeId, orders }: { storeId: string; orders: OperationalBoard["orders"] }) {
-  const key = `pizzaos:admin:order-audio:v1:${storeId}`;
+  const key = (process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION === "1" ? "production." : "") + `pizzaos:admin:order-audio:v1:${storeId}`;
   const [active, setActive] = useState(false);
   const audio = useRef<AudioContext | null>(null);
   const next = useRef(0);

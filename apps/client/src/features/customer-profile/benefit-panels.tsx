@@ -3,6 +3,7 @@ import { PizzaLoading } from "@/features/loading";
 import type { CustomerCoupon, CustomerEngagementApi, CustomerMembership, CustomerMembershipApi, CustomerOfMonthOffer, CustomerPlan, OrderPushApi } from "@pizzaos/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IndividualStripeFields, type ConfirmIndividualPayment } from "../individual-ordering";
+import { activateDevice, deviceConfiguration } from "../order-push";
 import styles from "./profile.module.css";
 
 const money = (value: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(value / 100);
@@ -85,7 +86,7 @@ export function ProfileOrderPush({ api, storeId, marketing = false }: { api: Ord
     else if (!window.isSecureContext || !("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) setStatus("Notifiche push non disponibili in questo browser.");
     else if (Notification.permission === "denied") setStatus("Notifiche bloccate: abilita il permesso nelle impostazioni del browser.");
     else void navigator.serviceWorker.getRegistration("/").then(async registration => {
-      const subscription = await registration?.pushManager.getSubscription(); const configuration = await api.configuration(storeId, subscription?.endpoint);
+      const subscription = await registration?.pushManager.getSubscription(); const configuration = await deviceConfiguration(api, storeId, subscription);
       if (active) { setSupported(configuration.enabled); setSubscribed(configuration.subscribed); setStatus(configuration.enabled ? configuration.subscribed ? "Notifiche ordine attive su questo dispositivo." : "Notifiche ordine disattivate su questo dispositivo." : "Notifiche temporaneamente non disponibili."); }
     }).catch(value => { if (active) setError(failure(value)); });
     return () => { active = false; live.current = false; };
@@ -95,7 +96,11 @@ export function ProfileOrderPush({ api, storeId, marketing = false }: { api: Ord
     try {
       if (subscribed) {
         const registration = await navigator.serviceWorker.getRegistration("/"); const subscription = await registration?.pushManager.getSubscription();
-        if (live.current && subscription) await api.unsubscribe(storeId, subscription.endpoint);
+        if (live.current && subscription) {
+          const verified = process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION !== "1" ||
+            (await deviceConfiguration(api, storeId, subscription)).subscribed;
+          if (verified && live.current) await api.unsubscribe(storeId, subscription.endpoint);
+        }
       } else {
         const permission = await Notification.requestPermission();
         if (!live.current) return;
@@ -103,9 +108,8 @@ export function ProfileOrderPush({ api, storeId, marketing = false }: { api: Ord
         const registration = await navigator.serviceWorker.register("/order-push-sw.js", { scope: "/" });
         await navigator.serviceWorker.ready;
         const configuration = await api.configuration(storeId); if (!configuration.enabled || !configuration.publicKey) throw new Error("Notifiche non disponibili.");
-        const decoded = atob(configuration.publicKey.replace(/-/g, "+").replace(/_/g, "/"));
-        const applicationServerKey = Uint8Array.from(decoded, char => char.charCodeAt(0)).buffer;
-        const subscription = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+        if (!live.current) return;
+        const subscription = await activateDevice(registration.pushManager, configuration.publicKey);
         if (live.current) await api.subscribe(storeId, pushData(subscription));
       }
       if (live.current) setRetry(value => value + 1);
@@ -130,7 +134,7 @@ export function ProfileMemberships({ api, storeId, actorId, refreshVersion, stri
   const [cardReady, setCardReady] = useState(false); const confirm = useRef<ConfirmIndividualPayment | null>(null);
   const live = useRef(true); const recovery = useRef<Recovery | null>(null); const cancellation = useRef<string | null>(null);
   const operationVersion = useRef(0); const writing = useRef(false);
-  const marker = `pizzaos.membership-recovery.${encodeURIComponent(actorId)}.${encodeURIComponent(storeId)}`;
+  const marker = (process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION === "1" ? "production." : "") + `pizzaos.membership-recovery.${encodeURIComponent(actorId)}.${encodeURIComponent(storeId)}`;
   const ready = useCallback((value: ConfirmIndividualPayment | null) => { confirm.current = value; setCardReady(Boolean(value)); }, []);
   const showFailure = useCallback((value: unknown) => {
     if (value && typeof value === "object" && "code" in value && (value.code === "revision_conflict" || value.code === "unauthorized")) {

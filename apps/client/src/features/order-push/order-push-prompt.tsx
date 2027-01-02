@@ -3,10 +3,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { OrderPushApi, OrderPushConfiguration, PushSubscriptionData } from "@pizzaos/domain";
+import { activateDevice, deviceConfiguration } from "./subscription";
 import styles from "./order-push-prompt.module.css";
 
 const dismissed = new Set<string>();
-const marker = (accountId: string, orderId: string) => `pizzaos.order-push.dismissed.${encodeURIComponent(accountId)}.${encodeURIComponent(orderId)}`;
+const marker = (accountId: string, orderId: string) => (process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION === "1" ? "production." : "") + `pizzaos.order-push.dismissed.${encodeURIComponent(accountId)}.${encodeURIComponent(orderId)}`;
 function wasDismissed(key: string): boolean {
   try { return dismissed.has(key) || sessionStorage.getItem(key) === "1"; } catch { return dismissed.has(key); }
 }
@@ -19,10 +20,6 @@ function ios(): boolean {
 }
 function standalone(): boolean {
   return window.matchMedia?.("(display-mode: standalone)").matches === true || (navigator as Navigator & { standalone?: boolean }).standalone === true;
-}
-function applicationKey(value: string): ArrayBuffer {
-  const decoded = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(decoded, character => character.charCodeAt(0)).buffer;
 }
 function subscriptionData(value: PushSubscription): PushSubscriptionData {
   const json = value.toJSON();
@@ -80,7 +77,7 @@ export function OrderPushPrompt({ api, accountId, storeId, orderId, recovery = f
         new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error("Notifiche non disponibili.")), 8000); })
       ]);
       const subscription = await registration?.pushManager.getSubscription();
-      const configuration = await api.configuration(storeId, subscription?.endpoint);
+      const configuration = await deviceConfiguration(api, storeId, subscription);
       if (current.current === generation && configuration.enabled && configuration.publicKey && !configuration.subscribed) {
         setPrepared({ configuration, registration, home });
       }
@@ -104,7 +101,7 @@ export function OrderPushPrompt({ api, accountId, storeId, orderId, recovery = f
       if (current.current !== generation) return;
       if (result === "denied") { setHidden(true); return; }
       if (result !== "granted") return;
-      const subscription = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: applicationKey(publicKey) });
+      const subscription = await activateDevice(registration.pushManager, publicKey);
       if (current.current !== generation) return;
       await api.subscribe(storeId, subscriptionData(subscription));
       if (current.current === generation) { dismiss(key); setHidden(true); }

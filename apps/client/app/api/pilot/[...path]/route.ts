@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { proxyNetwork } from "@pizzaos/proxy-network";
 import { sandboxDemoAuthAllowed, sandboxDemoCookies } from "@pizzaos/domain";
-import { resolveClientHost, sandboxMode } from "@/composition/ordering-host";
+import { resolveClientHost, productionRequested, sandboxMode } from "@/composition/ordering-host";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +17,13 @@ async function proxy(request: NextRequest, context: Context): Promise<Response> 
   const suppliedOrigin = request.headers.get("origin");
   const { path } = await context.params;
   const menuTelemetry = request.method === "POST" && path.length === 5 && path[0] === "v1" && path[1] === "pilot" && path[2] === "stores" && path[4] === "menu-telemetry";
+  if (productionRequested() && path[0] === "auth" && (path[1] === "demo" || path[1]?.startsWith("sandbox-"))) {
+    const headers = { "cache-control": "no-store" };
+    // Sign-out reads this capability before choosing the live CSRF endpoint.
+    return request.method === "GET" && path.join("/") === "auth/demo"
+      ? Response.json({ active: false, enabled: false }, { headers })
+      : new Response(null, { status: 403, headers });
+  }
   const demoHandoff = !host.storefront && request.method === "POST" && path.join("/") === "auth/demo/handoff";
   if (request.method !== "GET" && !demoHandoff && suppliedOrigin !== publicOrigin) return Response.json({ code: "forbidden", message: "Origine richiesta non consentita." }, { status: 403 });
   if (!path.length || path.some(part => !part || part === "." || part === ".." || part.includes("/") || part.includes("\\")) || !(path[0] === "auth" || (path[0] === "v1" && path[1] === "pilot"))) return Response.json({ code: "not_found", message: "Percorso non disponibile." }, { status: 404 });

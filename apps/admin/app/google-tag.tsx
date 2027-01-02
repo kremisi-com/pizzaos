@@ -12,7 +12,8 @@ gtag('config', '${tagId}');
 `;
 }
 
-export function GoogleTag(): ReactElement {
+export function GoogleTag(): ReactElement | null {
+  if (process.env.PIZZAOS_RELEASE_TARGET === "production") return null;
   return (
     <>
       <Script

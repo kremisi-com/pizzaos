@@ -14,6 +14,7 @@ export function createMicrosoftClarityBootstrapScript(projectId: string): string
 }
 
 export function MicrosoftClarity(): ReactElement | null {
+  if (process.env.PIZZAOS_RELEASE_TARGET === "production") return null;
   const clarityProjectId = process.env[clarityProjectIdEnvName];
 
   if (!clarityProjectId) {
