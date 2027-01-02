@@ -34,14 +34,20 @@ const databaseHost = "ep-twilight-firefly-bge9si4x.c-9.eu-central-1.aws.neon.tec
 const fields = (keys, value) => Object.fromEntries(keys.split(" ").map(key => [key, value(key)]));
 function profile(name) {
   const pilot = name === "pilot";
+  const domain = name === "production" ? "pizzaos.app" : name + ".pizzaos.app";
   const hosts = fields("admin client rider api landing media", key =>
-    (key === "landing" ? "www" : key) + "." + (pilot ? "pizzaos.app" : name + ".example"));
+    key === "landing" ? (name === "production" ? "www." : "") + domain : key + "." + domain);
   const resources = fields("apiProject adminProject clientProject landingProject databaseBranch mediaBucket analyticsWarehouse googleTag clarity stripeAccount stripeWebhook notificationSink oauthClient releaseEnvironment releaseQueue releaseLedger", key => name + "-" + key);
   if (pilot) Object.assign(resources, { releaseEnvironment: "Production", releaseQueue: "pizzaos-pilot-release", googleTag: "G-6SN8XE5KY1" });
   if (pilot) for (const project of pilotProjects) resources[project.name.slice(8) + "Project"] = project.id;
+  if (!pilot) {
+    resources.releaseEnvironment = "pizzaos-" + name;
+    resources.releaseQueue = resources.releaseEnvironment + "-release";
+    for (const key of ["api", "admin", "client", "landing"]) resources[key + "Project"] = destinations[name][key];
+  }
   const fingerprints = fields("session proxy database migration media stripe webhook notifications push oauth analytics deployment demoHandoff",
     key => createHash("sha256").update(name + key).digest("hex"));
-  return { hosts, resources, fingerprints, databaseHost: pilot ? databaseHost : "db." + name + ".example" };
+  return { hosts, resources, fingerprints, databaseHost: pilot ? databaseHost : destinations[name].databaseHost };
 }
 const inventory = fields("pilot sandbox production", profile);
 function observation(target) {
@@ -49,9 +55,9 @@ function observation(target) {
   return {
     target, sha, profile: inventory[target], environment: live ? "production" : "test",
     stripeMode: live ? "live" : "test", notifications: live ? "live" : "disabled",
-    serviceOrigin: "https://api." + target + ".example", cmsOrigin: "https://admin." + target + ".example",
-    cookieDomain: null, registrationOrigin: live ? "https://admin.production.example" : null,
-    demoAdminOrigin: "https://admin.sandbox.example", demoClientOrigin: "https://client.sandbox.example",
+    serviceOrigin: "https://" + inventory[target].hosts.api, cmsOrigin: "https://" + inventory[target].hosts.admin,
+    cookieDomain: null, registrationOrigin: live ? "https://admin.pizzaos.app" : null,
+    demoAdminOrigin: "https://admin.sandbox.pizzaos.app", demoClientOrigin: "https://client.sandbox.pizzaos.app",
   };
 }
 
@@ -89,7 +95,7 @@ for (const target of ["sandbox", "production"]) {
     assert.equal(plan(observed).enabled, false);
     for (const key of Object.keys(observed)) {
       assert.throws(() => plan({ ...observed, [key]: undefined }));
-      assert.throws(() => plan({ ...observed, [key]: "https://admin.pizzaos.app" }));
+      assert.throws(() => plan({ ...observed, [key]: "https://unrelated.example" }));
     }
     assert.throws(() => plan({ ...observed, ...observation(target === "sandbox" ? "production" : "sandbox"), target }));
     const result = spawnSync(process.execPath, ["scripts/commercial-release.mjs", target, sha],
@@ -98,6 +104,32 @@ for (const target of ["sandbox", "production"]) {
     assert.equal(JSON.parse(result.stdout).enabled, false);
   });
 }
+
+test("reject unrelated destinations even when observation matches the proposed inventory", () => {
+  for (const name of ["pilot", "sandbox", "production"]) {
+    const target = name === "pilot" ? "production" : name;
+    const mutations = [
+      ...["admin", "client", "rider", "api", "landing"].map(key => ["hosts", key]),
+      ...["apiProject", "clientProject", "landingProject", "adminProject", "releaseEnvironment", "releaseQueue"]
+        .map(key => ["resources", key]),
+      [null, "databaseHost"]
+    ];
+    for (const [section, key] of mutations) {
+      const copy = structuredClone(inventory);
+      const record = section ? copy[name][section] : copy[name];
+      record[key] = section === "resources" ? "other-resource" : "other.example";
+      const observed = { ...observation(target), profile: copy[target] };
+      if (name === target && key === "api") observed.serviceOrigin = "https://other.example";
+      if (name === target && key === "admin") {
+        observed.cmsOrigin = "https://other.example";
+        if (target === "production") observed.registrationOrigin = observed.cmsOrigin;
+        else observed.demoAdminOrigin = observed.cmsOrigin;
+      }
+      if (name === "sandbox" && key === "client") observed.demoClientOrigin = "https://other.example";
+      assert.throws(() => planCommercialRelease(target, sha, copy, observed), name + "." + key);
+    }
+  }
+});
 
 test("even agreeing observations cannot reuse a resource in another environment", () => {
   for (const [a, b] of [["pilot", "sandbox"], ["pilot", "production"], ["sandbox", "production"]]) {
