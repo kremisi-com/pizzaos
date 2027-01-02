@@ -63,3 +63,7 @@ alterare una preferenza preesistente durante modifiche indipendenti.
 Il catalogo pubblico mostra la sede chiusa, senza pagamenti disponibili,
 anche in assenza di registrazione. Una sede non pubblicata resta invisibile.
 Dopo la rimozione del blocco vale nuovamente la preferenza registrata.
+
+Il catalogo delle offerte applica la stessa sospensione. Nella transazione
+di attivazione il recupero della ricevuta precede il controllo del blocco.
+Una nuova richiesta viene rifiutata senza generare diritti nel carrello.

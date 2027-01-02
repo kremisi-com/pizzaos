@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { IndividualLine, StorePromotion, StorePromotionOffer } from "@pizzaos/domain";
 import { getClientThemeStyleVariables } from "@pizzaos/brand";
+import { withoutPayments } from "./payments-disabled";
 import { createStorePromotionsService } from "./store-promotions";
 import { createGroupOrderingService } from "./group/group-service";
 import { cart, coupon, customer, fixture, operator, otherCustomer, outsider } from "./promotions/promotions.test-fixture";
@@ -35,6 +36,33 @@ async function setup() {
 }
 
 describe("promozioni attivabili: amministrazione e precondizioni", () => {
+  it("nega le nuove attivazioni a incassi sospesi e conserva la ricevuta originale", async () => {
+    const f = await setup();
+    const offer = await f.published();
+    const previous = await f.activated(offer, line, "previous");
+    const repository = withoutPayments({
+      async transact(work, selection) {
+        return f.options.repository.transact(state => {
+          Object.defineProperty(state, "__context", { configurable: true, value: {
+            selection, loadedOrderIds: new Set(), loadedGroupIds: new Set(), createdOrderIds: new Set(), createdGroupIds: new Set(),
+            availability: { storeId: "store-a", ingredientIds: new Set(), slotIds: new Set(),
+              reservedIngredients: {}, ownReservations: {}, slotOccupancy: {}, occupiedSlots: [] }
+          } });
+          return work(state, state.__context);
+        });
+      }
+    });
+    const locked = createStorePromotionsService({ ...f.options, repository });
+    const view = await locked.context("store-a", offer.id);
+    expect(view.catalog.acceptingOrders).toBe(false);
+    const activate = (requestId: string) => locked.activate({ actor: customer }, "store-a", offer.id, {
+      requestId, line, expectedRevision: view.promotion.revision, expectedCatalogRevision: view.catalogRevision
+    });
+    await expect(activate("previous")).resolves.toEqual(previous);
+    await expect(activate("new")).rejects.toMatchObject({ code: "slot_unavailable" });
+    expect((await f.offers.context("store-a", offer.id)).catalog.acceptingOrders).toBe(true);
+  });
+
   it("il contesto AI usa la promozione salvata, il prodotto collegato e la palette canonica della sede", async () => {
     const f = await setup(); const catalog = await f.service.catalog("store-a", operator);
     await f.service.saveStore(operator, { ...catalog, clientPalette: { primary: "#112233", secondary: "#445566" },
