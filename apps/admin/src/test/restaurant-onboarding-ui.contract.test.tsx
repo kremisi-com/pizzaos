@@ -399,13 +399,38 @@ it("keeps a sandbox copy separate from the production registration with the same
   expect(transferDemo).not.toHaveBeenCalled();
 });
 
+it("mantiene la revisione dei contanti in conferma e rilegge senza ripetere una modifica rifiutata", async () => {
+  let revision = "r1";
+  const platform = vi.fn(async () => ({ releaseTarget: "production" as const, restaurants: [
+    { ...store, subdomain: "alfa", cashOrders: { enabled: false, revision } }
+  ], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }));
+  const cashOrders = vi.fn().mockRejectedValue(Object.assign(new Error("Revisione in conflitto"), { status: 409 }));
+  render(<RestaurantPlatformProvider actorId="root" api={{ platform, renewal: vi.fn(), publish: vi.fn(), existingGrowCheckout: vi.fn(),
+    ...platformMonitoringFixture(), cashOrders }}>
+    <RestaurantPlatformScreen section="restaurants" selected="registra-a" />
+  </RestaurantPlatformProvider>);
+  const enable = () => screen.findByRole("button", { name: "Abilita ordini in contanti" });
+  fireEvent.click(await enable());
+  revision = "r2";
+  fireEvent.click(screen.getByRole("button", { name: "Aggiorna dati" }));
+  await screen.findByText("La configurazione è cambiata. Ricarica la sede e ripeti la modifica.");
+  expect(screen.getByRole("button", { name: "Conferma" }).hasAttribute("disabled")).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+  fireEvent.click(await enable());
+  fireEvent.click(screen.getByRole("button", { name: "Conferma" }));
+  await screen.findByText("Revisione in conflitto");
+  expect(cashOrders).toHaveBeenCalledOnce();
+  expect(cashOrders).toHaveBeenCalledWith("sede-a", { enabled: true, expectedRevision: "r2" });
+  expect((await enable()).hasAttribute("disabled")).toBe(false);
+});
+
 function platformMonitoringFixture() {
   return {
     agentReports: vi.fn(async () => []),
     aiUsage: vi.fn(async () => ({
       month: "2026-12", trackingSince: "2026-12-01T10:00:00Z", inputTokens: 0, outputTokens: 0, totalTokens: 0, unmeasuredRequests: 0
     })),
-    inviteStripe: vi.fn(), duplicateStore: vi.fn(), siteVisibility: vi.fn()
+    inviteStripe: vi.fn(), duplicateStore: vi.fn(), cashOrders: vi.fn(), siteVisibility: vi.fn()
   };
 }
 

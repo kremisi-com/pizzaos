@@ -82,7 +82,7 @@ export interface InventoryApi {
   saveInventory(storeId: string, mutation: InventoryMutation): Promise<IndividualStore>;
 }
 
-export type StoreProfileInput = Omit<IndividualStore, "ingredients" | "products" | "menu">;
+export type StoreProfileInput = Omit<IndividualStore, "ingredients" | "products" | "menu" | "cashOnly">;
 
 export interface StoreProfileApi {
   /** Preserves the current inventory, products and menu within the save transaction. */

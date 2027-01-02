@@ -47,12 +47,14 @@ function setup(surface: "board" | "orders", edit = false) {
     revision: 5, status: "preparing", method: "card", payment: "paid",
     fulfillmentWindow: { slotId: "a", slotStartsAt: startsAt(0) }
   } : undefined;
-  render(<OrderComposer store={store} api={api} disabled={false} surface={surface} onCreated={onCreated} editing={editing} />);
+  const editor = (value: IndividualStore) => <OrderComposer store={value} api={api} disabled={false} surface={surface} onCreated={onCreated} editing={editing} />;
+  const view = render(editor(store));
+  const cashOnly = () => view.rerender(editor({ ...store, cashOnly: true }));
   if (!edit) {
     click("Nuovo ordine");
     click(/Margherita/);
   }
-  return { operatorContact, quote, previewOperatorOrder, createOperatorOrder, readOperatorOrder, onCreated, result };
+  return { cashOnly, operatorContact, quote, previewOperatorOrder, createOperatorOrder, readOperatorOrder, onCreated, result };
 }
 async function selectSlot(id: string) {
   fireEvent.change(screen.getByLabelText("Orario"), { target: { value: id } });
@@ -185,6 +187,18 @@ describe("Creazione operatore", () => {
     expect(input.phone).toBeUndefined();
     expect(input.collectedExternally).toBeUndefined();
     expect(f.readOperatorOrder).toHaveBeenCalledWith("store", input.idempotencyKey);
+  });
+  it("richiede di deselezionare l’incasso esterno se la sede passa ai soli contanti", async () => {
+    const f = setup("board");
+    click("Banco");
+    await selectSlot("a");
+    fireEvent.click(screen.getByLabelText("Pagamento elettronico esterno"));
+    f.cashOnly();
+    expect(screen.getByRole("button", { name: "Conferma ordine" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByLabelText("Pagamento elettronico esterno"));
+    expect(screen.queryByLabelText("Pagamento elettronico esterno")).toBeNull();
+    expect(f.createOperatorOrder).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Conferma ordine" }).hasAttribute("disabled")).toBe(false);
   });
   it("consente un ordine futuro e conserva chiave e composizione dopo un errore incerto", async () => {
     const f = setup("orders");

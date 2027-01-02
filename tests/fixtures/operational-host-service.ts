@@ -55,7 +55,11 @@ const server = createServer((request, response) => {
     return;
   }
   if (path === "/v1/pilot/rider/deliveries" && role === "rider") { json([]); return; }
-  if (path === "/v1/pilot/stores" && (role === "operator" || role === "superadmin")) { json([store]); return; }
+  if (origin === "http://admin.localhost:3202" && !demo && request.method === "GET" && (role === "operator" || role === "superadmin")) {
+    if (path === "/v1/pilot/stores") { json([store]); return; }
+    if (path === "/v1/pilot/stores/roma") { json(store); return; }
+    if (request.url === "/v1/pilot/orders?storeId=roma" || path === "/v1/pilot/stores/roma/groups") { json([]); return; }
+  }
   response.writeHead(403); json({ code: "forbidden", message: "Accesso non consentito." });
 });
 server.listen(3204, "127.0.0.1");

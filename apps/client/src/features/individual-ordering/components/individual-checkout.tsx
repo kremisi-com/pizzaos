@@ -193,7 +193,7 @@ export function IndividualCheckout({ acceptsSatispay, preview, api, cart, store,
         </>}
       </>}
       {needsCard && !cardUnavailable && !belowMinimum && <div className={styles.stripe} aria-busy={!cardReady && hasCardKey}><IndividualStripeFields wallet={wallet} onReady={onCardReady} stripeAccount={pendingOrder ? pendingOrder.stripeAccount : store?.checkoutCard ?? undefined} /></div>}
-      {!simulated && <p className={styles.small}>Il ristorante deve accettare l&apos;ordine. Se viene annullato, il rimborso {wallet ? "su Satispay" : "della carta"} viene avviato automaticamente.</p>}
+      {!simulated && <p className={styles.small}>Il ristorante deve accettare l&apos;ordine.{needsCard && <> Se viene annullato, il rimborso {wallet ? "su Satispay" : "della carta"} viene avviato automaticamente.</>}</p>}
     </section>}
 
     {quote && <CheckoutSummary quote={quote} products={store?.products ?? []} focusOnChange={false} />}

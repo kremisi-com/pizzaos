@@ -252,8 +252,23 @@ Il classificatore generico non abilita automaticamente il commercio.
    monitor e verifica dal pannello. In caso di discordanza fermare le promozioni,
    ripristinare solo le associazioni cambiate e i deployment registrati,
    compreso il profilo Pilot e il ricevitore privato, e ripetere le verifiche.
-   Nessun ripristino automatico del database. Il blocco dei pagamenti rimane
-   finché non sarà autorizzata una configurazione Stripe dedicata.
+   Nessun ripristino automatico del database. Il blocco di Stripe rimane
+   finché non sarà autorizzata una configurazione dedicata. L'apertura a
+   zero sedi non attribuisce permessi per i contanti. Per una sede pronta
+   il SuperAdmin può [abilitarli separatamente](../flows/restaurant-onboarding.md#ordini-in-contanti-in-produzione).
+   Verificare [T025](../../../docs/stripe-production-preflight.md) prima di preparare un rilascio con incassi elettronici.
+
+### Verifiche di accesso e recapito T027
+
+Controllare le callback Google dei tre host definitivi e il rientro sulla
+sede selezionata. Provare account autorizzati, sessioni separate, uscita,
+ruoli, accesso negato alle altre sedi e conferma indirizzo. Per gli invii
+operativi verificare SMTP e mittente, OPERATIONAL_EMAIL_MODE e la policy
+effettiva nel pannello. Per le push servono ORDER_PUSH_ENABLED=true e le
+tre impostazioni ORDER_PUSH_VAPID_PUBLIC_KEY, ORDER_PUSH_VAPID_PRIVATE_KEY
+e ORDER_PUSH_VAPID_SUBJECT dedicate. Verificare il recapito email e push
+a pagina chiusa solo con destinatari autorizzati. Le prove anonime e locali
+non certificano il recapito o la verifica del telefono.
 
 ### Preflight commerciale offline
 

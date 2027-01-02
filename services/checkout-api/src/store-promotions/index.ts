@@ -50,6 +50,8 @@ function validateStorePromotionContent(value: unknown, complete = false): assert
 }
 export function createStorePromotionsService(options: OrderingServiceOptions) {
   const repository = options.repository; const now = options.now ?? (() => new Date()); const makeId = options.id ?? randomUUID;
+  const suspended = (state: OrderingState, storeId: string) =>
+    state.__context?.ordersSuspended && !state.__context.restaurantAccess?.[storeId]?.open;
   const select = (storeId: string, operation: "read" | "write" | "activate", actor?: IndividualActor | null, activationId?: string, groupId?: string) => selectionAt({ kind: "store-offers" as const, operation, storeId, actorId: actor?.id, actorEmail: actor?.email, activationId, groupId }, now);
   function store(state: OrderingState, storeId: string) { id(storeId); const value = state.stores[storeId]; if (!value) throw new OrderingError("not_found", "Sede non trovata."); return value; }
   function authorize(state: OrderingState, actor: IndividualActor | null, storeId: string) {
@@ -119,7 +121,7 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
       return view;
     });
     const catalog: IndividualStore = { id: source.id, name: source.name, latitude: source.latitude, longitude: source.longitude,
-      acceptingOrders: source.acceptingOrders && !state.__context?.ordersSuspended, deliveryBands: [], ingredients: [], products, slots: [], ...(source.clientPalette ? { clientPalette: source.clientPalette } : {}),
+      acceptingOrders: source.acceptingOrders && !suspended(state, storeId), deliveryBands: [], ingredients: [], products, slots: [], ...(source.clientPalette ? { clientPalette: source.clientPalette } : {}),
       ...(source.menu ? { menu: { id: source.menu.id, name: source.menu.name, sections: [{ id: "promotion", name: promotion.title, description: "", productIds: [target] }] } } : {}) };
     return { promotion: structuredClone(promotion), catalog, catalogRevision: orderingCommercialRevision(source) };
   }
@@ -261,7 +263,7 @@ export function createStorePromotionsService(options: OrderingServiceOptions) {
         const promotion = getPurchasable(state, storeId, promotionId, access.actor); const source = store(state, storeId);
         if (promotion.revision !== input.expectedRevision) throw new OrderingError("revision_conflict", "La promozione è cambiata: controlla nuovamente le condizioni.");
         if (orderingCommercialRevision(source) !== input.expectedCatalogRevision) throw new OrderingError("revision_conflict", "Il menu è cambiato: controlla nuovamente le scelte e il prezzo.");
-        if (state.__context?.ordersSuspended || !source.acceptingOrders) throw new OrderingError("slot_unavailable", "La sede non accetta ordini.");
+        if (suspended(state, storeId) || !source.acceptingOrders) throw new OrderingError("slot_unavailable", "La sede non accetta ordini.");
         shape(input.line, ["productId", "quantity", "optionIds", "notes"], ["kind", "selections", "mealSelections"]);
         if (input.line.productId !== promotion.productId || input.line.quantity !== 1 || !Array.isArray(input.line.optionIds) || typeof input.line.notes !== "string") invalid();
         validateIndividualLines([input.line]);

@@ -1,10 +1,11 @@
+import { missingStoreRequirements } from "./store-publication-requirements";
 import type { PoolClient } from "pg";
 import type { OrderingContext } from "./ordering-selection";
 import type { OrderingState } from "./ordering-contract";
 import { OrderingError } from "./ordering-error";
 
 /** In write transactions, the same row serializes adjustments and new commitments. */
-export async function loadRestaurantOrderAccess(connection: PoolClient, state: OrderingState, context: OrderingContext, write: boolean, demoStores?: ReadonlySet<string>) {
+export async function loadRestaurantOrderAccess(connection: PoolClient, state: OrderingState, context: OrderingContext, write: boolean, demoStores?: ReadonlySet<string>, liveProduction = false) {
   const { selection } = context;
   if (selection.kind === "operational-board" && ["settings", "setup"].includes(selection.operation) && selection.actorId) {
     const owner = await connection.query(`SELECT 1 FROM pizzaos_restaurant_onboarding
@@ -12,8 +13,10 @@ export async function loadRestaurantOrderAccess(connection: PoolClient, state: O
       [selection.storeId, selection.actorId]);
     context.staffingOwner = owner.rowCount === 1;
   }
-  const economic = selection.kind === "checkout" && selection.operation === "reserve"
-    || selection.kind === "store" && selection.sandboxActivation === true
+  const cashStore = liveProduction || Object.values(state.stores).some(store => store.cashAuthorization?.enabled);
+  const economic = cashStore && selection.kind === "store-offers" && selection.operation === "activate"
+    || selection.kind === "checkout" && selection.operation === "reserve"
+    || selection.kind === "store" && (selection.sandboxActivation === true || liveProduction && selection.operation === "save" || selection.operation === "cash-orders")
     || selection.kind === "group-context" && selection.operation === "create"
     || selection.kind === "group" && ["pay-share", "checkout"].includes(selection.operation)
     || selection.kind === "order" && selection.operation === "addition"
@@ -21,8 +24,9 @@ export async function loadRestaurantOrderAccess(connection: PoolClient, state: O
   const storefront = selection.kind === "site" || selection.kind === "stores" || selection.kind === "store" && selection.operation === "catalog";
   const quote = selection.kind === "pricing" || selection.kind === "order" && selection.operation === "addition-quote"
     || selection.kind === "group" && selection.operation === "quote";
-  const demoGroup = demoStores?.size && (selection.kind === "group" || selection.kind === "group-context");
-  if (!economic && !storefront && !quote && !demoGroup) return;
+  const group = selection.kind === "group" || selection.kind === "group-context";
+  const projection = (demoStores?.size || cashStore) && group || cashStore && selection.kind === "store-offers";
+  if (!economic && !storefront && !quote && !projection) return;
   const storeIds = Object.keys(state.stores);
   if (!storeIds.length) return;
   const result = await connection.query<{
@@ -46,27 +50,51 @@ export async function loadRestaurantOrderAccess(connection: PoolClient, state: O
     if (adopting && !demoStores?.has(row.store_id)) return [];
     return [[row.store_id, {
       published: adopting || row.published,
+      billingAllowedUntil: row.billing_allowed_until?.getTime() ?? 0,
       open: adopting || row.published && row.paid_initial && (row.billing_allowed_until?.getTime() ?? 0) > instant,
       stripeAccount: row.connect_account_id,
       card: row.connect_ready && Boolean(row.connect_account_id)
     }]];
   }));
+  if (liveProduction) projectOrderAccess(state, context, true, true);
 }
 
 /** Project the deployment lock onto request-local facts only, including stores without onboarding. */
-export function suspendRestaurantOrders(state: OrderingState) {
+export function suspendRestaurantOrders(state: OrderingState, allowAuthorizedCash = false) {
   const context = state.__context;
   if (!context) return;
-  context.ordersSuspended = true;
+  projectOrderAccess(state, context, allowAuthorizedCash, false);
+}
+
+function projectOrderAccess(state: OrderingState, context: OrderingContext, allowAuthorizedCash: boolean, live: boolean) {
   const previous = context.restaurantAccess;
-  context.restaurantAccess = Object.fromEntries(Object.keys(state.stores).map(id => [id, {
-    published: previous?.[id]?.published ?? true, open: false, card: false, stripeAccount: null
-  }]));
+  const connected = (id: string) => live && previous?.[id]?.card === true;
+  context.paymentsDisabled = !live;
+  context.ordersSuspended = !live || Object.keys(state.stores).some(id => !connected(id));
+  context.cashOnly = allowAuthorizedCash && !Object.keys(state.stores).some(connected);
+  // Recheck after the commercial row lock, which can outlive the quote or billing window.
+  const available = (id: string) => {
+    const access = previous?.[id];
+    return !access || access.published && access.open && (access.billingAllowedUntil ?? 0) > Date.now();
+  };
+  const { selection } = context;
+  if (allowAuthorizedCash && selection.kind === "store" && selection.operation === "cash-orders") {
+    context.cashActivationAllowed = previous !== undefined && !connected(selection.storeId) && available(selection.storeId);
+  }
+  context.restaurantAccess = Object.fromEntries(Object.entries(state.stores).map(([id, store]) => {
+    const access = previous?.[id];
+    if (connected(id) && access) return [id, access];
+    const grant = store.cashAuthorization;
+    const open = allowAuthorizedCash && previous !== undefined && grant?.storeId === id && grant.enabled === true
+      && Boolean(store.orderingSubdomain) && !store.pendingCopySetup && !store.siteVisibility?.hidden
+      && store.cashAllowed !== false && available(id) && missingStoreRequirements(store).length === 0;
+    return [id, { published: access?.published ?? true, open, card: false, stripeAccount: null }];
+  }));
 }
 
 export function requireRestaurantOrderAccess(state: OrderingState, storeId: string, method?: "card" | "cash"): string | undefined {
   const access = state.__context?.restaurantAccess?.[storeId];
-  if (state.stores[storeId]?.siteVisibility?.hidden || access?.open === false) {
+  if (state.stores[storeId]?.siteVisibility?.hidden || access?.open === false || (state.__context?.cashOnly && !access)) {
     throw new OrderingError("ordering_suspended", "La sede non accetta nuovi ordini in questo momento.");
   }
   if (method === "card" && state.__context?.simulatedCardStores?.has(storeId)

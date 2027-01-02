@@ -31,6 +31,7 @@ export interface RestaurantOnboardingPort extends Agreements {
   agentRun(actor: IndividualActor, expectedId?: string | null): Promise<import("@pizzaos/domain").AgentRun | null>;
   agentReports(actor: IndividualActor): Promise<import("@pizzaos/domain").AgentReport[]>;
   aiUsage(actor: IndividualActor): Promise<PlatformAiUsage>;
+  cashOrders?(actor: IndividualActor, storeId: string, input: { enabled: boolean; expectedRevision: string }): Promise<NonNullable<RestaurantStoreOverview["cashOrders"]>>;
   siteVisibility(actor: IndividualActor, storeId: string, input: RestaurantSiteVisibilityChange): Promise<RestaurantSiteVisibility>;
   store(actor: IndividualActor, storeId: string): Promise<RestaurantStoreOverview>;
   connect(actor: IndividualActor, storeId: string, mode: "new" | "existing"): Promise<{ url: string }>;
@@ -283,6 +284,13 @@ export function registerRestaurantOnboardingRoutes(app: FastifyInstance, options
       routes.post("/proposal", async request => proposals.recipient(request.body));
     }
     routes.get("/platform/ai-usage", async request => onboarding.aiUsage(await actor(request)));
+    const cashOrders = onboarding.cashOrders;
+    if (cashOrders) routes.patch<{ Params: { id: string } }>("/stores/:id/cash-orders", async request => {
+      const current = await actor(request);
+      const { expectedRevision, enabled } = fields(request.body, ["expectedRevision", "enabled"]);
+      if (typeof enabled !== "boolean") invalid();
+      return cashOrders(current, identifier(request.params.id), { expectedRevision: identifier(expectedRevision), enabled });
+    });
     routes.patch<{ Params: { id: string } }>("/stores/:id/site-visibility", async request => {
       const current = await actor(request);
       const { expectedRevision, hidden } = fields(request.body, ["expectedRevision", "hidden"]);

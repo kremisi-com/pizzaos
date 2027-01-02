@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Autorizzazione degli ordini in contanti per sede e gestione degli incassi",
+      "reason": "La concessione e la revoca sono riservate al SuperAdmin nel dettaglio della pizzeria. I vincoli di incasso sono applicati dal servizio anche al banco e in consegna. La Produzione pubblica esclude MCP. Restano invariati i comandi operatore e cliente negli altri ambienti.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/composition/admin-shell.module.css",
+          "digest": "62b5f2007e7c4dd2169ab69b87daa29d3ea48d76e70055d13a5e08f31c3f1f10"
+        },
+        {
+          "path": "apps/admin/src/composition/api/restaurant-onboarding-api.ts",
+          "digest": "b6399e7a8fbb35fdf9d7b105dbcb207192789bc920b19bbda535576060ea2b1f"
+        },
+        {
+          "path": "apps/admin/src/composition/individual-operations-shell.tsx",
+          "digest": "a5c9b61d4f504bd6a4d144a0c7e1d941d913a2a9904e349ec47d9c8a4219df89"
+        },
+        {
+          "path": "apps/admin/src/features/collection-methods.ts",
+          "digest": "1a79deff1e47368860ac016fd5e04923786ff34ee55e2c04a54886822106a34d"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/operational-order-details.tsx",
+          "digest": "b551ac1843f4b40f3af289f0611ae3f7567b978d6b8ab58bc46d94a7ab1acf9f"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/order-composer.tsx",
+          "digest": "428f799617f3bba289264f5372baf898e20b893355cd26389c1a8a30c028de3a"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform.tsx",
+          "digest": "2385ed0ef1167413000ed3314105b9c9272745fdca81f9685815d5e2c4e00952"
+        },
+        {
+          "path": "apps/admin/src/features/rider-deliveries/rider-deliveries-screen.tsx",
+          "digest": "7714d40613dd6056b0509937d94e98a86291f91da43023e35ee50f45f9af618f"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-checkout.tsx",
+          "digest": "a1c121dee0935b2d525ea0f9a789deb7cf14d21f52861b1acaa4a56a6b25e916"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/components/individual-ordering-screen.tsx",
+          "digest": "1861eb55bd217d597b296c016dc8cf310cbbec6ce26a21a9618fc547d6109519"
+        },
+        {
+          "path": "packages/domain/src/individual-ordering.ts",
+          "digest": "891da0675ad1c638756e94381402036bab508c54bcfd93314f12e34f14154f6f"
+        },
+        {
+          "path": "packages/domain/src/inventory.ts",
+          "digest": "8254cb125777374b4de45bbd4a30e57792a41bb27b8049cd423e1480703ebe70"
+        },
+        {
+          "path": "packages/domain/src/restaurant-onboarding.ts",
+          "digest": "8db594c7a906ef32512299921dc0dc163e7647401e78de7110400e4ce9690edc"
+        },
+        {
+          "path": "packages/domain/src/rider-deliveries.ts",
+          "digest": "89700509096ace6c0699f48356db31647f0591a821f3bb8755d6b9f9be6b3a56"
+        },
+        {
+          "path": "services/checkout-api/src/delivery/delivery-service.ts",
+          "digest": "1c200435345a22a9e35582e9dc70254ba62a2a15f07e1bdfd4b5cc6f9832fa44"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/materialize.ts",
+          "digest": "3b34a50df6e14feaf89a65ddc13d6fffe470d0eb5da496a93d5bbee717f56b91"
+        },
+        {
+          "path": "services/checkout-api/src/entity-ordering-storage/resources.ts",
+          "digest": "9d20060f0237ec9103af93635c70640a62816b805fff246c01fc095762c2f918"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "b02d141d7d4c42f4b56c32f542de59a11e80a684120380a02fca9be6959d5c27"
+        },
+        {
+          "path": "services/checkout-api/src/group/group-service.ts",
+          "digest": "acc76bac28e4a7fa626075393e097dea4cfb7dfb54d418fc6081766362830d28"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "ffb3c4de0ebb56f145f1cf255d19605e73d9493f948d0a8230d2db57ae2c97b9"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-catalog.ts",
+          "digest": "978d6396056c65243395613d8fb4ccaac00a37329e8eb4167e34ef3d981b104a"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-contract.ts",
+          "digest": "2825e41487ec2e8680bacd8c98f9db5b82a7b51e67455776ac1f10435a1db8d6"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-runtime-repository.ts",
+          "digest": "8a58d423c82e7d3fa669f6ab898211aa7afd0ce710f20ab3fd79b81373b14441"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "c100ff348db491a20a0056dc512d6350f85b0f820b4aa0c553571bfa214f9ac2"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-service.ts",
+          "digest": "2cde030c8707aa1569ca2bebcfd3dcf3e3fac8b76a7ad96b621160b567ab3dbc"
+        },
+        {
+          "path": "services/checkout-api/src/payments-disabled.ts",
+          "digest": "b3104718d1c1217951fd779e3acb825708855241af0bdf4bb458e582b368f56a"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/http.ts",
+          "digest": "987605723f0f851e2d068ccd34bdcd10ece02547a7f957f9b6dfe3955e17d386"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/ordering.ts",
+          "digest": "e0d4609549a58e77d7eb0999ea60a0a0cfc6ada567e626eac9c6866a977eae80"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "902f8febc455ac79149cd18cfee0866bd53ab01693845100496ad86f00718c38"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-order-access.ts",
+          "digest": "fed42c49b930d826f987cd703df91f93273dc9643b427fe12fe70b2400916b78"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "2f5815e59be92033525b095ea114fd4887bfc712d92028f4adbb4e063465da52"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/index.ts",
+          "digest": "a778dd996a6fd7e64427f7b7add1dacc42979c9356f56b9ac5c36a50bef66019"
+        },
+        {
+          "path": "services/checkout-api/src/store-publication-requirements.ts",
+          "digest": "8eec2a832fec651f07328240ee169e198e997284e8c699f7fd067c4fa77f117f"
+        }
+      ]
+    }
+  ]
+}
