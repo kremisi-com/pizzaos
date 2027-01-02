@@ -53,6 +53,17 @@ export async function loadRestaurantOrderAccess(connection: PoolClient, state: O
   }));
 }
 
+/** Project the deployment lock onto request-local facts only, including stores without onboarding. */
+export function suspendRestaurantOrders(state: OrderingState) {
+  const context = state.__context;
+  if (!context) return;
+  context.ordersSuspended = true;
+  const previous = context.restaurantAccess;
+  context.restaurantAccess = Object.fromEntries(Object.keys(state.stores).map(id => [id, {
+    published: previous?.[id]?.published ?? true, open: false, card: false, stripeAccount: null
+  }]));
+}
+
 export function requireRestaurantOrderAccess(state: OrderingState, storeId: string, method?: "card" | "cash"): string | undefined {
   const access = state.__context?.restaurantAccess?.[storeId];
   if (state.stores[storeId]?.siteVisibility?.hidden || access?.open === false) {

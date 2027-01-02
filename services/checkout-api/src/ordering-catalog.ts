@@ -150,7 +150,7 @@ export function createOrderingCatalog(
     const reserved = ingredientsReserved(state, store.id);
     const publicStore = visible;
     const rules = individualClassification(state, store.id, actor?.id);
-    if (rules.blacklist) publicStore.cashAllowed = false;
+    if (rules.blacklist || state.__context?.ordersSuspended) publicStore.cashAllowed = false;
     const restaurantAccess = state.__context?.restaurantAccess?.[store.id];
     if (restaurantAccess) {
       if (!restaurantAccess.published) fail("not_found", "Sede non disponibile.");

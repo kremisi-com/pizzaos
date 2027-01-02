@@ -53,3 +53,13 @@ pagamenti. Il passaggio a Stripe richiede un altro rilascio esplicito.
 Le prove devono includere contanti e carte, assenza di credenziali e callback,
 impossibilità di usare credenziali introdotte per errore, policy che tenta
 di attivare i pagamenti, e avvio Pilot e Sandbox invariato.
+
+## Revisione P1 · Sedi durante il blocco degli incassi
+
+La creazione di una sede già aperta e la transizione da chiusa ad aperta
+devono fallire prima del commit anche durante il salvataggio del profilo.
+Rispettare la revisione attesa, non applicare i campi concomitanti e non
+alterare una preferenza preesistente durante modifiche indipendenti.
+Il catalogo pubblico mostra la sede chiusa, senza pagamenti disponibili,
+anche in assenza di registrazione. Una sede non pubblicata resta invisibile.
+Dopo la rimozione del blocco vale nuovamente la preferenza registrata.
