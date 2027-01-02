@@ -446,6 +446,31 @@ test("admin sidebar restores every section and the active store after reload", a
   expect(missing?.status()).toBe(404);
 });
 
+test("da Sandbox il SuperAdmin torna al Pilot con la sola sessione di destinazione", async ({ context, page }) => {
+  const pilot = "https://admin.pilot.pizzaos.app/piattaforma";
+  await context.addCookies([
+    { name: "pizzaos-e2e-actor", value: "superadmin", url: adminOrigin, httpOnly: true },
+    { name: "pilot-session", value: "fixture", url: pilot, httpOnly: true, sameSite: "Lax" }
+  ]);
+  await page.route("**/restaurant-onboarding/platform?*", route => route.fulfill({ json: {
+    releaseTarget: "sandbox", restaurants: [], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0
+  } }));
+  await context.route("https://**.pizzaos.app/**", route => route.fulfill({ body: "Pilot" }));
+  await page.goto(adminOrigin + "/piattaforma?pizzeria=roma#token=privato");
+  await page.getByLabel("Ambiente: Sandbox").click();
+  const menu = page.getByRole("list", { name: "Ambiente" });
+  await expect(menu.getByText("Non attivo")).toHaveCount(1);
+  const [request] = await Promise.all([
+    page.waitForRequest(pilot),
+    menu.getByRole("link", { name: /Pilot/ }).click()
+  ]);
+  await expect(page).toHaveURL(pilot);
+  expect(request.method()).toBe("GET");
+  expect(await request.headerValue("referer")).toBeNull();
+  expect(await request.headerValue("cookie")).toBe("pilot-session=fixture");
+  expect(await context.cookies(adminOrigin)).toContainEqual(expect.objectContaining({ name: "pizzaos-e2e-actor", value: "superadmin" }));
+});
+
 test("SuperAdmin riconosce il Pilot senza aprire destinazioni commerciali", async ({ context, page }) => {
   await context.addCookies([{ name: "pizzaos-e2e-actor", value: "superadmin", url: adminOrigin, httpOnly: true, sameSite: "Lax" }]);
   const outside: string[] = [];

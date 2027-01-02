@@ -1,4 +1,4 @@
-import { sandboxDemoOrigins, type ReleaseTarget } from "@pizzaos/domain";
+import { pilotOrigins, sandboxDemoOrigins, type ReleaseTarget } from "@pizzaos/domain";
 import { useEffect, useRef } from "react";
 import { SandboxAccess } from "./sandbox-invite";
 import styles from "./platform-environment.module.css";
@@ -40,7 +40,11 @@ export function PlatformEnvironment({ target, operational, sandboxAvailable = fa
     <ul aria-label="Ambiente">
       {Object.entries(destinations).map(([id, { label, domain }]) => (
         <li key={id} aria-current={id === target ? "true" : undefined}>
-          {target === "pilot" && id === "sandbox" && operational
+          {target === "sandbox" && id === "pilot"
+            ? <a href={`${pilotOrigins.admin.pilot}/piattaforma`} rel="noreferrer">
+                <strong>{label}</strong><small>{domain}</small>
+              </a>
+            : target === "pilot" && id === "sandbox" && operational
             ? <SandboxAccess />
             : target === "pilot" && id === "sandbox" && sandboxAvailable
             ? <a href={sandboxDemoOrigins.landing} target="_blank" rel="noopener noreferrer">

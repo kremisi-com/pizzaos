@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Ritorno dalla console Sandbox alla dashboard Pilot",
+      "reason": "Il SuperAdmin segue un collegamento nel browser. La destinazione verifica la propria sessione senza nuove azioni di servizio.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform-environment.tsx",
+          "digest": "c29a094eddf5981b9e5b63577ba5e87437d19a8e8742b7a73871119f84de7f8f"
+        }
+      ]
+    }
+  ]
+}

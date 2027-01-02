@@ -8,6 +8,8 @@ PIZZAOS_APP_ORIGIN e PIZZAOS_RIDER_ORIGIN HTTPS esatti, servizio
 https://api.sandbox.pizzaos.app, segreto proxy dedicato e nessun dominio ordini.
 Da Pilot il SuperAdmin usa il selettore Sandbox quando copyDestinations
 include sandbox. Il POST sandbox-access restituisce un invito personale.
+Da Sandbox la voce Pilot apre https://admin.pilot.pizzaos.app/piattaforma
+nella stessa scheda. Il Pilot usa la propria sessione o richiede l'accesso.
 Nella dashboard Sandbox il SuperAdmin genera gli inviti nominativi per
 gestionale, rider e cliente, da condividere privatamente. Un nuovo tentativo
 con la stessa bozza nella pagina riusa requestId. I ruoli della sede
