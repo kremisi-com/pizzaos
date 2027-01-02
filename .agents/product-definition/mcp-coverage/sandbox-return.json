@@ -9,7 +9,7 @@
       "changes": [
         {
           "path": "apps/admin/src/features/restaurant-onboarding/platform-environment.tsx",
-          "digest": "c29a094eddf5981b9e5b63577ba5e87437d19a8e8742b7a73871119f84de7f8f"
+          "digest": "c67ae52429d60e3f255ac50bcafe03509448e58e59f80d5b36b35f15f55851d1"
         }
       ]
     }

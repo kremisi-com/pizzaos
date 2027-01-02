@@ -36,7 +36,7 @@ Il filtro commerciale delle pizzerie è indipendente. Nessuna selezione
 trasferisce sessioni, sedi o dati. [Ingressi T024](../architecture/pilot-deployment.md#ingressi-permanenti-del-pilota-tecnico).
 
 Da Sandbox, Pilot apre nella stessa scheda la dashboard
-`https://admin.pilot.pizzaos.app/piattaforma`, senza parametri, frammento,
+`https://admin.pizzaos.app/piattaforma`, senza parametri, frammento,
 referrer o invito. La sessione Sandbox resta sul suo dominio. Il Pilot verifica
 la propria sessione e i permessi, richiedendo l'accesso se necessario.
 Da Pilot resta disponibile l'ingresso in Sandbox tramite invito personale
