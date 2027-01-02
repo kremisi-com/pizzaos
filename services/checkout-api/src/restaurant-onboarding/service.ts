@@ -1,3 +1,4 @@
+import { paymentsUnavailable } from "../payments-disabled";
 import { availableProposals, reserveProposal } from "./proposal-registration";
 import { createProposals } from "./proposals";
 import { agreementSummaries, restaurantAgreements } from "./agreements";
@@ -67,27 +68,34 @@ export function createRestaurantOnboarding(options: {
   copyDestinations?: ("sandbox" | "production")[];
   transfers?: TransferAdapter;
   demoStores?: ReadonlySet<string>;
-  pool: Pool; stripe: Stripe; configuration?: RestaurantStripeConfiguration;
+  pool: Pool; stripe: Stripe | undefined; configuration?: RestaurantStripeConfiguration;
   orderingDomain?: string; repository: OrderingRepository; ordering: OrderingService; superadminEmails: string[];
   integrations?: PlatformIntegrationService;
   email?: OperationalEmailOptions;
 }) {
-  const { pool, stripe, configuration, ordering, repository } = options;
+  const { pool, stripe, ordering, repository } = options;
+  const configuration = stripe && options.configuration;
   const environment = options.releaseTarget === "production" || options.releaseTarget === "sandbox"
     ? options.releaseTarget : undefined;
   const transfers = environment === "production" ? options.transfers : undefined;
   function requireRegistration() {
     if (environment === "sandbox") throw new OrderingError("forbidden", "Registrazione non disponibile.");
   }
-  const billing = createRestaurantBilling(pool, stripe, configuration, options.integrations);
-  const profile = createRestaurantBillingProfile(pool, stripe);
-  const payments = createRestaurantSelfServicePayments(stripe, configuration?.environment === "production", options.integrations);
-  const connect = createRestaurantConnect(pool, stripe, configuration, options.integrations);
+  const billing = stripe ? createRestaurantBilling(pool, stripe, configuration, options.integrations)
+    : { checkout: paymentsUnavailable, renewal: paymentsUnavailable, webhook: paymentsUnavailable };
+  const profile = stripe ? createRestaurantBillingProfile(pool, stripe)
+    : { read: paymentsUnavailable, saveDetails: paymentsUnavailable, saveVat: paymentsUnavailable };
+  const payments = stripe ? createRestaurantSelfServicePayments(stripe, configuration?.environment === "production", options.integrations)
+    : { card: paymentsUnavailable, startCardSetup: paymentsUnavailable, confirmCard: paymentsUnavailable,
+      invoicePdf: paymentsUnavailable, prepareInvoicePayment: paymentsUnavailable, reconcileInvoicePayment: paymentsUnavailable };
+  const connect = stripe ? createRestaurantConnect(pool, stripe, configuration, options.integrations)
+    : { connect: paymentsUnavailable, callback: paymentsUnavailable, webhook: paymentsUnavailable };
   const isSuper = (actor: IndividualActor) => options.superadminEmails.includes(actor.email.toLowerCase());
   function superadmin(actor: IndividualActor) {
     if (!isSuper(actor)) throw new OrderingError("forbidden", "Funzione riservata al super admin.");
   }
   async function billingRegistration(connection: Pool | PoolClient, actor: IndividualActor, storeId: string, allowSuperadmin = false) {
+    if (!stripe) paymentsUnavailable();
     const row = await registrationBy(connection, "store_id", storeId);
     if (!row?.provisioned || (!(allowSuperadmin && isSuper(actor)) && row.owner_id !== actor.id)) {
       throw new OrderingError("forbidden", "Solo il titolare può gestire il canone.");
@@ -141,7 +149,7 @@ export function createRestaurantOnboarding(options: {
     };
   }
   const port: RestaurantOnboardingPort = {
-    proposals: createProposals({ ...options, superadmin, checkout: billing.checkout }),
+    proposals: createProposals({ ...options, superadmin, paymentsDisabled: !stripe, checkout: billing.checkout }),
     ...restaurantAgreements(pool, options.adminOrigin ?? configuration?.adminOrigin, superadmin, isSuper,
       async (actor, storeId) => (await ordering.session(actor)).storeIds.includes(storeId)),
     async transfer(actor, demoId, input) {
@@ -205,8 +213,12 @@ export function createRestaurantOnboarding(options: {
       }
       return { ...registrationView(await registrationBy(pool, "id", id)), offer: restaurantOffer(await readPublishedSite(pool)) };
     },
-    commercial: (actor, storeId, change) => changeCommercial(pool, actor.id, isSuper(actor), storeId, change),
+    async commercial(actor, storeId, change) {
+      if (!stripe && change.action === "wire") paymentsUnavailable();
+      return changeCommercial(pool, actor.id, isSuper(actor), storeId, change);
+    },
     async trialCheckout(actor, storeId, revision) {
+      if (!stripe) paymentsUnavailable();
       requireRegistration();
       const row = await registrationBy(pool, "store_id", storeId);
       if (!row?.provisioned || row.owner_id !== actor.id) throw new OrderingError("forbidden", "Operazione non autorizzata.");
@@ -248,6 +260,7 @@ export function createRestaurantOnboarding(options: {
     },
     async existingGrowCheckout(actor, storeId) {
       superadmin(actor);
+      if (!stripe) paymentsUnavailable();
       requireRegistration();
       const row = await registrationBy(pool, "store_id", storeId);
       if (!row?.adopting_existing_store || !row.provisioned || row.paid_initial) {
@@ -257,6 +270,7 @@ export function createRestaurantOnboarding(options: {
     },
     async inviteStripe(actor, storeId, expectedRevision) {
       superadmin(actor);
+      if (!stripe) paymentsUnavailable();
       return inviteToConnect(pool, storeId, expectedRevision, configuration?.adminOrigin, options.email);
     },
     async platform(actor, range) {
@@ -353,17 +367,17 @@ export function createRestaurantOnboarding(options: {
     saveBillingVat: (actor, storeId, input) =>
       profile.saveVat(connection => billingRegistration(connection, actor, storeId), input),
     startBillingCard: (actor, storeId, requestId) =>
-      inTransaction(pool, async connection => payments.startCardSetup(await billingRegistration(connection, actor, storeId), requestId)),
+      !stripe ? paymentsUnavailable() : inTransaction(pool, async connection => payments.startCardSetup(await billingRegistration(connection, actor, storeId), requestId)),
     confirmBillingCard: (actor, storeId, input) =>
-      inTransaction(pool, async connection => payments.confirmCard(await billingRegistration(connection, actor, storeId), input)),
+      !stripe ? paymentsUnavailable() : inTransaction(pool, async connection => payments.confirmCard(await billingRegistration(connection, actor, storeId), input)),
     async invoicePdf(actor, storeId, invoiceId) {
       return payments.invoicePdf(await billingRegistration(pool, actor, storeId, true), invoiceId);
     },
     prepareInvoicePayment: (actor, storeId, invoiceId, input) =>
-      inTransaction(pool, async connection =>
+      !stripe ? paymentsUnavailable() : inTransaction(pool, async connection =>
         payments.prepareInvoicePayment(connection, await billingRegistration(connection, actor, storeId), invoiceId, input)),
     reconcileInvoicePayment: (actor, storeId, invoiceId) =>
-      inTransaction(pool, async connection =>
+      !stripe ? paymentsUnavailable() : inTransaction(pool, async connection =>
         payments.reconcileInvoicePayment(connection, await billingRegistration(connection, actor, storeId), invoiceId)),
     async renewal(actor, storeId, input) {
       await billing.renewal(storeId, input, isSuper(actor) ? undefined : actor.id);

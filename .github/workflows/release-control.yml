@@ -34,6 +34,8 @@ concurrency:
   queue: max
 
 env:
+  PIZZAOS_PRODUCTION_MODE: ${{ vars.PIZZAOS_PRODUCTION_MODE }}
+  PIZZAOS_PILOT_ALIASES: ${{ vars.PIZZAOS_PILOT_ALIASES }}
   TARGET: ${{ inputs.target }}
   OPERATION: ${{ inputs.operation }}
   SOURCE_RUN: ${{ inputs.source_run }}

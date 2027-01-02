@@ -2,6 +2,7 @@ import { currentDeliveryCoordinates } from "@pizzaos/domain";
 import type { IndividualCart, IndividualDraft, MealSelection, MenuSelection, PromotionSelection } from "@pizzaos/domain";
 
 export function orderStorageKey(key: string): string {
+  if (process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION === "1") return "production." + key;
   if (typeof document === "undefined" || document.body.dataset.sandboxOperational !== "1") return key;
   const scope = document.body.dataset.sandboxCart;
   if (!scope || !/^[a-f0-9]{64}$/.test(scope)) throw new CartContextChangedError();

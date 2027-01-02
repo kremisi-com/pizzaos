@@ -47,11 +47,26 @@ export function RiderAlerts({ api, loads, soundVersion }: { soundVersion: number
       const registration = await navigator.serviceWorker.ready;
       for (const load of loads) {
         const existing = await registration.pushManager.getSubscription();
-        const config = await api.configuration(load.storeId, existing?.endpoint);
+        const production = process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION === "1";
+        const config = await api.configuration(load.storeId, production ? undefined : existing?.endpoint);
         if (!config.enabled || !config.publicKey) throw new Error();
-        if (config.subscribed) continue;
+        if (!production && config.subscribed) continue;
         const key = Uint8Array.from(atob(config.publicKey.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
-        const subscription = existing ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        const matches = (value: PushSubscription) => {
+          const bytes = new Uint8Array(value.options?.applicationServerKey ?? new ArrayBuffer(0));
+          return key.length === bytes.length && key.every((byte, i) => byte === bytes[i]);
+        };
+        let subscription = existing;
+        if (production && existing) {
+          if (matches(existing)) {
+            if ((await api.configuration(load.storeId, existing.endpoint)).subscribed) continue;
+          } else {
+            if (!await existing.unsubscribe()) throw new Error();
+            subscription = null;
+          }
+        }
+        subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+        if (production && !matches(subscription)) throw new Error();
         const keys = subscription.toJSON().keys;
         if (!keys?.auth || !keys.p256dh) throw new Error();
         await api.subscribe(load.storeId, { endpoint: subscription.endpoint, keys: { auth: keys.auth, p256dh: keys.p256dh } });

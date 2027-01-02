@@ -21,7 +21,7 @@ export function DuplicateStore({ api, actorId, storeId, disabled, refresh, sourc
   const route = destination ? { destination } : {};
   const label = destination === "sandbox" ? "Copia in Sandbox" : destination ? "Copia in Produzione" : "Duplica sede";
   const [editing, setEditing] = useState(false);
-  const key = "pizzaos:duplicate:" + JSON.stringify(destination ? [actorId, storeId, source, destination] : [actorId, storeId]);
+  const key = (process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION === "1" ? "production." : "") + "pizzaos:duplicate:" + JSON.stringify(destination ? [actorId, storeId, source, destination] : [actorId, storeId]);
   const [name, setName] = useState("");
   const [options, setOptions] = useState<StoreCopyOptions>({
     menu: true, photos: true, promotions: true, schedule: true, delivery: true, branding: false

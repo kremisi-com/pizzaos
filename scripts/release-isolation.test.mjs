@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { assertPilot, pilotLandingArgs, planCommercialRelease } from "./release-isolation.mjs";
+import { assertPilot, pilotDestinationArgs, pilotLandingArgs, planCommercialRelease } from "./release-isolation.mjs";
 import { pilotProjects } from "./pilot-release.mjs";
 import { checkPromotion, destinations } from "./commercial-preflight.mjs";
 
@@ -78,11 +78,41 @@ test("landing build and runtime replace inherited demo destinations with the sam
   }
 });
 
+test("dedicated pins build and runtime to the same test destinations for each project", () => {
+  const api = "https://api.pilot.pizzaos.app", admin = "https://admin.pilot.pizzaos.app";
+  const rider = "https://rider.pilot.pizzaos.app", client = "https://client.pilot.pizzaos.app";
+  const web = { PIZZAOS_SERVICE_URL: api };
+  const ordering = { PIZZAOS_ORDERING_DOMAIN: "pilot.pizzaos.app" };
+  const destinations = {
+    "pizzaos-api": { ...ordering, PIZZAOS_ALLOWED_ORIGINS: [admin, rider, client].join(","),
+      PIZZAOS_ORDERING_AUTH_ORIGIN: client, PIZZAOS_ONBOARDING_ORIGIN: admin, PIZZAOS_SITE_MEDIA_ORIGIN: api,
+      PIZZAOS_MCP_ORIGIN: api, PIZZAOS_DEMO_LANDING_ORIGIN: "https://pilot.pizzaos.app" },
+    "pizzaos-admin": { ...web, ...ordering, PIZZAOS_APP_ORIGIN: admin, PIZZAOS_RIDER_ORIGIN: rider },
+    "pizzaos-client": { ...web, ...ordering, PIZZAOS_APP_ORIGIN: client },
+    "pizzaos-landing": { ...web, LINK_ADMIN: admin + "/poc", LINK_CLIENT: client + "/poc" }
+  };
+  for (const { name } of pilotProjects) {
+    const args = pilotDestinationArgs(name, "dedicated");
+    const expected = { ...destinations[name], PIZZAOS_RELEASE_TARGET: "pilot",
+      PIZZAOS_ENVIRONMENT: "test", PIZZAOS_PILOT_ALIASES: "dedicated" };
+    assert.equal(args.length, Object.keys(expected).length * 4);
+    for (const flag of ["--env", "--build-env"]) {
+      const entries = args.flatMap((arg, index) => arg === flag ? [args[index + 1].split("=")] : []);
+      assert.deepEqual(Object.fromEntries(entries), expected);
+    }
+    assert.deepEqual(pilotDestinationArgs(name, "enabled"), pilotDestinationArgs(name, ""));
+    assert.throws(() => pilotDestinationArgs(name, "dedicated "));
+  }
+  assert.throws(() => pilotDestinationArgs("pizzaos-production-api", "dedicated"));
+});
+
 test("pilot phases require the existing test destination", () => {
   const env = { GITHUB_REF: "refs/heads/main", PIZZAOS_RELEASE_TARGET: "pilot",
     PIZZAOS_EXPECTED_ENVIRONMENT: "test", PIZZAOS_EXPECTED_DATABASE_HOST: databaseHost,
     PIZZAOS_EXPECTED_DATABASE_NAME: "pizzaos_test" };
   assertPilot(env);
+  assertPilot({ ...env, PIZZAOS_PILOT_ALIASES: "dedicated" });
+  assert.throws(() => assertPilot({ ...env, PIZZAOS_PILOT_ALIASES: "live" }));
   for (const key of [...Object.keys(env), "PIZZAOS_ENVIRONMENT"]) {
     assert.throws(() => assertPilot({ ...env, [key]: "production" }));
   }

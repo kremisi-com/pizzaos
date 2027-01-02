@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { sandboxDemoOrigins } from "@pizzaos/domain";
 import { getExperienceMode } from "./src/composition/session-mode";
-import { resolveOperationalHost, sandboxMode } from "./src/composition/operational-host";
+import { resolveOperationalHost, productionRequested, sandboxMode } from "./src/composition/operational-host";
 
 const demoPage = /^\/(?:poc(?:\/[^/]+)?)?$/;
 
@@ -20,6 +20,7 @@ export async function middleware(request: NextRequest) {
 async function routeRequest(request: NextRequest) {
   const sandbox = sandboxMode(request.headers);
   const route = request.nextUrl.pathname;
+  if (productionRequested() && (route.startsWith("/poc") || route === "/tester/rider-path")) return new NextResponse(null, { status: 404 });
   if (sandbox === "blocked") return new NextResponse(null, { status: 404 });
   if (sandbox === "operational") {
     if (route === "/invito") return NextResponse.next();

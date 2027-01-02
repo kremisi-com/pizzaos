@@ -10,7 +10,40 @@ interface ClientHost { origin: string; storefront: boolean; site?: OrderingSiteS
 
 type RequestHeaders = Pick<Headers, "get">;
 
+/** Validate server-owned bindings before forwarding credentials or choosing a session. */
+export function productionRequested() {
+  return process.env.PIZZAOS_RELEASE_TARGET === "production" || process.env.PIZZAOS_ENVIRONMENT === "production"
+    || process.env.PIZZAOS_PRODUCTION_MODE !== undefined || process.env.PIZZAOS_COPY_RECEIVER !== undefined;
+}
+
+function isolatedHostAllowed(host: string | null) {
+  const dedicated = process.env.PIZZAOS_PILOT_ALIASES === "dedicated";
+  const browser = process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION;
+  if (browser !== undefined && (browser === "1") !== productionRequested()) return false;
+  if (!productionRequested() && !dedicated) return true;
+  const target = classifyReleaseTarget({
+    PIZZAOS_RELEASE_TARGET: process.env.PIZZAOS_RELEASE_TARGET,
+    PIZZAOS_ENVIRONMENT: process.env.PIZZAOS_ENVIRONMENT,
+  });
+  if (dedicated ? productionRequested() || target !== "pilot"
+    : target !== "production" || process.env.PIZZAOS_PRODUCTION_MODE !== "public") return false;
+  const domain = dedicated ? "pilot.pizzaos.app" : "pizzaos.app";
+  const authority = host?.toLowerCase();
+  return process.env.PIZZAOS_COPY_RECEIVER === undefined && process.env.PIZZAOS_SANDBOX_MODE === undefined
+    && (dedicated || (process.env.PIZZAOS_PAYMENTS_DISABLED === "true"
+      ? !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+      : process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.startsWith("pk_live_") === true))
+    && process.env.PIZZAOS_SERVICE_URL === "https://api." + domain
+    && process.env.PIZZAOS_ORDERING_DOMAIN === domain
+    && (process.env.PIZZAOS_PROXY_SECRET?.trim().length ?? 0) >= 32
+    && process.env.PIZZAOS_APP_ORIGIN === "https://client." + domain
+    && !process.env.PIZZAOS_CLIENT_LEGACY_HOSTS && !process.env.PIZZAOS_RIDER_ORIGIN
+    && (!dedicated || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY.startsWith("pk_test_"))
+    && Boolean(authority && (authority === "client." + domain || orderingSubdomainForHost(authority, domain)));
+}
+
 export function sandboxMode(headers: Pick<Headers, "get">) {
+  if (!isolatedHostAllowed(headers.get("host"))) return "blocked";
   return sandboxDemoWebMode("client", headers.get("host"), {
     PIZZAOS_RELEASE_TARGET: process.env.PIZZAOS_RELEASE_TARGET,
     PIZZAOS_ENVIRONMENT: process.env.PIZZAOS_ENVIRONMENT,

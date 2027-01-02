@@ -10,7 +10,7 @@ export function configureSandboxOrders(
   config: Pick<RuntimeConfiguration, "environment" | "stripeSecretKey">,
   env: Record<string, string | undefined>, pool: Pool, stripe: Stripe, delivery: DeliveryService
 ): SandboxOrderOptions | undefined {
-  if (config.environment !== "test" || !config.stripeSecretKey.startsWith("sk_test_")) return undefined;
+  if (config.environment !== "test" || !config.stripeSecretKey?.startsWith("sk_test_")) return undefined;
   const customerEmail = env.PIZZAOS_MCP_TEST_CUSTOMER_EMAIL?.trim().toLowerCase();
   const riderEmail = env.PIZZAOS_MCP_TEST_RIDER_EMAIL?.trim().toLowerCase();
   const phone = env.PIZZAOS_MCP_TEST_CUSTOMER_PHONE?.trim();

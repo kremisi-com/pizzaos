@@ -9,10 +9,12 @@ const minimal = env => ({ PATH: env.PATH, HOME: env.HOME, CI: "true" });
 
 export async function pilotCallback(command, secret, action, result = {}, request = fetch) {
   requireValid(secret?.length >= 40 && /^[1-9]\d{0,17}$/.test(command.sourceAttempt) && ["claim", "probe", "result"].includes(action));
+  const receipt = { ...command };
+  delete receipt.publicMode;
   const response = await request("https://api.pilot.pizzaos.app/v1/internal/releases/" + action, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(40000),
     headers: { authorization: "Bearer " + secret, "content-type": "application/json" },
-    body: JSON.stringify({ ...command, ...result })
+    body: JSON.stringify({ ...receipt, ...result })
   });
   requireValid(response.status === 200 && (await response.json()).ok === true);
 }
@@ -33,6 +35,33 @@ export async function checkApi(target, host, bypass, request = fetch) {
     requireValid(target === "sandbox" && session.status === 403);
     const health = await probe("/health");
     requireValid(health.status === 200 && (await health.json()).status === "ok");
+  }
+}
+
+export async function checkPublic(name, host, sha, request = fetch, bypass) {
+  const api = name === "api";
+  requireValid(typeof sha === "string" && /^[0-9a-f]{40}$/.test(sha));
+  if (bypass) requireValid(api && /^[a-z0-9-]+\.vercel\.app$/.test(host));
+  else requireValid(projectsFor("production", true).some(p => p.name === name &&
+    p.hosts.includes(host) && !host.startsWith("*.")));
+  const get = path => request("https://" + host + path, {
+    redirect: "error", cache: "no-store", signal: AbortSignal.timeout(40000),
+    headers: bypass ? { "x-vercel-protection-bypass": bypass } : {}
+  });
+  const result = await get(api ? "/health" : "/api/deploy-probe");
+  requireValid(result.status === 200 && result.headers.get("content-type")?.includes("application/json"));
+  const body = await result.json();
+  const surface = host === "rider.pizzaos.app" ? "rider" : name;
+  requireValid(body.target === "production" && body.mode === "public" && body.sha === sha &&
+    (api ? body.status === "ok" && body.paymentsDisabled === true : body.surface === surface));
+  if (api) {
+    const session = await get("/v1/pilot/session");
+    requireValid(session.status === 403 && session.headers.get("content-type")?.includes("application/json"));
+  } else {
+    const page = await get(name === "landing" ? "/" : "/accesso");
+    const html = await page.text();
+    requireValid(page.status === 200 && page.headers.get("content-type")?.includes("text/html") &&
+      html.includes("<title>") && !html.includes('id="__next_error__"') && !html.includes("Sandbox PizzaOS"));
   }
 }
 
@@ -71,8 +100,31 @@ async function waitFor(read) {
   }
 }
 
+// Pin only non-secret origins. API, app and site secrets stay project-scoped.
+function publicBindings(project) {
+  requireValid(projectsFor("production", true).some(p => p.name === project.name && p.id === project.id));
+  const service = "PIZZAOS_SERVICE_URL=https://api.pizzaos.app";
+  const domain = "PIZZAOS_ORDERING_DOMAIN=pizzaos.app";
+  const rider = "PIZZAOS_RIDER_ORIGIN=https://rider.pizzaos.app";
+  const bindings = {
+    api: [domain, rider, "PIZZAOS_ORDERING_AUTH_ORIGIN=https://client.pizzaos.app",
+      "PIZZAOS_ALLOWED_ORIGINS=https://admin.pizzaos.app,https://rider.pizzaos.app,https://client.pizzaos.app",
+      "PIZZAOS_ONBOARDING_ORIGIN=https://admin.pizzaos.app", "PIZZAOS_SITE_MEDIA_ORIGIN=https://api.pizzaos.app",
+      "AUTH_EMAIL_FROM=info@pizzaos.app", "ORDER_PUSH_VAPID_SUBJECT=mailto:info@pizzaos.app"],
+    admin: [service, domain, rider, "PIZZAOS_APP_ORIGIN=https://admin.pizzaos.app"],
+    client: [service, domain, "PIZZAOS_APP_ORIGIN=https://client.pizzaos.app"],
+    landing: [service, "LINK_ADMIN=https://admin.pilot.pizzaos.app/poc", "LINK_CLIENT=https://client.pilot.pizzaos.app/poc"]
+  };
+  return ["PIZZAOS_RELEASE_TARGET=production", "PIZZAOS_ENVIRONMENT=production", "PIZZAOS_PRODUCTION_MODE=public",
+    "PIZZAOS_PAYMENTS_DISABLED=true", ...bindings[project.name]];
+}
+
 export function stageArguments(command, project, sha) {
-  return ["deploy", "--prod", "--skip-domain", "--yes", "--force", "--archive=tgz", "--project", project.id,
+  requireValid(!project.publicMode || (command.publicMode && command.target === "production"));
+  const profile = project.publicMode ? ["--meta", "pizzaosProfile=public",
+    ...publicBindings(project)
+      .flatMap(value => ["--env", value, "--build-env", value])] : [];
+  return ["deploy", "--prod", "--skip-domain", "--yes", "--force", "--archive=tgz", "--project", project.id, ...profile,
     "--meta", "pizzaosRelease=" + command.requestId, "--meta", "githubCommitSha=" + sha,
     "--meta", "githubCommitRef=main", "--meta", "githubCommitOrg=kremisi-com", "--meta", "githubCommitRepo=pizzaos",
     "--env", "PIZZAOS_RELEASE_SHA=" + sha, "--build-env", "PIZZAOS_RELEASE_SHA=" + sha];
@@ -132,11 +184,14 @@ export function provider(env, command, authorized) {
       const cwd = mkdtempSync(join(env.RUNNER_TEMP, "promote-"));
       cli(project, ["promote", id, "--yes"], cwd, 150000);
     },
-    checkApi(host) {
+    checkApi(host, sha) {
       requireValid(env.VERCEL_BYPASS_API);
+      if (command.publicMode) return checkPublic("api", host, sha, fetch, env.VERCEL_BYPASS_API);
       return checkApi(command.target, host, env.VERCEL_BYPASS_API);
     },
-    async checkOnline(projects) {
+    async checkOnline(projects, sha) {
+      if (command.publicMode) return waitFor(() => Promise.all(projects.flatMap(project =>
+        project.hosts.filter(host => !host.startsWith("*.")).map(host => checkPublic(project.name, host, sha)))));
       if (command.target === "production") return waitFor(() => checkProductionAlias(reads, env.VERCEL_BYPASS_PRODUCTION_API));
       await waitFor(() => Promise.all(projects.flatMap(project => project.hosts.map(host =>
         project.name === "api" ? checkApi(command.target, host) : checkWeb(project, host)))));

@@ -9,5 +9,6 @@ export interface ProposalOptions {
   proposalSecret?: string;
   superadminEmails: string[];
   email?: OperationalEmailOptions;
+  paymentsDisabled?: boolean;
   checkout(ownerId: string, registrationId?: string, revision?: string): Promise<{ url: string }>;
 }

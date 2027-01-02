@@ -182,8 +182,9 @@ Non costituiscono alcuna autorizzazione al rilascio di produzione.
 | Sandbox commerciale | sandbox.pizzaos.app | pizzaos-sandbox | pizzaos_sandbox | Manuale dopo pilota |
 | Produzione | pizzaos.app | pizzaos-production | pizzaos_production | Manuale dopo sandbox |
 
-La cessione degli indirizzi storici alla produzione richiede una conferma
-separata. Il pilota mantiene gli indirizzi e le sedi precedenti. Nessuna copia automatica.
+Andrea ha autorizzato il trasferimento degli ingressi storici e del wildcard
+delle sedi dopo le verifiche. La piattaforma può aprire senza pizzerie pronte.
+La pubblicazione delle singole sedi resta distinta. Nessuna copia automatica.
 La [copia selettiva](../flows/restaurant-onboarding.md#copia-selettiva-fra-ambienti-operativi)
 è separata dalla conversione commerciale. Si applica solo ai runtime operativi.
 Richiede collegamenti privati reciproci, chiavi distinte e versione identica.
@@ -203,24 +204,56 @@ confronta PIZZAOS_RELEASE_BINDING con le risorse attese e verifica il run
 precedente sullo stesso repository, ramo, revisione e tentativo, compreso il
 job release. Il run identifica la versione anche quando main è avanzato.
 Il controllo è di sola lettura, non certifica i provider e non crea deployment.
-Un run del preflight non vale come pubblicazione in sandbox. La verifica di
-produzione richiede il futuro sandbox-release.yml. Non sono attive pipeline
-commerciali di pubblicazione. Mancano ancora configurazioni autonome di Stripe,
-Google OAuth e posta di accesso, la verifica T024 e l’approvazione dei domini
-e dei servizi reali. Con destinazione commerciale il runtime rifiuta l’avvio.
+Il controllo di provenienza isolato non pubblica artefatti. Il percorso
+operativo è documentato nel [controllo rilasci](../../../services/checkout-api/src/release-control/README.md).
 
-Il pilota tecnico resta l’unico rilascio attivo. Il workflow fissa PIZZAOS_RELEASE_TARGET=pilot,
-il database e la modalità test prima di preflight, stage e publish. Il progetto landing
-riceve anche il target in build. Il nome Production del contesto GitHub resta riservato
-al pilota esistente. Non riutilizzarlo per gli altri rilasci.
+### Prima apertura pubblica senza incassi
 
-Il contratto pubblico di @pizzaos/domain classifica solo configurazioni server esplicite.
-PIZZAOS_RELEASE_TARGET vale pilot o sandbox con PIZZAOS_ENVIRONMENT=test, production
-con PIZZAOS_ENVIRONMENT=production. Mancanze e combinazioni diverse danno null.
-commercialReleaseEnabled è falso anche con target valido. La futura conversione
-può avere origine solo in sandbox e destinazione production. Nessun accesso
-incrociato ai database o riuso di sessioni. Copiare i media autorizzati con nuovi
-identificativi e permessi nel deposito di destinazione.
+Il nome dell'ambiente GitHub Production identifica il contesto tecnico
+del Pilot. I dati della piattaforma pubblica usano pizzaos-production.
+Il profilo esplicito richiede PIZZAOS_RELEASE_TARGET=production,
+PIZZAOS_ENVIRONMENT=production, PIZZAOS_PRODUCTION_MODE=public e
+PIZZAOS_PAYMENTS_DISABLED=true in build e a runtime. Nessuna chiave Stripe,
+credenziale simulata o configurazione di ricevitore nel profilo pubblico.
+Il classificatore generico non abilita automaticamente il commercio.
+
+1. Prima del passaggio registrare proprietari, alias, certificati, ID dei
+   deployment, revisioni, versione del database, backup e prova di recupero.
+   Verificare su main il rilascio Pilot, la Sandbox operativa, l'accesso
+   nominativo alla Sandbox e lo schema di Produzione. Verificare che il
+   modulo della landing scriva il contatto in Produzione prima di aprire il
+   POC. PIZZAOS_POC_PRIVATE_KEY resta sulla landing pubblica e solo la
+   chiave di verifica PIZZAOS_POC_PUBLIC_KEY arriva al servizio Pilot. Ripubblicare
+   Admin Sandbox per indirizzare il ritorno al Pilot dedicato. Preparare
+   le callback Google dei tre host applicativi in ciascun progetto distinto.
+2. Configurare il wildcard delle sedi Pilot sul Client tecnico e verificare
+   i cinque host Pilot espliciti. Conservare il ricevitore privato attivo e
+   il suo deployment per il recupero. Predisporre i segreti applicativi
+   dedicati e PIZZAOS_SITE_PROXY_SECRET soltanto su API e landing. Il passaggio
+   alla build pubblica richiede l'assenza di PIZZAOS_COPY_RECEIVER, anche vuoto.
+   Sospendere promozioni concorrenti durante il cambio.
+3. Il primo set di quattro deployment è una procedura operatore distinta
+   dai successivi aggiornamenti. Usare l'archivio della stessa revisione
+   verificata e gli argomenti stageArguments di scripts/release-provider.mjs
+   con publicMode attivo sui projectsFor("production", true). Conservare
+   --skip-domain e il metadato pizzaosProfile=public. Controllare identità
+   dei progetti, SHA, build senza cron, avvio senza sedi e prove HTTP degli
+   artefatti prima del trasferimento. La sola build non prova la disponibilità.
+4. Per il passaggio portare il Pilot sul profilo dedicated con rilascio
+   completo. Allineare le variabili GitHub PIZZAOS_PILOT_ALIASES=dedicated
+   e PIZZAOS_PRODUCTION_MODE=public. Verificare la continuità del Pilot
+   sui domini tecnici. Promuovere gli ID verificati e trasferire api, admin,
+   rider, client e wildcard delle sedi, infine www. Verificare proprietà
+   e TLS dopo ogni cambiamento. Non riutilizzare cookie, carrelli, tracker
+   o sottoscrizioni push del Pilot. Con un esito incerto rileggere alias
+   e revisioni prima di altre azioni.
+5. Confrontare i probe pubblici, provare accesso SuperAdmin, CMS, ritorno
+   Google, isolamento delle sessioni e assenza di ordini e incassi. Eseguire
+   monitor e verifica dal pannello. In caso di discordanza fermare le promozioni,
+   ripristinare solo le associazioni cambiate e i deployment registrati,
+   compreso il profilo Pilot e il ricevitore privato, e ripetere le verifiche.
+   Nessun ripristino automatico del database. Il blocco dei pagamenti rimane
+   finché non sarà autorizzata una configurazione Stripe dedicata.
 
 ### Preflight commerciale offline
 

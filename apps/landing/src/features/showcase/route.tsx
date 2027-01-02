@@ -10,7 +10,7 @@ import {
 import { notFound } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { getOrigins, readSite, siteMetadata } from "./server";
-import { personalize } from "./attribution";
+import { personalize, readVariantSeed } from "./attribution";
 import { Showcase } from "./showcase";
 import { readLandingAttribution } from "../home/acquisition-analytics";
 
@@ -36,10 +36,7 @@ export function page(catalog: boolean, comparison = false, topic?: TopicPage) {
       )
     )
       notFound();
-    const jar = await cookies();
-    const saved = jar.get("pizzaos-variant")?.value;
-    const seed =
-      saved && /^[a-f0-9-]{36}$/.test(saved) ? saved : crypto.randomUUID();
+    const seed = readVariantSeed(await cookies());
     const site =
       preview || comparison || topic
         ? { content, assignments: [] }

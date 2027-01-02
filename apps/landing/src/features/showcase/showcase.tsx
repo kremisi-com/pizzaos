@@ -10,7 +10,7 @@ import type {
 import Image from "next/image";
 
 import { useEffect, useRef, useState } from "react";
-import { record } from "./attribution";
+import { record, variantCookie } from "./attribution";
 import { Dialog, type Intent } from "./dialog";
 import { Comparison, Catalog, Pricing, Questions } from "./commercial";
 import { Conversations } from "./scenes";
@@ -86,11 +86,7 @@ export function Showcase({
     }
     if (!counted.current && attribution.assignments.length) {
       counted.current = true;
-      document.cookie =
-        "pizzaos-variant=" +
-        seed +
-        "; Path=/; SameSite=Lax" +
-        (location.protocol === "https:" ? "; Secure" : "");
+      document.cookie = variantCookie(seed, location.protocol);
       record("view", attribution);
     }
   }, [preview, origins.cms, attribution, seed, catalog]);

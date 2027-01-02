@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { IndividualActor, IndividualCart, IndividualCheckout, IndividualStore } from "@pizzaos/domain";
 import type { OrderingPayments, OrderingRepository, OrderingState, ProviderPayment, ProviderRefund } from "./ordering-contract";
+import { withoutPayments } from "./payments-disabled";
 import { createOrderingService } from "./ordering-service";
 
 class MemoryRepository implements OrderingRepository {
@@ -116,6 +117,44 @@ async function fixture(configuration = store()) {
   const submit = async (actor = alice, value = cart(), key = "checkout-1", method: IndividualCheckout["method"] = "cash") => service.checkout(actor, await input(value, key, method));
   return { service, repository, payments, options, input, submit, setTime: (minutes: number) => { time = origin + minutes * 60_000; } };
 }
+
+it("blocks opening a store atomically and preserves the operator preference under a public payment lock", async () => {
+  const f = await fixture();
+  let published: boolean | undefined;
+  const repository = withoutPayments({
+    transact: f.repository.transact.bind(f.repository),
+    async read(work, selection) {
+      const state = await f.repository.snapshot();
+      Object.defineProperty(state, "__context", { value: {
+        selection, loadedOrderIds: new Set(), loadedGroupIds: new Set(), createdOrderIds: new Set(), createdGroupIds: new Set(),
+        availability: { storeId: "roma", ingredientIds: new Set(["dough", "cheese"]), slotIds: new Set(["soon", "later"]),
+          reservedIngredients: {}, ownReservations: {}, slotOccupancy: {}, occupiedSlots: [] },
+        restaurantAccess: published === undefined ? undefined : {
+          roma: { published, open: true, card: true, stripeAccount: "acct_fixture" }
+        }
+      } });
+      return work(state, state.__context);
+    }
+  });
+  const locked = createOrderingService({ ...f.options, repository });
+  await expect(locked.saveStore(owner, store({ id: "new" }))).rejects.toMatchObject({ statusCode: 503 });
+  expect((await f.repository.snapshot()).stores.new).toBeUndefined();
+  for (published of [undefined, true]) {
+    expect(await locked.catalog("roma", alice)).toMatchObject({ acceptingOrders: false, acceptingCards: false, cashAllowed: false });
+    expect((await locked.stores(null))[0].acceptingOrders).toBe(false);
+    await expect(locked.quote(cart())).rejects.toMatchObject({ code: "ordering_suspended" });
+  }
+  published = false;
+  await expect(locked.catalog("roma", alice)).rejects.toMatchObject({ code: "not_found" });
+  const current = await locked.catalog("roma", owner);
+  expect(current.acceptingOrders).toBe(true);
+  await locked.saveStore(owner, { ...store(), configurationRevision: current.configurationRevision, name: "Roma Centro" });
+  expect((await f.service.catalog("roma", alice)).acceptingOrders).toBe(true);
+  const closed = await locked.saveStore(owner, { ...store({ acceptingOrders: false }), configurationRevision: (await locked.catalog("roma", owner)).configurationRevision });
+  await expect(locked.saveStore(owner, { ...store(), name: "Modifica", configurationRevision: closed.configurationRevision }))
+    .rejects.toMatchObject({ statusCode: 503 });
+  expect((await f.repository.snapshot()).stores.roma).toMatchObject({ acceptingOrders: false, name: "Roma" });
+});
 
 it("rejects a new checkout before reserving or charging but keeps existing attempts accessible", async () => {
   const f = await fixture();

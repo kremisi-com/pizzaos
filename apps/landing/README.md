@@ -1,5 +1,30 @@
 # @pizzaos/landing
 
+## Produzione pubblica
+
+Il profilo pubblico richiede `PIZZAOS_RELEASE_TARGET=production`, `PIZZAOS_ENVIRONMENT=production`,
+`PIZZAOS_PRODUCTION_MODE=public`, `PIZZAOS_SERVICE_URL=https://api.pizzaos.app`, senza ricevitore privato
+o modalità Sandbox. Fornire lo stesso profilo durante build e avvio. Su un host pubblico valido,
+`GET /api/deploy-probe` restituisce solo target, modalità, superficie e revisione Git completa
+da `PIZZAOS_RELEASE_SHA`. Le proprietà di misurazione del Pilot sono escluse.
+Per gli esperimenti editoriali la Produzione legge e scrive solo il cookie
+`__Host-pizzaos-production-variant`, senza riutilizzare o cancellare quello del Pilot.
+
+Su `www.pizzaos.app` il CMS usa `PIZZAOS_SITE_PROXY_SECRET` dedicato di almeno 32 caratteri,
+con origine Admin. La registrazione punta ad Admin di Produzione. Il modulo POC e i contatti
+della FAQ salvano i dati con lo stesso identificativo della richiesta solo sul servizio pubblico.
+Solo alla conferma del salvataggio di un contatto POC, la landing genera due pass Ed25519
+con `PIZZAOS_POC_PRIVATE_KEY` (PEM PKCS8 in base64), distinta da qualsiasi segreto del Pilot.
+La chiave privata appartiene esclusivamente alla landing pubblica. Il Pilot usa solo la corrispondente
+`PIZZAOS_POC_PUBLIC_KEY` (PEM SPKI in base64). Il browser invia solo il pass via POST,
+senza dati del contatto, all’ingresso dedicato richiesto. Il pass scade dopo dieci minuti.
+Il modulo della FAQ non rilascia pass. Lasciare vuoti LINK_ADMIN e LINK_CLIENT oppure impostarli su
+`https://admin.pilot.pizzaos.app/poc` e `https://client.pilot.pizzaos.app/poc`.
+Non configurare la chiave pubblicabile Stripe sulla landing.
+
+Il Pilot con `PIZZAOS_PILOT_ALIASES=dedicated` usa solo `pilot.pizzaos.app`, con target pilot,
+ambiente test, API dedicata e link /poc sui propri domini Admin e Client.
+
 ## Sandbox operativa
 
 Con target sandbox, ambiente test, PIZZAOS_SANDBOX_MODE=operational e

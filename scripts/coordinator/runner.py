@@ -13,7 +13,7 @@ import uuid
 
 HOME = Path(os.environ["LOCALAPPDATA"]) / "PizzaOS" / "Coordinator"
 CACHE = HOME / "main.git"
-API = "https://api.pizzaos.app/mcp/agents"
+API = "https://api.pilot.pizzaos.app/mcp/agents"
 REPO = "kremisi-com/pizzaos"
 DOCS = ".agents/product-definition/"
 SCHEDULE = {"operations": 1, "product": 3.5, "tech": 3.5, "payments": 3.5,

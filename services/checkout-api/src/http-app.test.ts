@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { Pool } from "pg";
+import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
 import { requestLimits } from "./request-limits";
 // Independent HTTP acceptance tests: public factory/options and wire contract only.
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -36,6 +38,71 @@ const openApps: FastifyInstance[] = [];
 afterEach(async () => { await Promise.all(openApps.splice(0).map((app) => app.close())); });
 
 describe("individual ordering HTTP boundary", () => {
+  it("rejects Connect, checkout and wire receipts before storage without a Stripe client", async () => {
+    const pool = new Pool();
+    const connect = vi.spyOn(pool, "connect");
+    const query = vi.spyOn(pool, "query");
+    try {
+      const onboarding = createRestaurantOnboarding({
+        pool, stripe: undefined, releaseTarget: "production", repository: { transact: unavailable },
+        ordering: fakeService(), superadminEmails: [customer.email], adminOrigin: "https://admin.pizzaos.app"
+      });
+      const { port } = onboarding;
+      for (const call of [
+        () => port.checkout(customer),
+        () => port.trialCheckout(customer, "store", "revision"),
+        () => port.existingGrowCheckout(customer, "store"),
+        () => port.commercial(customer, "store", { action: "wire", revision: "revision", cents: 100 }),
+        () => port.connect(customer, "store", "new"),
+        () => port.inviteStripe(customer, "store", "revision"),
+        () => port.billingProfile(customer, "store"),
+        () => port.startBillingCard(customer, "store", "request")
+      ]) await expect((async () => call())()).rejects.toMatchObject({ statusCode: 503 });
+      expect(query).not.toHaveBeenCalled();
+      expect(connect).not.toHaveBeenCalled();
+    } finally { connect.mockRestore(); query.mockRestore(); await pool.end(); }
+  });
+
+  it("reports disabled payments and blocks cash, card, counter orders and both webhook dispatchers", async () => {
+    const service = fakeService();
+    const publicReleaseSha = "a".repeat(40);
+    const webhook = vi.fn(async () => {});
+    const app = buildOrderingApp({ service, publicReleaseSha, paymentsDisabled: true, webhook, connectWebhook: webhook,
+      authenticate: async () => customer, authorizeProxy: () => true });
+    openApps.push(app);
+    expect((await app.inject("/health")).json()).toEqual({
+      status: "ok", target: "production", mode: "public", paymentsDisabled: true, sha: publicReleaseSha
+    });
+    for (const url of ["/v1/pilot/checkouts", "/v1/pilot/operator/orders", "/v1/stripe/webhook", "/v1/stripe/connect-webhook"]) {
+      for (const method of ["cash", "card"]) {
+        const response = await app.inject({ method: "POST", url, headers: { "stripe-signature": "fixture" }, payload: { method } });
+        expect(response.statusCode).toBe(503);
+        expect(response.json()).toMatchObject({ code: "service_unavailable" });
+      }
+    }
+    expect(webhook).not.toHaveBeenCalled();
+    expect((await app.inject("/v1/pilot/session")).statusCode).toBe(200);
+  });
+
+  it("reports the server-bound public release with zero stores and no caller-selected mode", async () => {
+    const sha = "a".repeat(40);
+    for (const publicReleaseSha of [sha, undefined]) {
+      const service = fakeService();
+      const app = buildOrderingApp({ service, publicReleaseSha, authenticate: async () => null, authorizeProxy: () => false });
+      openApps.push(app);
+      const response = await app.inject({ url: "/health?mode=public", headers: { "x-pizzaos-release-sha": "x".repeat(40) } });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual(publicReleaseSha
+        ? { status: "ok", target: "production", mode: "public", sha, paymentsDisabled: false }
+        : { status: "ok" });
+      if (publicReleaseSha) expect(response.headers["cache-control"]).toBe("no-store");
+      const session = await app.inject("/v1/pilot/session");
+      expect(session.statusCode).toBe(403);
+      expect(session.json()).toMatchObject({ code: "forbidden" });
+      expect(service.session).not.toHaveBeenCalled();
+      expect(service.stores).not.toHaveBeenCalled();
+    }
+  });
   it("verifies the raw Connect delivery tip webhook without accepting the ordering signing secret", async () => {
     const stripe = new Stripe("sk_test_fixture");
     const providerEvent = vi.fn(async () => {});

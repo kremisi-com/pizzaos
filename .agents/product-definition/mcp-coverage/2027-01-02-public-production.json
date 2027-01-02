@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "T024 · Accesso pubblico senza incassi",
+      "coverage": "panel",
+      "reason": "Il SuperAdmin gestisce sedi e controlli di rilascio nel pannello. Nessun comando MCP può pubblicare, trasferire domini, abilitare incassi o passare da un ambiente a un altro. Il profilo pubblico mantiene MCP disabilitato.",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/app/api/deploy-probe/route.ts",
+          "digest": "9fe4051ee64a95d97234f7c43756804c93cb23e3a568d4e125521ebd66839c05"
+        },
+        {
+          "path": "apps/admin/app/api/pilot/[...path]/route.ts",
+          "digest": "c810eddcb2c6ba9ead135b96fc65da3f97c3391f8119e0b7554e43053d54b835"
+        },
+        {
+          "path": "apps/admin/app/google-tag.tsx",
+          "digest": "82500e0c1585c3831f36ee1dccf490bfa9697c870dd69ac9913db4b10d36cb14"
+        },
+        {
+          "path": "apps/admin/app/microsoft-clarity.tsx",
+          "digest": "805f7e7fcaa329f989f15a2fc3bdbdac628383ed47d5fbd6a963ee47fe1bfe79"
+        },
+        {
+          "path": "apps/admin/src/composition/active-store.ts",
+          "digest": "8dcb0b0fc1634939131d67e8c5b75ffbf3ca7b8524214ac4651fc0fbe0a13d7d"
+        },
+        {
+          "path": "apps/admin/src/composition/operational-host.ts",
+          "digest": "7628c6eb39c592b1248cee5210bee29f3f8cb6056950b57cea58562200005299"
+        },
+        {
+          "path": "apps/admin/src/composition/session-mode.ts",
+          "digest": "0ba2b952d31068d75d1d7d5d965643c606f19abc39e6579145a07e49587ade86"
+        },
+        {
+          "path": "apps/admin/src/features/orders/components/order-audio.tsx",
+          "digest": "f2c40733d4eda14021ccd1db9d405d9bed24fb4acc068e8bccf85090ba57b625"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/demo-transfer.tsx",
+          "digest": "8aedd8f55ac3147692a9664c0cbc7fefba1f21c2a23d15ee541e09f258cc87f5"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/duplicate-store.tsx",
+          "digest": "d9ce2b359f2ad60eb03b9d2a2cc88107974f5ce2697b260de66d4800d98716e7"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform-environment.tsx",
+          "digest": "5ad32b665c5bf5659184a8b1b655625c2a8fabd6943e6bb860d43ea55f133f95"
+        },
+        {
+          "path": "apps/admin/src/features/rider-deliveries/rider-alerts.tsx",
+          "digest": "f0284876db21d3f36135a107072c5f6b74588f543ae1e3480187b548fc882818"
+        },
+        {
+          "path": "apps/client/app/api/deploy-probe/route.ts",
+          "digest": "63f175395083f57c0794ba0fa535a7fce129832187ff9b7c018025430443f653"
+        },
+        {
+          "path": "apps/client/app/api/pilot/[...path]/route.ts",
+          "digest": "36371cfc3985221d54bd465f4db17ebaecb56f892cd89f40e70149ff704d3c10"
+        },
+        {
+          "path": "apps/client/app/google-tag.tsx",
+          "digest": "a16ac8a4e6f3420dad8d9b19086f81b176091b24f0b0afe0ae2a20a16b9a3fd0"
+        },
+        {
+          "path": "apps/client/app/microsoft-clarity.tsx",
+          "digest": "805f7e7fcaa329f989f15a2fc3bdbdac628383ed47d5fbd6a963ee47fe1bfe79"
+        },
+        {
+          "path": "apps/client/src/composition/food-profile-shell.tsx",
+          "digest": "77bf0fdc1390897576bae790cd55ffa6a203680d91256330757cdc0c03e26840"
+        },
+        {
+          "path": "apps/client/src/composition/ordering-host.ts",
+          "digest": "5d71fc725b3ddd60dfd7e82245d23cebc9afdefabc037d21fa123c07cf098d15"
+        },
+        {
+          "path": "apps/client/src/composition/session-mode.ts",
+          "digest": "3af9b99345518726f28d26b0a20cae08f5e623740af95f54fa734b6100d01a79"
+        },
+        {
+          "path": "apps/client/src/features/customer-profile/benefit-panels.tsx",
+          "digest": "c11d045f482d98bcf5d1bb7c50b14f7d20c34ed271a779f03ddd16e4afcc2388"
+        },
+        {
+          "path": "apps/client/src/features/individual-ordering/draft.ts",
+          "digest": "bcd00a575e4944f1ea3aeaae7f5c79a03906cf1dfe92d53e692992737164f9ff"
+        },
+        {
+          "path": "apps/client/src/features/order-push/index.ts",
+          "digest": "3c17c1217a61af4c1c18e93cd575f99329bd1a010a2a8c256f4bbacaa4431bbc"
+        },
+        {
+          "path": "apps/client/src/features/order-push/order-push-prompt.tsx",
+          "digest": "c5d766aa2474b3545ca23a4827bbeacf7c89445026062250e577e4fa7fd3952d"
+        },
+        {
+          "path": "apps/client/src/features/order-push/subscription.ts",
+          "digest": "ad01a73b7df53b1ff2610a0da9edf4e32682b2cc7261d57acdd76f14bd32c5a7"
+        },
+        {
+          "path": "apps/client/src/features/orders/rider-simulation.ts",
+          "digest": "f633038b55c56fa13e1eff0bbcdb91fb2186582c996af194cef6df5b11f84e16"
+        },
+        {
+          "path": "apps/client/src/features/store-promotions/store-promotions-screen.tsx",
+          "digest": "13c8db455d2d92fbf7720ad5d364a19bf97948eab71ba465744dd74082e2b0e0"
+        },
+        {
+          "path": "apps/landing/app/api/demo-request/route.ts",
+          "digest": "f98207192c7d079061becb3a5bb5d22ad3f869ddf8dc15d11474b6ef9bd65311"
+        },
+        {
+          "path": "apps/landing/app/api/deploy-probe/route.ts",
+          "digest": "c4c990f69dea69c74f9374d7c7f4b819446ff3361e09a1fa36986e7894bbb9eb"
+        },
+        {
+          "path": "apps/landing/app/google-tag.tsx",
+          "digest": "78c5a51952c72e6e5248275ad532ef555609f55cffe22a3c705c2b6b3924885e"
+        },
+        {
+          "path": "apps/landing/app/microsoft-clarity.tsx",
+          "digest": "805f7e7fcaa329f989f15a2fc3bdbdac628383ed47d5fbd6a963ee47fe1bfe79"
+        },
+        {
+          "path": "apps/landing/src/features/home/acquisition-analytics.ts",
+          "digest": "cd8a2a9016b8181b8fd8a3aeff7e48363f6645958efc6a2e71a3a42e043619f3"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/demo-request-modal.tsx",
+          "digest": "f7800df88da8a0267e7e29c939f96153e63da5df6f8eeaaf69a6166bf1b9fd81"
+        },
+        {
+          "path": "apps/landing/src/features/home/demo-handoff.ts",
+          "digest": "f7e2e5797a0a49d56476eb36b138f121c2e92253e356393e04f7bf0f74b1dbe3"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/attribution.ts",
+          "digest": "52ab0eac94f8422ee59c882d5e5add5d5078aaca5ca3184306eef00b7e3198a7"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/destinations.ts",
+          "digest": "d0e15b249389e7ce551c9992114408ddfef2953fc44e1b8daeeeae02989abee9"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/route.tsx",
+          "digest": "a94666d32140eb92c317ad1fe9d5f7768c9db5190b3dd1eddb1aa80ea0f0cdf3"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/server.ts",
+          "digest": "474fb7a6d30fc848a903405c9916aed8da520eb2d90647c9a09d80575e46b147"
+        },
+        {
+          "path": "apps/landing/src/features/showcase/showcase.tsx",
+          "digest": "fbf57ce51d81fd8911163a5c053752d76bafd411c32d65fe242ad5c49c824780"
+        },
+        {
+          "path": "packages/ui/src/clarity.tsx",
+          "digest": "3daf4bfbe68be1a360587043403c8145ae8a5ad68feac816812da2a05712b40d"
+        },
+        {
+          "path": "packages/ui/src/index.tsx",
+          "digest": "b588d04fd803bc9b34519d679651b27fb57d446991c29d31423d654094c0b5cf"
+        },
+        {
+          "path": "services/checkout-api/src/auth-runtime.ts",
+          "digest": "ccfea96ff42892418a1cb8431fda0e73934631f4d561887ef255ad675beb0af2"
+        },
+        {
+          "path": "services/checkout-api/src/commercial-binding.ts",
+          "digest": "df7caee9adfeb2bb7973de5439343e14f0b976e02a15de930b2f8eb82886035a"
+        },
+        {
+          "path": "services/checkout-api/src/copy-runtime.ts",
+          "digest": "f504bbe3b2ae2ccc6ad08cf499d166ad0b93a41cc7dbf89efe45ad2c891bd6e2"
+        },
+        {
+          "path": "services/checkout-api/src/demo-access.ts",
+          "digest": "2cb0c47dcaa61f3a929cd4d6b9385f1c76ca0aff8186426e23d914e04e1aed95"
+        },
+        {
+          "path": "services/checkout-api/src/execution-runtime.ts",
+          "digest": "9832bdbe674e7d0ad0b4ef940b813197b40a21776bdd8cfd930de54a7bbaba57"
+        },
+        {
+          "path": "services/checkout-api/src/http-app.ts",
+          "digest": "2c074f86e6b84f2e36e5683d56550688ec04db9fc3ce981050812f02f3f28e59"
+        },
+        {
+          "path": "services/checkout-api/src/mcp/sandbox-runtime.ts",
+          "digest": "8700d03c7fa02cd2d373b0b78d925f572a5bf55c9529149d3afba12b4f5f32d0"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-catalog.ts",
+          "digest": "473a6a93e27c528d05876d7c9d1605bb241b3ff7e0d833a7b449edb61f64746b"
+        },
+        {
+          "path": "services/checkout-api/src/ordering-selection.ts",
+          "digest": "ccf37ed2c7b0b2ba02f706d4a5b9e6ad94964bd22ae88f45e3726a0bc52eed8f"
+        },
+        {
+          "path": "services/checkout-api/src/payments-disabled.ts",
+          "digest": "38f9104a37ac5e65873681b09a10b751cbc3c6491a6e56385359a7fd03151c70"
+        },
+        {
+          "path": "services/checkout-api/src/platform-integrations/configuration.ts",
+          "digest": "44a4d6557807d92343f0fba093d2d7414270a25f38e7058976bbe9a445226c35"
+        },
+        {
+          "path": "services/checkout-api/src/public-api.ts",
+          "digest": "4634bee408afc1ddcd98940ae7f3b7baa3af84d8fb5b7e72078824f408b25ce0"
+        },
+        {
+          "path": "services/checkout-api/src/public-production.ts",
+          "digest": "9fd5297242233273974b2ea75a08c652fbe73ebc97a2c79e434f46be50ceb394"
+        },
+        {
+          "path": "services/checkout-api/src/release-control/index.ts",
+          "digest": "9555b235f6eac9f7304c3268eae10d064d2441bb236dfcc3aafe6dfc6a8adb8d"
+        },
+        {
+          "path": "services/checkout-api/src/release-control/service.ts",
+          "digest": "d9997d3b3d5316cad229a0cf8e0a042195e892858a1f9752f1ee8566389e3ea7"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/configuration.ts",
+          "digest": "02687ee48c258a835d88fa84f9f88366682986829a9ea6b06f2eccf2ec2c62a6"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/proposal-cron.ts",
+          "digest": "0a4118d80360b0054319563d26336784a423e9fdcbd7e0310b2077830a6275a0"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/proposal-options.ts",
+          "digest": "3efdb0571a1c41c57b881df084a6271ec7c03a4438bff73bfbfbf8174d7d0d16"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/proposals.ts",
+          "digest": "3e45ccbafd963927382b7e46baa9171a0241b6d8e593bc882c8e2bcbb2cc770e"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-onboarding/service.ts",
+          "digest": "a7f3567133c3f2d5a2fcb43190a71a8a46bc01f26fc585fcedf45fc8a1ae34ac"
+        },
+        {
+          "path": "services/checkout-api/src/restaurant-order-access.ts",
+          "digest": "327cb80fef288f91d1f2d3c75e5436e4777dbfea12b2e3d8d77c9c317a1714de"
+        },
+        {
+          "path": "services/checkout-api/src/runtime-config.ts",
+          "digest": "82a32dc7197ed52ce1f9c305075734fb815cd36d92186470ba27ef732774743f"
+        },
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "4e27ae6daf88405d6f34f7cc42b1e391718e8502075063de918d9e101b4d8659"
+        },
+        {
+          "path": "services/checkout-api/src/sandbox-api.ts",
+          "digest": "eabb539fc070c3429fd7370856ac65b0e61b81db0b9fd342e4c00ab19a524f9d"
+        },
+        {
+          "path": "services/checkout-api/src/store-promotions/index.ts",
+          "digest": "a9c6d775959c5bd197f3c6a070d02acbcc8c1ba81e591327ed91fd80a29bf143"
+        }
+      ]
+    }
+  ]
+}

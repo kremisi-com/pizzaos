@@ -44,6 +44,8 @@ jobs:
       - name: Controlla domini, applicazioni e backup
         run: node scripts/release-monitor.mjs
         env:
+          PIZZAOS_PRODUCTION_MODE: ${{ vars.PIZZAOS_PRODUCTION_MODE }}
+          PIZZAOS_PILOT_ALIASES: ${{ vars.PIZZAOS_PILOT_ALIASES }}
           GH_TOKEN: ${{ github.token }}
           VERCEL_BYPASS_PRODUCTION_API: ${{ secrets.VERCEL_BYPASS_PRODUCTION_API }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

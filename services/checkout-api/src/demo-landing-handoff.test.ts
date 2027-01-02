@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, generateKeyPairSync, sign } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { createDemoAccess } from "./demo-access";
 
@@ -32,6 +32,33 @@ function requestHandoff(
 }
 
 describe("POST /api/pilot/auth/demo/handoff", () => {
+  it.each(["client", "admin"])("verifica il pass pubblico solo sul destinatario Pilot %s", async role => {
+    const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+    const source = "https://www.pizzaos.app";
+    const target = `https://${role}.pilot.pizzaos.app`;
+    const technical = "https://pilot.pizzaos.app";
+    const { handle } = createDemoAccess({ ...sessionOptions, password: "fixture-password",
+      handoff: { secret: handoffSecret, origin: technical }, pocPublicKey: publicKey });
+    function signed(change = {}, key = privateKey) {
+      const payload = Buffer.from(JSON.stringify({ purpose: "landing-demo", origin: target, expires: Date.now() + 60_000, ...change })).toString("base64url");
+      return payload + "." + sign(null, Buffer.from(payload), key).toString("base64url");
+    }
+    const post = (pass: string, origin = source, destination = target) => handle(requestHandoff(destination, { origin, pass }));
+    const response = await post(signed());
+    expect(response?.headers.get("location")).toBe("/poc");
+    expect(response?.headers.get("set-cookie")).toContain("__Host-pizzaos.demo-session");
+    expect((await post(signPass(target), technical))?.headers.get("location")).toBe("/poc");
+    for (const pass of [signPass(target), signed({ origin: clientOrigin }), signed({ purpose: "other" }),
+      signed({ expires: Date.now() - 1 }), signed({ expires: Date.now() + 660_000 }), signed({ email: "fixture@example.org" }),
+      signed({}, generateKeyPairSync("ed25519").privateKey), signed() + "=", signed() + ".extra"]) {
+      expect((await post(pass))?.headers.has("set-cookie")).toBe(false);
+    }
+    for (const destination of ["https://rider.pilot.pizzaos.app", "https://client.pizzaos.app", "https://admin.pizzaos.app"]) {
+      expect((await post(signed({ origin: destination }), source, destination))?.status).toBe(403);
+    }
+    expect((await post(signed(), technical))?.headers.has("set-cookie")).toBe(false);
+    expect((await post(signed(), "https://other.example.org"))?.status).toBe(403);
+  });
   it.each(["client", "admin"])("separa la demo %s del Pilot dagli indirizzi storici", async role => {
     const { handle } = createDemoAccess({ ...sessionOptions, password: "test-demo-password",
       handoff: { secret: handoffSecret, origin: "https://www.pizzaos.app" } });

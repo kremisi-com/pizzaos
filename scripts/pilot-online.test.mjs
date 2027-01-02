@@ -5,6 +5,9 @@ import { stageRelease } from "./pilot-release.mjs";
 // The original ledger fixtures describe the phase before the five aliases are attached.
 delete process.env.PIZZAOS_PILOT_ALIASES;
 const { monitoredPublish, verifyBaseline, smoke, readLedger, recoveryLedger, snapshot } = await import("./pilot-online.mjs");
+process.env.PIZZAOS_PILOT_ALIASES = "dedicated";
+const dedicated = await import("./pilot-online.mjs?dedicated");
+delete process.env.PIZZAOS_PILOT_ALIASES;
 
 const sha = "a".repeat(40);
 const manifest = { sha, deployments: pilotProjects.map((p, i) => ({
@@ -65,7 +68,7 @@ test("i dieci ingressi corrispondono ai quattro progetti e il registro rifiuta d
   const after = await snapshot(async path => {
     const binding = await f.ports.get(path.replace("/pilot.", "/www.").replace(".pilot.", "."));
     return binding.alias ? { ...binding, alias: path.split("/").at(-1) } : binding;
-  }, true);
+  }, "enabled");
   assert.equal(Object.keys(after).length, 14);
   assert.equal(after["rider.pilot.pizzaos.app"], "dpl_new1");
   assert.equal(after["pilot.pizzaos.app"], "dpl_new3");
@@ -75,6 +78,79 @@ test("i dieci ingressi corrispondono ai quattro progetti e il registro rifiuta d
   assert.equal(read().sha, sha);
   after["client.pilot.pizzaos.app"] = "dpl_new1";
   assert.throws(read);
+});
+
+function dedicatedFixture() {
+  const { calls, ports, records } = fixture();
+  const get = ports.get;
+  const seen = [];
+  ports.get = async path => {
+    const alias = path.split("/").at(-1);
+    if (path.startsWith("/v9/projects/")) return get(path);
+    assert.ok(alias === "pilot.pizzaos.app" || alias.endsWith(".pilot.pizzaos.app"));
+    const binding = await get(path.replace("/pilot.", "/www.").replace(".pilot.", ".").replace("/*.", "/client."));
+    return { ...binding, alias };
+  };
+  ports.request = (url, opts) => {
+    seen.push(new URL(url).hostname);
+    return request(url.replace("://pilot.", "://www.").replace(".pilot.", "."), opts);
+  };
+  const candidate = { sha, deployments: manifest.deployments.map(d => ({ ...d, release: "1-1" })) };
+  const inspect = ports.inspect;
+  ports.inspect = async id => ({ ...await inspect(id), release: "1-1" });
+  return { calls, ports, records, seen, run: () => dedicated.monitoredPublish(candidate, ports) };
+}
+
+test("dedicated richiede cinque ingressi tecnici e il wildcard del Client, senza interrogare Produzione", async () => {
+  const f = dedicatedFixture();
+  await f.run();
+  assert.deepEqual(f.seen.sort(), ["admin.pilot.pizzaos.app", "api.pilot.pizzaos.app", "client.pilot.pizzaos.app",
+    "pilot.pizzaos.app", "rider.pilot.pizzaos.app"]);
+  const { dopo, verificata } = f.records;
+  assert.equal(Object.keys(dopo).length, 10);
+  assert.equal(dopo["*.pilot.pizzaos.app"], "dpl_new2");
+  assert.equal(dopo["admin.pilot.pizzaos.app"], "dpl_new1");
+  const read = () => readLedger(JSON.stringify({ phase: "dopo", values: dopo }) + "\n" +
+    JSON.stringify({ phase: "verificata", values: verificata }), sha, "1-1");
+  assert.equal(read().dedicated, true);
+  const recovery = { after: dopo, ...verificata, release: "1-1", candidate: sha, expires: 2000 };
+  assert.deepEqual(recoveryLedger(JSON.stringify(recovery), "workflow_dispatch", "full", sha, 1000), read());
+  for (const key of ["*.pilot.pizzaos.app", ...f.seen]) {
+    const id = dopo[key];
+    delete dopo[key];
+    assert.throws(read);
+    dopo[key] = id;
+  }
+  delete verificata.pilotAliases;
+  assert.throws(read);
+});
+
+test("dedicated blocca riuso di deployment del profilo precedente in entrambe le direzioni", async () => {
+  for (const current of [true, false]) {
+    const { ports, calls } = current ? dedicatedFixture() : fixture();
+    ports.plan = { app: "admin", base: sha, reuse: {} };
+    ports.previous = { dedicated: !current };
+    await assert.rejects(() => (current ? dedicated.verifyBaseline : verifyBaseline)(ports), /rilascio completo/);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test("dedicated rifiuta wildcard errato o mancante e host esatto coperto solo dal wildcard", async () => {
+  for (const after of [false, true]) for (const key of ["*.pilot.pizzaos.app", "rider.pilot.pizzaos.app"]) {
+    const f = dedicatedFixture();
+    const get = f.ports.get;
+    f.ports.get = async path => {
+      if (path.endsWith("/" + key) && Boolean(f.calls.length) === after) {
+        if (after) throw new Error("alias non leggibile");
+        return { ...await get(path), projectId: pilotProjects[0].id };
+      }
+      return get(path);
+    };
+    await assert.rejects(f.run);
+    assert.equal(f.calls.length, after ? 4 : 0);
+    assert.equal(f.records[after ? "dopo" : "prima"][key], null);
+    assert.equal(f.records.verificata, undefined);
+  }
 });
 
 for (let index = 0; index < 4; index++) for (const committed of [false, true]) {
@@ -131,7 +207,7 @@ test("dopo l’attivazione verifica anche le cinque origini dirette del Pilot", 
     seen.push(host);
     if (host === "rider.pilot.pizzaos.app") return Response.redirect("https://rider.pizzaos.app");
     return request(url.replace("://pilot.", "://www.").replace(".pilot.", "."), opts);
-  }, true);
+  }, "enabled");
   assert.deepEqual(failures, ["rider.pilot.pizzaos.app"]);
   assert.equal(new Set(seen).size, 10);
 });

@@ -17,6 +17,8 @@ export interface OrderingAuthOptions {
   orderingDomain?: string;
   orderingAuthOrigin?: string;
   googleClientId: string; googleClientSecret: string; smtpUrl: string; emailFrom: string;
+  siteProxySecret?: string;
+  pocPublicKey?: import("node:crypto").KeyObject;
   demoPassword?: string;
   demoHandoff?: { secret: string; origin: string };
   diagnostics?: Diagnostics;
@@ -44,7 +46,7 @@ function authenticatedActor(id: string, user?: { email: string; name: string | n
 /** Auth.js owns identity in this service, independently of the application UIs. */
 export function createOrderingAuth(options: OrderingAuthOptions) {
   const adapter = PostgresAdapter(options.pool);
-  const demo = createDemoAccess({ secret: options.secret, password: options.demoPassword, handoff: options.demoHandoff });
+  const demo = createDemoAccess({ secret: options.secret, password: options.demoPassword, handoff: options.demoHandoff, pocPublicKey: options.pocPublicKey });
   const pairs = [pilotOrigins.admin, pilotOrigins.rider, pilotOrigins.client]
     .filter(pair => options.origins.includes(pair.original) && options.origins.includes(pair.pilot));
   const tenantOrigin = (origin: string) => !!options.orderingDomain && !options.origins.includes(origin) && !!orderingSubdomainForOrigin(origin, options.orderingDomain);
@@ -150,16 +152,18 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       const origin = originOf(request);
       return !tenantOrigin(origin) && demo.isActive(typeof request.headers.cookie === "string" ? request.headers.cookie : "", origin);
     },
-    authorizeProxy(request: FastifyRequest) {
+    authorizeProxy(request: Pick<FastifyRequest, "headers" | "method"> & { routeOptions: { url?: string } }) {
       const origin = request.headers["x-pizzaos-origin"];
       if (!knownOrigin(origin)) return false;
       if (equalSecret(request.headers["x-pizzaos-proxy-secret"], options.proxySecret)) return true;
       // The landing credential is domain-separated and only valid on the three acquisition routes.
-      if (!options.demoHandoff || !options.origins.includes(origin) || request.headers.cookie) return false;
+      const siteSecret = options.siteProxySecret ?? options.demoHandoff?.secret;
+      if (!siteSecret || !options.origins.includes(origin) || request.headers.cookie
+        || options.siteProxySecret && origin !== pilotOrigins.admin.original) return false;
       const route = request.routeOptions?.url;
       if (!(request.method === "GET" && route === "/v1/site") &&
           !(request.method === "POST" && (route === "/v1/site/events" || route === "/v1/site/leads"))) return false;
-      const key = createHmac("sha256", options.demoHandoff.secret).update("pizzaos:site-proxy:v1").digest("hex");
+      const key = createHmac("sha256", siteSecret).update("pizzaos:site-proxy:v1").digest("hex");
       return equalSecret(request.headers["x-pizzaos-proxy-secret"], key);
     },
     async authHandler(request: FastifyRequest): Promise<Response> {

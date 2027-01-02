@@ -78,6 +78,21 @@ beforeEach(async () => {
   await control.internal("version", monitor, manifest);
 });
 describe("Rilasci manuali", () => {
+  it.each([true, false])("verifica il numero di componenti della Produzione pubblica %s", async (publicProduction) => {
+    const service = releases({ pool, keys, pilot: next, actions: { dispatch, status }, probe, publicProduction });
+    const target = "production";
+    const token = "Bearer " + keys.production;
+    const cmd = { ...call, target };
+    await service.start("actor", { ...input, target, confirmProduction: true });
+    await service.internal("claim", token, cmd);
+    probe.mockResolvedValueOnce({ release: next, copy: true, access: true, downstream: { release: sha, copy: true } });
+    await service.internal("probe", token, cmd);
+    const submit = (values: Partial<typeof deployments>) =>
+      service.internal("result", token, { ...cmd, outcome: "success", deployments: values });
+    const receiver = { api: deployment };
+    await expect(submit(publicProduction ? receiver : deployments)).rejects.toThrow();
+    await expect(submit(publicProduction ? deployments : receiver)).resolves.toEqual({ ok: true });
+  });
   it("serializza la destinazione e consente ambienti indipendenti", async () => {
     const result = await Promise.allSettled([
       control.start("actor", input),

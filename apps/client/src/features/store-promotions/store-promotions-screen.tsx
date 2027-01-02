@@ -8,7 +8,7 @@ import { MenuProductConfigurator } from "../menu";
 import { promotionBoundaryDelay, promotionMoney, promotionOfferLabel, promotionPreviewCatalog, promotionUnitPrice } from "./promotion-model";
 import styles from "./store-promotions.module.css";
 
-const pendingKey = (store: string, promotion: string) => `pizzaos.offer-add.${store}.${promotion}`;
+const pendingKey = (store: string, promotion: string) => (process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION === "1" ? "production." : "") + `pizzaos.offer-add.${store}.${promotion}`;
 
 /** Recover only browser-owned composition and retry identity; ownership remains in HttpOnly cookies. */
 function recoverPending(key: string): StorePromotionActivationInput | null {

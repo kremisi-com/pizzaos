@@ -124,11 +124,11 @@ function AuthenticatedProfile({ actor, session }: { actor: IndividualActor; sess
     </ProfileSection>
     <ProfileSection id="accesso" title="Accesso e account" icon="lock" open><p>{actor.email}</p>
       {state.value?.accessMethods?.map(method => <p key={method}>{method === "google" ? "Google" : "Link via email"}</p>)}
-      <label className={styles.switchRow}>
+      {process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION !== "1" && <label className={styles.switchRow}>
         <span>{RIDER_SIMULATION_LABEL}</span>
         <input type="checkbox" role="switch" checked={riderSimulation}
           onChange={event => setSimulationError(!setRiderSimulation(actor.id, event.currentTarget.checked))} />
-      </label>
+      </label>}
       {simulationError && <p role="status">Salvataggio della preferenza non riuscito.</p>}
       <SignOutButton label="Effettua il log out" className={styles.logoutButton} /></ProfileSection>
   </>;

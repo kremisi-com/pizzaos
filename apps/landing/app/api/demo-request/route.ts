@@ -6,22 +6,32 @@ import {
 import { createDemoAccess, signDemoPasses } from "@/features/home/demo-handoff";
 import { POLICY_CONSENT_MESSAGE } from "@/features/home/policy-links";
 import { forwardSite, postSite } from "@/features/showcase/post-site";
+import { deployedDestinations, publicLandingRequested } from "@/features/showcase/destinations";
 import { isSandbox, sandbox, sandboxAuthority, sandboxCredentials } from "@/features/showcase/sandbox";
 
 export async function POST(request: Request): Promise<Response> {
   const host = request.headers.get("host");
+  const production = publicLandingRequested();
+  if (production) {
+    if (request.method !== "POST") return new Response(null, { status: 404 });
+    try { deployedDestinations(host); } catch { return new Response(null, { status: 404 }); }
+    if (request.headers.get("origin") !== "https://www.pizzaos.app") return new Response(null, { status: 403 });
+  }
   const credentials = isSandbox() ? sandboxCredentials(host) : null;
-  const reply = (status: number, demo = false) =>
-    Response.json(
+  const reply = (status: number, demo = false) => {
+    const demoAccess = demo && status === 200
+      ? credentials ? signDemoPasses(credentials.handoff, sandbox) : createDemoAccess(host)
+      : undefined;
+    if (production && demo && status === 200 && !demoAccess) status = 503;
+    return Response.json(
       {
         success: status === 200,
-        ...(demo && status === 200 ? {
-          demoAccess: credentials ? signDemoPasses(credentials.handoff, sandbox) : createDemoAccess(host),
-        } : {}),
+        ...(demoAccess ? { demoAccess } : {}),
         ...(status === 400 ? { error: "Controlla i dati inseriti." } : {}),
       },
       { status, headers: { "cache-control": "no-store" } },
     );
+  };
   if (request.headers.get("sec-fetch-site") === "cross-site") return reply(403);
   if ((isSandbox() || sandboxAuthority(host) || request.headers.get("origin") === sandbox.origin) &&
       (!credentials || request.headers.get("origin") !== sandbox.origin)) return reply(403);
@@ -29,6 +39,8 @@ export async function POST(request: Request): Promise<Response> {
   const fields = await request.formData().catch(() => null);
   if (!fields) return reply(400);
   const data = readDemoRequestFormData(fields);
+  if (production && (fields.getAll("requestType").length > 1 ||
+    (fields.has("requestType") && !["contact", "demo"].includes(String(fields.get("requestType")))))) return reply(400);
   if (credentials && (fields.has("requestType") || fields.has("attribution") ||
     data.message !== createDemoRequestMessage("demo-access"))) return reply(400);
   if (validateDemoRequestData(data).length) return reply(400);

@@ -25,7 +25,7 @@ type AnalyticsWindow = Window & {
 
 /** Uses the existing Google tag and its consent settings; does not grant consent. */
 export function trackDemoAcquisition(name: AcquisitionEvent, intent: DemoRequestIntent): void {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || process.env.PIZZAOS_RELEASE_TARGET === "production") return;
   try {
     const analytics = window as AnalyticsWindow;
     const parameters: AnalyticsParameters = {

@@ -3,12 +3,13 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { defaultSiteContent, type TopicPage, type SiteSnapshot } from "@pizzaos/domain";
 import { landingSiteUrl, landingSocialImage } from "../../../app/seo";
-import { deployedDestinations } from "./destinations";
+import { deployedDestinations, publicLandingRequested } from "./destinations";
 import { notFound } from "next/navigation";
 import { isSandbox } from "./sandbox";
 
 export function siteCredential() {
-  const secret = process.env.PIZZAOS_DEMO_HANDOFF_SECRET?.trim();
+  const secret = publicLandingRequested()
+    ? process.env.PIZZAOS_SITE_PROXY_SECRET?.trim() : process.env.PIZZAOS_DEMO_HANDOFF_SECRET?.trim();
   return secret && secret.length >= 32
     ? createHmac("sha256", secret).update("pizzaos:site-proxy:v1").digest("hex")
     : "";
@@ -41,7 +42,7 @@ export const readSite = cache(async (): Promise<SiteSnapshot> => {
       throw unavailable();
     }
   }
-  if (base || process.env.VERCEL_ENV === "production") {
+  if (base || publicLandingRequested() || process.env.VERCEL_ENV === "production") {
     throw unavailable();
   }
   return { revision: 0, content: defaultSiteContent };

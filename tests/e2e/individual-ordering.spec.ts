@@ -447,7 +447,7 @@ test("admin sidebar restores every section and the active store after reload", a
 });
 
 test("da Sandbox il SuperAdmin torna al Pilot con la sola sessione di destinazione", async ({ context, page }) => {
-  const pilot = "https://admin.pizzaos.app/piattaforma";
+  const pilot = "https://admin.pilot.pizzaos.app/piattaforma";
   await context.addCookies([
     { name: "pizzaos-e2e-actor", value: "superadmin", url: adminOrigin, httpOnly: true },
     { name: "pilot-session", value: "fixture", url: pilot, httpOnly: true, sameSite: "Lax" }

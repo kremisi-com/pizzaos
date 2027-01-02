@@ -1,4 +1,4 @@
-const STORAGE_KEY = "pizzaos:admin:active-store:v1";
+const STORAGE_KEY = (process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION === "1" ? "production." : "") + "pizzaos:admin:active-store:v1";
 
 export function readActiveStore(): string {
   try { return window.localStorage.getItem(STORAGE_KEY) ?? ""; }

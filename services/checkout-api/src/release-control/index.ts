@@ -20,6 +20,7 @@ export function configureReleases(
   return releases({
     pool,
     pilot,
+    publicProduction: env.PIZZAOS_PILOT_ALIASES === "dedicated",
     actions: github(env),
     probe: copy,
     keys: {

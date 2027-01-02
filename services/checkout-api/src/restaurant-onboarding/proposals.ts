@@ -19,6 +19,7 @@ import { inTransaction, registrationBy, type RegistrationRow } from "./repositor
 import { proposalEdition } from "./agreements";
 import { adminCommand, changed, checkProfile, invalid, recipientCommand } from "./proposal-input";
 import { proposalMail, receiptText, receiptCopies } from "./proposal-mail";
+import { paymentsUnavailable } from "../payments-disabled";
 import { verifyProposal, paymentRequest } from "./proposal-billing";
 
 type Row = ProposalRecord & { reminder?: string; nonce?: string; binding?: { registration: string; owner: string } };
@@ -295,6 +296,7 @@ export function createProposals(options: ProposalOptions) {
           field = "delivery";
         } else {
           if (!p.proof) changed();
+          if (cmd.action === "payment" && options.paymentsDisabled) paymentsUnavailable();
           if (cmd.action === "payment" && !p.verified) changed("Prima verifica la sede.");
           field = cmd.action === "payment" ? "paymentDelivery" : "receiptDelivery";
         }
@@ -302,7 +304,7 @@ export function createProposals(options: ProposalOptions) {
           changed("Invio già avviato. Verifica prima di riprovare.");
         p[field] = "uncertain";
       }
-      if (cmd.action === "payment" || (cmd.action === "verify" && t.request === "acceptance")) {
+      if (!options.paymentsDisabled && (cmd.action === "payment" || (cmd.action === "verify" && t.request === "acceptance"))) {
         const r = p.verified && (await registrationBy(sql, "store_id", p.verified.storeId));
         if (
           r?.period_ends_at &&

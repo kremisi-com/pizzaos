@@ -14,6 +14,8 @@ import { createStripeOrderingPayments } from "./stripe-payments";
 import { createGroupOrderingService } from "./group/group-service";
 import { createCustomerDocuments } from "./customer-documents";
 import { createOperationalEmailServices, readOperationalEmailConfiguration } from "./operational-emails";
+import { paymentsUnavailable, withoutPayments } from "./payments-disabled";
+import { assertCommercialStorage } from "./commercial-binding";
 import { readRuntimeConfiguration } from "./runtime-config";
 import { createGeoapifyStoreGeocoder } from "./store-address";
 import { createRuntimeDiagnostics } from "./sentry-reporter";
@@ -46,14 +48,16 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
   pool.on("error", error => { reporting.report(error, { operation: "database_connection", provider: "postgresql", code: "database_connection_lost", category: "dependency" }); });
   integrationPool.on("error", error => { reporting.report(error, { operation: "integration_policy_database", provider: "postgresql", code: "database_connection_lost", category: "dependency" }); });
   try {
+    if (config.releaseTarget === "production") await assertCommercialStorage(pool, env);
     const admission = createWorkflowAdmission();
     const demoStores = await commercialDemoStores(env, pool);
-    const repository = createOrderingRuntimeRepository(pool, admission, config.superadminEmails, env.ANALYTICS_WAREHOUSE_CAPTURE === "true", demoStores);
+    const storage = createOrderingRuntimeRepository(pool, admission, config.superadminEmails, env.ANALYTICS_WAREHOUSE_CAPTURE === "true", demoStores);
+    const repository = config.paymentsDisabled ? withoutPayments(storage) : storage;
     if (!repository.read) throw new Error("Letture canoniche non configurate.");
     await repository.read(() => true, { kind: "identity", operation: "session" });
     const sandboxEnabled = config.environment === "test" && env.PIZZAOS_MCP_ENABLED === "true"
       && await isOrderingTestDatabase(pool);
-    const stripe = new Stripe(config.stripeSecretKey);
+    const stripe = !config.paymentsDisabled && config.stripeSecretKey ? new Stripe(config.stripeSecretKey) : undefined;
     const integrations = createPlatformIntegrations({ pool: integrationPool, storePolicies: true, environment: config.environment,
       superadminEmails: config.superadminEmails, definitions: runtimeIntegrationDefinitions(env, config) });
     const phoneConfiguration = readPhoneVerificationConfiguration(env);
@@ -71,9 +75,13 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
       const availability = await Promise.all(channels.map(channel => integrations.available(phonePolicyId(channel === "whatsapp" ? "meta_whatsapp" : "twilio_sms", storeId))));
       return channels.filter((_, index) => availability[index]);
     };
-    const payments = guardOrderingPayments(createStripeOrderingPayments(stripe, reporting), integrations);
+    const payments = stripe ? guardOrderingPayments(createStripeOrderingPayments(stripe, reporting), integrations)
+      : { create: paymentsUnavailable, read: paymentsUnavailable, cancel: paymentsUnavailable,
+        refund: paymentsUnavailable, readRefund: paymentsUnavailable };
     const { stripeConfiguration } = restaurantStripeConfiguration(env, config);
-    const tips = createDeliveryTipService({ pool, provider: guardTipProvider(createStripeTipProvider(stripe), integrations),
+    const tips = createDeliveryTipService({ pool, provider: stripe
+      ? guardTipProvider(createStripeTipProvider(stripe), integrations)
+      : { ready: async () => false, create: paymentsUnavailable, read: paymentsUnavailable, cancel: paymentsUnavailable },
       accounts: createRestaurantTipAccountResolver(pool, Boolean(stripeConfiguration)), admission, superadminEmails: config.superadminEmails });
     const email = readOperationalEmailConfiguration(env);
     email.allowRecipient = recipient => integrations.allowed("operational_email", recipient);
@@ -102,9 +110,12 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     const auth = createOrderingAuth({ pool, secret: config.authSecret, proxySecret: config.proxySecret, origins: config.origins,
       orderingDomain: config.orderingDomain, orderingAuthOrigin: config.orderingAuthOrigin,
       googleClientId: config.googleClientId, googleClientSecret: config.googleClientSecret,
-      smtpUrl: config.smtpUrl, emailFrom: config.emailFrom, demoPassword: config.demoPassword, demoHandoff: config.demoHandoff, diagnostics: reporting, onSessionEnded: sessionId => push.deactivateSession(sessionId) });
+      smtpUrl: config.smtpUrl, emailFrom: config.emailFrom, siteProxySecret: config.siteProxySecret, pocPublicKey: config.pocPublicKey, demoPassword: config.demoPassword, demoHandoff: config.demoHandoff, diagnostics: reporting, onSessionEnded: sessionId => push.deactivateSession(sessionId) });
     const push = createOrderPushService({ repository: operational.repository, configuration: pushConfiguration, sender: createWebPushSender(pushConfiguration), isSessionActive: auth.isSessionActive, diagnostics: reporting });
-    const memberships = createCustomerMembershipService({ requireRegisteredCustomer: true, repository: operational.repository, provider: guardMembershipProvider(createStripeMembershipProvider(stripe), integrations), superadminEmails: config.superadminEmails });
+    const memberships = createCustomerMembershipService({ requireRegisteredCustomer: true, repository: operational.repository, provider: stripe
+      ? guardMembershipProvider(createStripeMembershipProvider(stripe), integrations)
+      : { create: paymentsUnavailable, read: paymentsUnavailable, cancel: paymentsUnavailable, refund: paymentsUnavailable },
+      superadminEmails: config.superadminEmails });
     const directory = createCustomerDirectory(pool, service);
     const profiles = createCustomerProfileService({ repository: createPostgresCustomerProfiles(pool, { environment: config.environment, emailAccessEnabled: Boolean(config.smtpUrl && config.emailFrom), phoneVerificationChannels }) });
     const engagementRepository = createPostgresEngagementRepository(pool, { superadminEmails: config.superadminEmails, orderingDomain: config.orderingDomain });

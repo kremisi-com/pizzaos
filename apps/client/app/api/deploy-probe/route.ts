@@ -1,3 +1,5 @@
+import { sandboxMode, productionRequested } from "../../../src/composition/ordering-host";
+
 export const dynamic = "force-dynamic";
 
 type DeployProbePayload = {
@@ -12,8 +14,18 @@ type DeployProbePayload = {
   vercelUrl?: string;
 };
 
+function productionProbe(request: Request) {
+  const sha = process.env.PIZZAOS_RELEASE_SHA;
+  const host = request.headers.get("host")?.toLowerCase();
+  const headers = { "cache-control": "no-store" };
+  if (host !== "client.pizzaos.app" || sandboxMode(request.headers) !== "off") return new Response(null, { status: 404, headers });
+  if (!sha || !/^[0-9a-f]{40}$/.test(sha)) return new Response(null, { status: 503, headers });
+  return Response.json({ target: "production", mode: "public", surface: "client", sha }, { headers });
+}
+
 export function GET(request: Request): Response
 {
+  if (productionRequested()) return productionProbe(request);
   const headers = request.headers;
   const payload: DeployProbePayload = {
     app: "pizzaos-client",

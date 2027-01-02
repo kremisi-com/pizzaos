@@ -20,7 +20,7 @@ function subscribe(notify: () => void) {
 
 export function useRiderSimulation(accountId: string | null): boolean {
   return useSyncExternalStore(subscribe, () => {
-    if (!accountId) return false;
+    if (!accountId || process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION === "1") return false;
     try { return window.localStorage.getItem(keyPrefix + accountId) === "1"; }
     catch { return false; }
   }, () => false);
@@ -28,6 +28,7 @@ export function useRiderSimulation(accountId: string | null): boolean {
 
 export function setRiderSimulation(accountId: string, enabled: boolean): boolean {
   try {
+    if (process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION === "1") return false;
     const key = keyPrefix + accountId;
     if (enabled) window.localStorage.setItem(key, "1");
     else window.localStorage.removeItem(key);

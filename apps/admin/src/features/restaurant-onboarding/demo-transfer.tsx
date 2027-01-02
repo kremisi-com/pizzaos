@@ -18,7 +18,7 @@ export function DemoTransfer(props: TransferProps) {
 }
 
 function Transfer({ api, actorId, id, disabled, refresh, linked, drafts }: TransferProps) {
-  const key = "transfer:" + JSON.stringify([actorId, id]);
+  const key = (process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION === "1" ? "production." : "") + "transfer:" + JSON.stringify([actorId, id]);
   const [open, show] = useState(() => drafts?.has(key) ?? false);
   const [options, choose] = useState<StoreCopyOptions>(() => drafts?.get(key) ?? initial);
   const [result, receive] = useState<DemoTransferResult>();

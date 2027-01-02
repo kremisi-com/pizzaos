@@ -225,3 +225,32 @@ anche il piano offline. Gli host descrivono lo stato finale desiderato.
 Il controllo dei domini attivi e il consenso al passaggio restano separati.
 Per correggere un errore ripetere il confronto con un inventario verificato.
 Nessuna capacità applicativa o modifica del contratto MCP.
+
+## Apertura pubblica della piattaforma senza sedi attive
+
+### Requisiti e accettazione indipendente
+
+Rischio critico per ordini, isolamento e gestione dei domini. Andrea può
+pubblicare la piattaforma prima dell'apertura di una sede. Nessuna sede viene
+attivata automaticamente. La disponibilità degli ordini dipende dalla singola
+sede, dai permessi e dalle verifiche esistenti. Esclusa CoopVoce.
+Provare che le pagine pubbliche non mostrino dati Pilot o Sandbox, che un
+utente senza sessione non legga dati operativi e che il gestionale consenta
+al SuperAdmin di gestire la pubblicazione per sede. Senza sedi il servizio
+deve rispondere senza creare dati di esempio. Un alias errato, un profilo
+privato, un certificato assente o una versione divergente impediscono la
+conferma. Dopo un guasto confrontare revisioni e domini con il registro.
+
+### Contratto e disegno interno
+
+Il primo passaggio richiede la verifica della versione candidata prima di
+spostare i domini già autorizzati. Il Pilot resta sui soli host dedicati.
+Dopo il passaggio, il profilo pubblico del controllo rilasci è selezionato
+dalla configurazione di GitHub, mai da una richiesta del browser. Conservare
+il flusso SuperAdmin con conferma, claim e controllo dello schema. Confrontare
+tutti i progetti e gli alias prima di ogni singola promozione Vercel. Ogni
+promozione riguarda un solo progetto, senza presupporre atomicità fra progetti.
+Rileggere anche dopo una risposta persa. In caso di discordanza sospendere
+le scritture. Ripristinare in ordine inverso soltanto promozioni confermate.
+La verifica indipendente richiede host, progetto, versione, stato applicativo
+e assenza di modalità demo. Nessuna promozione tramite MCP.

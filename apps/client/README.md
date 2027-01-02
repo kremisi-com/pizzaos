@@ -1,5 +1,25 @@
 # @pizzaos/client
 
+## Produzione pubblica
+
+Il profilo pubblico richiede `PIZZAOS_RELEASE_TARGET=production`, `PIZZAOS_ENVIRONMENT=production`,
+`PIZZAOS_PRODUCTION_MODE=public`, `PIZZAOS_SERVICE_URL=https://api.pizzaos.app`, senza ricevitore privato
+o modalità Sandbox. Fornire lo stesso profilo durante build e avvio. Su un host pubblico valido,
+`GET /api/deploy-probe` restituisce solo target, modalità, superficie e revisione Git completa
+da `PIZZAOS_RELEASE_SHA`. Le proprietà di misurazione del Pilot sono escluse.
+
+Usare `PIZZAOS_APP_ORIGIN=https://client.pizzaos.app`, senza alias legacy o origine rider.
+Le sedi usano il sottodominio assegnato. In assenza di sedi pubblicate il menu resta vuoto.
+Impostare `PIZZAOS_ORDERING_DOMAIN=pizzaos.app` e un `PIZZAOS_PROXY_SECRET` dedicato di almeno 32 caratteri.
+Con `PIZZAOS_PAYMENTS_DISABLED=true` non configurare la chiave pubblicabile Stripe.
+Con incassi abilitati deve essere operativa. Le route demo restano chiuse. La build distingue
+i dati del browser anche dopo il riuso dello stesso dominio. Le sottoscrizioni push precedenti
+vengono confrontate con la chiave pubblica VAPID prima di inviare l’endpoint al servizio.
+Solo una richiesta di attivazione dell’utente può rinnovare una sottoscrizione incompatibile.
+
+Il Pilot con `PIZZAOS_PILOT_ALIASES=dedicated` richiede target pilot, ambiente test e lo stesso
+schema di indirizzi sotto `pilot.pizzaos.app`, incluso il dominio degli ordini.
+
 ## Sandbox operativa
 
 Il profilo operativo usa client.sandbox.pizzaos.app, target sandbox,

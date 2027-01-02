@@ -28,6 +28,8 @@ import { offerGuestCapability } from "./store-promotions/http";
 import { attachOfferPrincipals, offerPrincipals } from "./store-promotions/state";
 
 export interface OrderingHttpOptions {
+  publicReleaseSha?: string;
+  paymentsDisabled?: boolean;
   releaseControl?: ReturnType<typeof import("./release-control").configureReleases>;
   requestLimits?: ReturnType<typeof requestLimits>;
   environmentCopy?: ReturnType<typeof import("./restaurant-onboarding/environment-copy").environmentCopy>;
@@ -105,11 +107,20 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   });
   app.addHook("onRequest", async (request, reply) => {
     const route = request.routeOptions.url ?? "";
+    if (options.paymentsDisabled && request.url.split("?")[0].startsWith("/v1/stripe/")) {
+      throw new OrderingError("service_unavailable", "Pagamenti non disponibili.");
+    }
     if (options.environmentCopy && route === "/v1/internal/store-copy/:from") return;
     if (options.releaseControl && route === "/v1/internal/releases/:action") return;
     if (["/v1/stripe/webhook", "/v1/stripe/connect-webhook", "/health", "/v1/site/images/:id"].includes(route) || options.mcpPublicRoutes?.has(route)) return;
     if (options.authorizeProxy && !options.authorizeProxy(request)) {
       return reply.code(403).send({ code: "forbidden", message: "Accesso non consentito." });
+    }
+    if (options.paymentsDisabled && request.method === "POST" && route &&
+      (route === "/v1/pilot/checkouts" || route === "/v1/pilot/operator/orders" ||
+        route.startsWith("/v1/pilot/groups") || route.startsWith("/v1/pilot/orders/") ||
+        route.startsWith("/v1/pilot/stores/:id/tips") || route.startsWith("/v1/pilot/stores/:id/customer-membership"))) {
+      throw new OrderingError("service_unavailable", "Pagamenti non disponibili.");
     }
     const origin = request.headers["x-pizzaos-origin"];
     if (sites && typeof origin === "string" && !sites.origins.includes(origin)) {
@@ -192,7 +203,12 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
   registerIngredientRemovalRoutes(app, { ...options, authenticate });
   registerStoreLogoRoutes(app, { service, authenticate, menuImages: options.menuImages });
   registerStoreHeaderRoutes(app, { service, authenticate, menuImages: options.menuImages });
-  app.get("/health", async () => ({ status: "ok" }));
+  app.get("/health", async (_request, reply) => {
+    if (!options.publicReleaseSha) return { status: "ok" };
+    reply.header("cache-control", "no-store");
+    return { status: "ok", target: "production", mode: "public", sha: options.publicReleaseSha,
+      paymentsDisabled: options.paymentsDisabled === true };
+  });
   app.get("/v1/pilot/ordering-site", async request => {
     const site = requestSites.get(request);
     if (!site) throw new OrderingError("not_found", "Il sito ordini di questa sede non è configurato.");
