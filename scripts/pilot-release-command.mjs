@@ -1,4 +1,4 @@
-import { assertPilot, pilotLandingArgs } from "./release-isolation.mjs";
+import { assertPilot, pilotAliasMode, pilotDestinationArgs } from "./release-isolation.mjs";
 import { releaseTargets, checkTargets } from "./sentry-gate.mjs";
 import { scope } from "./change-scope.mjs";
 import { publishedRun } from "./pilot-history.mjs";
@@ -52,6 +52,7 @@ async function bindProject(project) {
 }
 const ports = {
   release,
+  pilotAliases: pilotAliasMode(process.env.PIZZAOS_PILOT_ALIASES),
   async get(pathname) {
     const response = await fetch(`https://api.vercel.com${pathname}?teamId=${pilotTeam}`, {
       headers: { Authorization: `Bearer ${process.env.VERCEL_TOKEN}` }, signal: AbortSignal.timeout(15000), redirect: "error"
@@ -75,11 +76,9 @@ const ports = {
       "--build-env", `PIZZAOS_EXPECTED_DATABASE_HOST=${process.env.PIZZAOS_EXPECTED_DATABASE_HOST ?? ""}`,
       "--build-env", `PIZZAOS_EXPECTED_DATABASE_NAME=${process.env.PIZZAOS_EXPECTED_DATABASE_NAME ?? ""}`,
       "--build-env", `PIZZAOS_EXPECTED_ENVIRONMENT=${process.env.PIZZAOS_EXPECTED_ENVIRONMENT ?? ""}`
-    ] : project.name === "pizzaos-admin" || project.name === "pizzaos-client"
-      ? ["--build-env", "PIZZAOS_RELEASE_TARGET=pilot", "--build-env", "PIZZAOS_ENVIRONMENT=test", "--env", "PIZZAOS_ENVIRONMENT=test"] : [];
+    ] : [];
     const runtimeEnvironment = project.name === "pizzaos-api" && process.env.PIZZAOS_EXPECTED_ENVIRONMENT === "test" ? [
       "--env", "PIZZAOS_MCP_ENABLED=true",
-      "--env", "PIZZAOS_MCP_ORIGIN=https://api.pizzaos.app",
       "--env", "PIZZAOS_MCP_CUSTOMER_STORE_IDS=*",
       "--env", "PIZZAOS_RELEASE_SHA=" + sha
     ] : [];
@@ -89,7 +88,7 @@ const ports = {
     const output = await vercel(["deploy", "--prod", "--skip-domain", "--yes", "--force", "--with-cache", "--archive=tgz", "--project", project.id,
       "--meta", `pizzaosRelease=${release}`, "--meta", `githubCommitSha=${sha}`, "--meta", "githubCommitRef=main", "--meta", "githubCommitOrg=kremisi-com",
       "--meta", "githubCommitRepo=pizzaos",
-      ...(project.name === "pizzaos-landing" ? pilotLandingArgs() : ["--env", "PIZZAOS_RELEASE_TARGET=pilot"]),
+      ...pilotDestinationArgs(project.name, process.env.PIZZAOS_PILOT_ALIASES),
       ...buildEnvironment, ...runtimeEnvironment], project);
     const lines = output.split(/\r?\n/); const url = lines.findLast(line => /^https:\/\/[^/\s]+\.vercel\.app\/?$/.test(line));
     if (!url) throw new Error("URL deployment non disponibile.");

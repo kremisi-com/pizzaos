@@ -48,12 +48,15 @@ export async function stageRelease(sha, ports) {
       const deployment = await ports.stage(project, sha);
       validateDeployment(deployment, project, sha); deployments.push(deployment);
     }
-    const manifest = { sha, deployments }; validateManifest(manifest, ports.plan); return manifest;
+    const manifest = { sha, deployments, pilotAliases: ports.pilotAliases };
+    validateManifest(manifest, ports.plan);
+    return manifest;
   } catch { throw fail(); }
 }
 
 export async function publishRelease(manifest, ports) {
   try {
+    if (manifest.pilotAliases !== ports.pilotAliases) throw fail();
     validateManifest(manifest, ports.plan);
     if (await ports.currentSha() !== manifest.sha) throw fail();
     const confirmed = [];

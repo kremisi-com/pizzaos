@@ -48,6 +48,17 @@ test("prepara esattamente i quattro progetti autorizzati della stessa SHA senza 
   assert.deepEqual(promotions(events), []);
 });
 
+test("blocca il cambio del profilo domini tra staging e promozione", async () => {
+  for (const [source, target] of [["enabled", "dedicated"], ["dedicated", "original"]]) {
+    const { ports, events } = fixture({ pilotAliases: source });
+    const candidate = await stageRelease(sha, ports);
+    assert.equal(candidate.pilotAliases, source);
+    ports.pilotAliases = target;
+    await assert.rejects(() => publishRelease(candidate, ports));
+    assert.deepEqual(promotions(events), []);
+  }
+});
+
 for (const value of ["", "abc", "g".repeat(40), "a".repeat(39), "a".repeat(41), null, undefined]) {
   test(`rifiuta SHA di staging non valida (${String(value)}) prima dei deploy`, async () => {
     const { ports, events } = fixture();

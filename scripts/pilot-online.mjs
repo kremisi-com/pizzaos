@@ -1,4 +1,5 @@
 import { pilotProjects, pilotTeam, publishRelease } from "./pilot-release.mjs";
+import { pilotAliasMode } from "./release-isolation.mjs";
 
 const sites = [
   ["pizzaos-api", "api.pizzaos.app", "/health"],
@@ -11,13 +12,13 @@ const sites = [
 const aliases = sites.map(([project, host, ...rest]) => [
   project, host === "www.pizzaos.app" ? "pilot.pizzaos.app" : host.replace(".pizzaos.app", ".pilot.pizzaos.app"), ...rest
 ]);
-const includeAliases = process.env.PIZZAOS_PILOT_ALIASES === "enabled";
+const mode = pilotAliasMode(process.env.PIZZAOS_PILOT_ALIASES);
+const targets = { original: sites, enabled: [...sites, ...aliases], dedicated: aliases };
 
-export async function smoke(request = fetch, checkAliases = includeAliases) {
+export async function smoke(request = fetch, profile = mode) {
   const { parse } = await import("parse5");
   const failures = [];
-  const targets = checkAliases ? [...sites, ...aliases] : sites;
-  await Promise.all(targets.map(async ([, host, path, title, marker]) => {
+  await Promise.all(targets[profile].map(async ([, host, path, title, marker]) => {
     try {
       const response = await request("https://" + host + path, {
         redirect: "error", signal: AbortSignal.timeout(15000), cache: "no-store", credentials: "omit"
@@ -55,15 +56,16 @@ function validPage(parse, html, title, marker) {
     && visibleText(body).includes(marker) && !html.includes('id="__next_error__"');
 }
 
-const bindings = pilotProjects.flatMap(project => [
-  [project.name, project],
-  ...sites.filter(([name]) => name === project.name).map(([, host]) => [host, project])
-]);
+function bindings(profile) {
+  return pilotProjects.flatMap(project => [
+    [project.name, project],
+    ...targets[profile].filter(([name]) => name === project.name).map(([, host]) => [host, project]),
+    ...(profile === "dedicated" && project.name === "pizzaos-client" ? [["*.pilot.pizzaos.app", project]] : [])
+  ]);
+}
 
-const aliasBindings = aliases.map(([name, host]) => [host, pilotProjects.find(project => project.name === name)]);
-
-export async function snapshot(get, checkAliases = includeAliases) {
-  const keys = checkAliases ? [...bindings, ...aliasBindings] : bindings;
+export async function snapshot(get, profile = mode) {
+  const keys = bindings(profile);
   return Object.fromEntries(await Promise.all(keys.map(async ([key, project]) => {
     try {
       const target = key === project.name;
@@ -78,9 +80,10 @@ export async function snapshot(get, checkAliases = includeAliases) {
   })));
 }
 
-function matches(state, expected, checkAliases = includeAliases) {
-  const keys = checkAliases ? [...bindings, ...aliasBindings] : bindings;
-  return keys.every(([key, project]) => state[key] && state[key] === expected[project.name]);
+function matches(state, expected, profile = mode) {
+  const keys = bindings(profile);
+  return Object.keys(state).length === keys.length &&
+    keys.every(([key, project]) => state[key] && state[key] === expected[project.name]);
 }
 
 // Source is the immutable artifact of the exact successful Actions run/attempt.
@@ -88,9 +91,13 @@ export function readLedger(text, sha, release) {
   const rows = text.trim().split("\n").map(line => JSON.parse(line));
   const last = rows.at(-1);
   const after = rows.findLast(row => row.phase === "dopo")?.values;
-  // Ledgers produced before the five new aliases were bound have only the original entries.
+  // Historic ledgers predate the dedicated marker and contain either five or ten hosts.
+  const dedicated = last?.values?.pilotAliases === "dedicated";
+  const profile = dedicated ? "dedicated" :
+    aliases.some(([, host]) => after && Object.hasOwn(after, host)) ? "enabled" : "original";
   if (last?.phase !== "verificata" || last.values.sha !== sha || !after ||
-    !matches(after, after, aliasBindings.some(([host]) => Object.hasOwn(after, host))))
+    (!dedicated && last.values.pilotAliases !== undefined) ||
+    (dedicated && !Array.isArray(last.values.deployments)) || !matches(after, after, profile))
     throw new Error("Registro di rilascio incompleto.");
   // Pre-selective releases recorded all nine IDs with a single SHA and attempt.
   const deployments = last.values.deployments ?? pilotProjects.map(p => ({
@@ -100,22 +107,24 @@ export function readLedger(text, sha, release) {
     !pilotProjects.every(p => deployments.some(d => d.projectId === p.id && d.id === after[p.name]
       && /^dpl_[a-zA-Z0-9]+$/.test(d.id) && /^[a-f0-9]{40}$/.test(d.sha) && /^\d+-\d+$/.test(d.release))))
     throw new Error("Registro di rilascio non valido.");
-  return { sha, deployments };
+  return { sha, deployments, dedicated };
 }
 
 // Recovery must explicitly identify a reconciled baseline, destination and expiry.
 // It cannot authorize scoped deployments, partial releases or a changed main.
 export function recoveryLedger(raw, event, scope, head, now = Date.now()) {
-  const { candidate, expires, sha, release, after, deployments } = JSON.parse(raw);
+  const { candidate, expires, sha, release, after, deployments, pilotAliases } = JSON.parse(raw);
   if (event !== "workflow_dispatch" || scope !== "full" || head !== candidate ||
     !Number.isSafeInteger(expires) || expires <= now || expires > now + 3600000 ||
     !Array.isArray(deployments) || !deployments.every(d => d.sha === sha && d.release === release))
     throw new Error("Recupero non autorizzato.");
   return readLedger(JSON.stringify({ phase: "dopo", values: after }) + "\n" +
-    JSON.stringify({ phase: "verificata", values: { sha, deployments } }), sha, release);
+    JSON.stringify({ phase: "verificata", values: { sha, deployments, pilotAliases } }), sha, release);
 }
 
 export async function verifyBaseline(ports) {
+  if (ports.plan && (mode === "dedicated") !== Boolean(ports.previous?.dedicated))
+    throw new Error("Il cambio dei domini Pilot richiede un rilascio completo.");
   const before = await snapshot(ports.get);
   await ports.record("prima", before);
   if (!matches(before, before)) throw new Error("Riconciliare i domini prima di pubblicare.");
@@ -161,6 +170,7 @@ export async function monitoredPublish(manifest, ports) {
   }
   if (await ports.currentSha() !== manifest.sha) throw new Error("Main avanzato durante la promozione.");
   await ports.record("verificata", { sha: manifest.sha,
+    ...(mode === "dedicated" && { pilotAliases: mode }),
     deployments: manifest.deployments.map(({ projectId, id, sha, release }) => ({ projectId, id, sha, release })) });
 }
 

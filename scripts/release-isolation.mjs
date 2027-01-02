@@ -7,18 +7,50 @@ function requireBinding(ok) {
   if (!ok) throw new Error("Ambiente di rilascio non verificabile.");
 }
 
+export function pilotAliasMode(value) {
+  requireBinding([undefined, "", "enabled", "dedicated"].includes(value));
+  return value || "original";
+}
+
 // Pin non-secret destinations for this deployment only, including server rendering.
+const both = pairs => pairs.flatMap(pair => ["--build-env", pair, "--env", pair]);
+const pilotMode = ["PIZZAOS_RELEASE_TARGET=pilot", "PIZZAOS_ENVIRONMENT=test"];
+
 export function pilotLandingArgs() {
-  return [
-    "PIZZAOS_RELEASE_TARGET=pilot",
-    "PIZZAOS_ENVIRONMENT=test",
-    "PIZZAOS_SERVICE_URL=https://api.pizzaos.app",
-    "LINK_ADMIN=https://admin.pizzaos.app/poc",
-    "LINK_CLIENT=https://client.pizzaos.app/poc",
-  ].flatMap(pair => ["--build-env", pair, "--env", pair]);
+  return both([...pilotMode, "PIZZAOS_SERVICE_URL=https://api.pizzaos.app",
+    "LINK_ADMIN=https://admin.pizzaos.app/poc", "LINK_CLIENT=https://client.pizzaos.app/poc"]);
+}
+
+export function pilotDestinationArgs(project, aliases) {
+  requireBinding(pilotProjects.some(candidate => candidate.name === project));
+  if (pilotAliasMode(aliases) !== "dedicated") {
+    if (project === "pizzaos-landing") return pilotLandingArgs();
+    if (project === "pizzaos-api") return ["--env", "PIZZAOS_RELEASE_TARGET=pilot",
+      "--env", "PIZZAOS_MCP_ORIGIN=https://api.pizzaos.app"];
+    return both(pilotMode);
+  }
+  const domain = "pilot.pizzaos.app";
+  const api = "https://api." + domain;
+  const admin = "https://admin." + domain;
+  const rider = "https://rider." + domain;
+  const client = "https://client." + domain;
+  const common = [...pilotMode, "PIZZAOS_PILOT_ALIASES=dedicated"];
+  const ordering = "PIZZAOS_ORDERING_DOMAIN=" + domain;
+  if (project === "pizzaos-api") return both([...common, ordering,
+    "PIZZAOS_ALLOWED_ORIGINS=" + [admin, rider, client].join(","),
+    "PIZZAOS_ORDERING_AUTH_ORIGIN=" + client, "PIZZAOS_ONBOARDING_ORIGIN=" + admin,
+    "PIZZAOS_SITE_MEDIA_ORIGIN=" + api, "PIZZAOS_MCP_ORIGIN=" + api,
+    "PIZZAOS_DEMO_LANDING_ORIGIN=https://" + domain]);
+  const web = [...common, "PIZZAOS_SERVICE_URL=" + api];
+  if (project === "pizzaos-landing") return both([...web,
+    "LINK_ADMIN=" + admin + "/poc", "LINK_CLIENT=" + client + "/poc"]);
+  return both([...web, ordering, ...(project === "pizzaos-admin"
+    ? ["PIZZAOS_APP_ORIGIN=" + admin, "PIZZAOS_RIDER_ORIGIN=" + rider]
+    : ["PIZZAOS_APP_ORIGIN=" + client])]);
 }
 
 export function assertPilot(env) {
+  pilotAliasMode(env.PIZZAOS_PILOT_ALIASES);
   requireBinding(env.PIZZAOS_RELEASE_TARGET === "pilot" &&
     env.PIZZAOS_EXPECTED_ENVIRONMENT === "test" &&
     (env.PIZZAOS_ENVIRONMENT === undefined || env.PIZZAOS_ENVIRONMENT === "test") &&
