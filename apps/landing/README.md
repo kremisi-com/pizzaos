@@ -7,6 +7,8 @@ Il profilo pubblico richiede `PIZZAOS_RELEASE_TARGET=production`, `PIZZAOS_ENVIR
 o modalità Sandbox. Fornire lo stesso profilo durante build e avvio. Su un host pubblico valido,
 `GET /api/deploy-probe` restituisce solo target, modalità, superficie e revisione Git completa
 da `PIZZAOS_RELEASE_SHA`. Le proprietà di misurazione del Pilot sono escluse.
+Per gli esperimenti editoriali la Produzione legge e scrive solo il cookie
+`__Host-pizzaos-production-variant`, senza riutilizzare o cancellare quello del Pilot.
 
 Su `www.pizzaos.app` il CMS usa `PIZZAOS_SITE_PROXY_SECRET` dedicato di almeno 32 caratteri,
 con origine Admin. La registrazione punta ad Admin e l’accesso dimostrativo al Client Sandbox,

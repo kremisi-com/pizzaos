@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 import { renderToString } from "react-dom/server";
 import { createElement } from "react";
 import { defaultSiteContent } from "@pizzaos/domain";
-import { personalize } from "../features/showcase/attribution";
+import { personalize, readVariantSeed, variantCookie } from "../features/showcase/attribution";
 import { savings } from "../features/showcase/commercial";
 import { CapacityScene } from "../features/showcase/capacity-scene";
 import { Showcase } from "../features/showcase/showcase";
@@ -11,6 +11,22 @@ import {POLICY_LINKS} from "../features/home/policy-links";
 afterEach(() => vi.unstubAllEnvs());
 
 describe("landing pubblicata", () => {
+  it("isola i cookie esperimento sullo stesso host senza leggere o sovrascrivere il Pilot", () => {
+    const pilot = "649dd231-3589-4847-b619-66b56ba6f41e";
+    const jar = new Map([["pizzaos-variant", { value: pilot }]]);
+    vi.stubEnv("PIZZAOS_RELEASE_TARGET", "production");
+    const seed = readVariantSeed(jar);
+    expect(seed).not.toBe(pilot);
+    const cookie = variantCookie(seed, "https:");
+    expect(cookie).toBe("__Host-pizzaos-production-variant=" + seed + "; Path=/; SameSite=Lax; Secure");
+    jar.set(cookie.split("=")[0], { value: seed });
+    expect(readVariantSeed(jar)).toBe(seed);
+    vi.stubEnv("PIZZAOS_RELEASE_TARGET", "pilot");
+    expect(readVariantSeed(jar)).toBe(pilot);
+    expect(variantCookie(pilot, "https:")).toBe("pizzaos-variant=" + pilot + "; Path=/; SameSite=Lax; Secure");
+    expect(variantCookie(pilot, "http:")).toBe("pizzaos-variant=" + pilot + "; Path=/; SameSite=Lax");
+  });
+
   it("sincronizza suggerimento, selezione e occupazione delle 20:45", () => {
     const frames = [0, 1, 2, 3, 4].map(step =>
       renderToString(<CapacityScene step={step} />).replace(/<!-- -->/g, ""));

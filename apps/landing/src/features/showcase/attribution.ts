@@ -1,5 +1,20 @@
 import type { SiteAssignment, SiteContent, SiteEvent } from "@pizzaos/domain";
 
+// The same host previously served Pilot. Never reuse its experiment identity in Production.
+function variantCookieName() {
+  return process.env.PIZZAOS_RELEASE_TARGET === "production" ? "__Host-pizzaos-production-variant" : "pizzaos-variant";
+}
+
+export function readVariantSeed(jar: { get(name: string): { value: string } | undefined }) {
+  const saved = jar.get(variantCookieName())?.value;
+  return saved && /^[a-f0-9-]{36}$/.test(saved) ? saved : crypto.randomUUID();
+}
+
+export function variantCookie(seed: string, protocol: string) {
+  const secure = process.env.PIZZAOS_RELEASE_TARGET === "production" || protocol === "https:";
+  return variantCookieName() + "=" + seed + "; Path=/; SameSite=Lax" + (secure ? "; Secure" : "");
+}
+
 export function personalize(
   content: SiteContent,
   seed: string,
