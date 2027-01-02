@@ -81,7 +81,7 @@ export function projectsFor(target, publicMode = false) {
 export function deployment(project, raw, expectedId) {
   requireValid(validId(raw.id) && raw.id === expectedId && raw.projectId === project.id &&
     (raw.teamId ?? raw.ownerId) === pilotTeam && raw.target === "production" && raw.readyState === "READY" &&
-    (!project.publicMode || raw.meta?.pizzaosProfile === "public") &&
+    (project.publicMode ? raw.meta?.pizzaosProfile === "public" : raw.meta?.pizzaosProfile === undefined) &&
     validSha(raw.meta?.githubCommitSha) && /^[a-z0-9-]+\.vercel\.app$/.test(raw.url) &&
     (raw.crons == null || (Array.isArray(raw.crons) && raw.crons.length === 0)));
   return { id: raw.id, sha: raw.meta.githubCommitSha };

@@ -36,11 +36,14 @@ Il filtro commerciale delle pizzerie è indipendente. Nessuna selezione
 trasferisce sessioni, sedi o dati. [Ingressi T024](../architecture/pilot-deployment.md#ingressi-permanenti-del-pilota-tecnico).
 
 Da Sandbox, Pilot apre nella stessa scheda la dashboard
-`https://admin.pizzaos.app/piattaforma`, senza parametri, frammento,
+`https://admin.pilot.pizzaos.app/piattaforma`, senza parametri, frammento,
 referrer o invito. La sessione Sandbox resta sul suo dominio. Il Pilot verifica
 la propria sessione e i permessi, richiedendo l'accesso se necessario.
 Da Pilot resta disponibile l'ingresso in Sandbox tramite invito personale
-quando abilitato. Produzione resta inattiva nel selettore.
+quando abilitato. La voce Produzione resta inattiva fino alla verifica
+del trasferimento. Con NEXT_PUBLIC_PIZZAOS_PRODUCTION_AVAILABLE=true nella build
+del gestionale Pilot e Sandbox apre la dashboard su admin.pizzaos.app senza
+parametri, referrer o trasferimenti di credenziali.
 Prove del [selettore](../../../apps/admin/src/test/sandbox-link.test.tsx) e del
 [ritorno nel browser con sessioni simulate](../../../tests/e2e/individual-ordering.spec.ts).
 
@@ -181,7 +184,11 @@ Verifiche locali in `store-promotions.postgres.contract.test.ts`, `http-app.test
 ## Copia selettiva fra ambienti operativi
 
 In Pizzerie il SuperAdmin vede **Copia in Sandbox** e **Copia in Produzione** dal Pilot,
-solo **Copia in Produzione** dalla Sandbox operativa. In Produzione il ricevitore privato non espone il pannello. Senza collegamento configurato l'azione remota è disattivata. Il simulatore
+solo **Copia in Produzione** dalla Sandbox operativa. Prima del trasferimento il ricevitore privato non espone il pannello.
+Il profilo pubblico permette al SuperAdmin di gestire le sedi senza
+attivarne alcuna al primo avvio. Il blocco globale degli incassi impedisce
+acquisti e ordini anche in contanti. La demo pubblica conserva il POC del Pilot
+dopo il salvataggio del contatto. Le sessioni non attraversano gli ambienti. Senza collegamento configurato l'azione remota è disattivata. Il simulatore
 Sandbox non contiene questa funzione. L'ambiente di destinazione deve consentire
 l'accesso a un SuperAdmin verificato con la stessa email. Nessuna sessione viene copiata.
 

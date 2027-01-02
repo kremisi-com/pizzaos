@@ -35,11 +35,14 @@ function pilotPocKey(env: NodeJS.ProcessEnv, target: ReleaseTarget | null) {
   if (env.PIZZAOS_POC_PRIVATE_KEY !== undefined) throw new Error("Chiave privata POC non ammessa.");
   if (encoded === undefined) return;
   try {
-    if (target === "pilot" && env.PIZZAOS_PILOT_ALIASES === "dedicated") {
+    if (target === "pilot") {
       const pem = Buffer.from(encoded, "base64");
       if (pem.toString("base64") === encoded && pem.toString().startsWith("-----BEGIN PUBLIC KEY-----")) {
         const key = createPublicKey(pem);
-        if (key.asymmetricKeyType === "ed25519" && key.export({ type: "spki", format: "pem" }).toString().trim() === pem.toString().trim()) return key;
+        if (key.asymmetricKeyType === "ed25519" && key.export({ type: "spki", format: "pem" }).toString().trim() === pem.toString().trim()) {
+          // A staged verification key must not activate cross-origin passes on the historical Pilot.
+          return env.PIZZAOS_PILOT_ALIASES === "dedicated" ? key : undefined;
+        }
       }
     }
   } catch { /* No key material in diagnostics. */ }

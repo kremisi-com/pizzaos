@@ -53,7 +53,7 @@ export async function checkPublic(name, host, sha, request = fetch, bypass) {
   const body = await result.json();
   const surface = host === "rider.pizzaos.app" ? "rider" : name;
   requireValid(body.target === "production" && body.mode === "public" && body.sha === sha &&
-    (api ? body.status === "ok" : body.surface === surface));
+    (api ? body.status === "ok" && body.paymentsDisabled === true : body.surface === surface));
   if (api) {
     const session = await get("/v1/pilot/session");
     requireValid(session.status === 403 && session.headers.get("content-type")?.includes("application/json"));
@@ -100,9 +100,29 @@ async function waitFor(read) {
   }
 }
 
+// Pin only non-secret origins. API, app and site secrets stay project-scoped.
+function publicBindings(project) {
+  requireValid(projectsFor("production", true).some(p => p.name === project.name && p.id === project.id));
+  const service = "PIZZAOS_SERVICE_URL=https://api.pizzaos.app";
+  const domain = "PIZZAOS_ORDERING_DOMAIN=pizzaos.app";
+  const rider = "PIZZAOS_RIDER_ORIGIN=https://rider.pizzaos.app";
+  const bindings = {
+    api: [domain, rider, "PIZZAOS_ORDERING_AUTH_ORIGIN=https://client.pizzaos.app",
+      "PIZZAOS_ALLOWED_ORIGINS=https://admin.pizzaos.app,https://rider.pizzaos.app,https://client.pizzaos.app",
+      "PIZZAOS_ONBOARDING_ORIGIN=https://admin.pizzaos.app", "PIZZAOS_SITE_MEDIA_ORIGIN=https://api.pizzaos.app",
+      "AUTH_EMAIL_FROM=info@pizzaos.app", "ORDER_PUSH_VAPID_SUBJECT=mailto:info@pizzaos.app"],
+    admin: [service, domain, rider, "PIZZAOS_APP_ORIGIN=https://admin.pizzaos.app"],
+    client: [service, domain, "PIZZAOS_APP_ORIGIN=https://client.pizzaos.app"],
+    landing: [service, "LINK_ADMIN=https://admin.pilot.pizzaos.app/poc", "LINK_CLIENT=https://client.pilot.pizzaos.app/poc"]
+  };
+  return ["PIZZAOS_RELEASE_TARGET=production", "PIZZAOS_ENVIRONMENT=production", "PIZZAOS_PRODUCTION_MODE=public",
+    "PIZZAOS_PAYMENTS_DISABLED=true", ...bindings[project.name]];
+}
+
 export function stageArguments(command, project, sha) {
+  requireValid(!project.publicMode || (command.publicMode && command.target === "production"));
   const profile = project.publicMode ? ["--meta", "pizzaosProfile=public",
-    ...["PIZZAOS_RELEASE_TARGET=production", "PIZZAOS_ENVIRONMENT=production", "PIZZAOS_PRODUCTION_MODE=public"]
+    ...publicBindings(project)
       .flatMap(value => ["--env", value, "--build-env", value])] : [];
   return ["deploy", "--prod", "--skip-domain", "--yes", "--force", "--archive=tgz", "--project", project.id, ...profile,
     "--meta", "pizzaosRelease=" + command.requestId, "--meta", "githubCommitSha=" + sha,

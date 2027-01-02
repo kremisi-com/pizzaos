@@ -42,5 +42,10 @@ il Pilot attraverso pilot-release.yml su main verificato. Se gli alias sono
 divisi fermare le scritture di rilascio, verificare profilo, database e
 provenienza prima di ripromuovere i deployment precedenti registrati.
 Non ripristinare i dati a partire dal manifest software. Dopo il riallineamento
-eseguire il monitoraggio e Verifica dal SuperAdmin. In Produzione resta ammesso
-solo il ricevitore con messaggi firmati, senza sessione web commerciale.
+eseguire il monitoraggio e Verifica dal SuperAdmin. Prima del trasferimento è
+ammesso solo il ricevitore privato. Per la [prima apertura](../../../../.agents/product-definition/architecture/pilot-deployment.md#prima-apertura-pubblica-senza-incassi)
+preparare i quattro progetti separatamente. La pubblicazione ordinaria
+richiede un set già coerente. Con Pilot dedicato la ricevuta di Produzione
+deve contenere quattro deployment distinti con lo stesso SHA. Il monitor
+verifica anche il wildcard sul Client, la superficie di ciascun host e
+l'effettivo blocco degli incassi nella risposta di /health.

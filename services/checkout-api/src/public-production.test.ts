@@ -110,6 +110,9 @@ describe("public production with no enabled restaurants", () => {
     const key = Buffer.from(keys.publicKey.export({ type: "spki", format: "pem" })).toString("base64");
     const secret = Buffer.from(keys.privateKey.export({ type: "pkcs8", format: "pem" })).toString("base64");
     expect(readRuntimeConfiguration({ ...pilot, PIZZAOS_POC_PUBLIC_KEY: key }).pocPublicKey?.type).toBe("public");
+    const historic = { ...pilot, PIZZAOS_PILOT_ALIASES: undefined, PIZZAOS_ORDERING_DOMAIN: "pizzaos.app",
+      PIZZAOS_ALLOWED_ORIGINS: origins.join(","), PIZZAOS_ORDERING_AUTH_ORIGIN: origins[0] };
+    expect(readRuntimeConfiguration({ ...historic, PIZZAOS_POC_PUBLIC_KEY: key }).pocPublicKey).toBeUndefined();
     expect(() => readRuntimeConfiguration({ ...pilot, PIZZAOS_POC_PUBLIC_KEY: secret })).toThrow();
     expect(() => readRuntimeConfiguration({ ...pilot, PIZZAOS_POC_PRIVATE_KEY: secret })).toThrow();
     expect(() => readRuntimeConfiguration({ ...env, PIZZAOS_POC_PUBLIC_KEY: key })).toThrow();

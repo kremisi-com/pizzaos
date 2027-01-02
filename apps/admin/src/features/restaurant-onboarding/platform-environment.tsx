@@ -40,7 +40,11 @@ export function PlatformEnvironment({ target, operational, sandboxAvailable = fa
     <ul aria-label="Ambiente">
       {Object.entries(destinations).map(([id, { label, domain }]) => (
         <li key={id} aria-current={id === target ? "true" : undefined}>
-          {target === "sandbox" && id === "pilot"
+          {target !== "production" && id === "production" && process.env.NEXT_PUBLIC_PIZZAOS_PRODUCTION_AVAILABLE === "true"
+            ? <a href={pilotOrigins.admin.original + "/piattaforma"} rel="noreferrer">
+                <strong>{label}</strong><small>{domain}</small>
+              </a>
+            : target === "sandbox" && id === "pilot"
             ? <a href={`${pilotOrigins.admin.pilot}/piattaforma`} rel="noreferrer">
                 <strong>{label}</strong><small>{domain}</small>
               </a>

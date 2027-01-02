@@ -275,6 +275,14 @@ test("public deployment requires dedicated Pilot, complete aliases and matching 
     const args = stageArguments(f.request, p, source.sha);
     assert.equal(args.filter(x => x === "PIZZAOS_PRODUCTION_MODE=public").length, 2);
     assert.ok(args.includes("--skip-domain"));
+    assert.equal(args.filter(x => x === "PIZZAOS_PAYMENTS_DISABLED=true").length, 2);
+    if (p.name === "landing") {
+      assert.ok(args.includes("LINK_ADMIN=https://admin.pilot.pizzaos.app/poc"));
+      assert.ok(args.includes("LINK_CLIENT=https://client.pilot.pizzaos.app/poc"));
+      assert.equal(args.some(arg => arg.includes("sandbox") || arg.includes("PRIVATE_KEY")), false);
+    }
+    assert.throws(() => stageArguments(command, p, source.sha));
+    assert.throws(() => stageArguments(f.request, { ...p, id: destinations.sandbox[p.name] }, source.sha));
   }
   assert.equal(await f.publish(await f.stage()), "success");
   assert.equal(f.promoted.length, 4);
@@ -288,17 +296,43 @@ test("public deployment requires dedicated Pilot, complete aliases and matching 
 });
 
 test("public probes bind identity, revision and absence of an anonymous API session", async () => {
-  const data = { target: "production", mode: "public", sha: source.sha, status: "ok" };
+  const data = { target: "production", mode: "public", sha: source.sha, status: "ok", paymentsDisabled: true };
   const probe = (patch, status = 403) => async url => url.endsWith("/session") ? Response.json({}, { status })
     : url.endsWith("/accesso") ? new Response("<title>PizzaOS Rider</title>", { headers: { "content-type": "text/html" } })
     : Response.json({ ...data, ...patch });
   const api = send => checkPublic("api", "api.pizzaos.app", source.sha, send);
   await api(probe({}));
-  for (const bad of [{ mode: "private" }, { target: "sandbox" }, { sha: older }])
+  for (const bad of [{ paymentsDisabled: false }, { paymentsDisabled: undefined }, { mode: "private" }, { target: "sandbox" }, { sha: older }])
     await assert.rejects(api(probe(bad)));
   await assert.rejects(api(probe({}, 200)));
   const rider = surface => checkPublic("admin", "rider.pizzaos.app", source.sha, probe({ surface }));
   await rider("rider");
   await assert.rejects(rider("admin"));
   await assert.rejects(checkPublic("api", "api.pizzaos.app", source.sha, probe({}), "private"));
+});
+
+test("loss of the profile cannot demote a public deployment to the private receiver", async () => {
+  const f = fixture("production");
+  f.deploys.get("dpl_beforeapi").meta.pizzaosProfile = "public";
+  await assert.rejects(f.stage);
+  assert.deepEqual(f.staged, []);
+});
+
+test("public recovery checks the old revision and stops on a divergent wildcard", async () => {
+  for (const split of [false, true]) {
+    const f = fixture("production", "publish", true);
+    const prepared = await f.stage();
+    const seen = [];
+    f.ports.checkOnline = (_, sha) => {
+      seen.push(sha);
+      if (sha === source.sha) {
+        const alias = f.ports.alias;
+        if (split) f.ports.alias = host => host.startsWith("*") ? {} : alias(host);
+        throw Error();
+      }
+    };
+    assert.equal(await f.publish(prepared), split ? "uncertain" : "recovered");
+    assert.deepEqual(seen, split ? [source.sha] : [source.sha, older]);
+    assert.equal(f.promoted.length, split ? 4 : 8);
+  }
 });

@@ -2,6 +2,17 @@
 
 F21 collega la [landing](../../../apps/landing/src/features/showcase/README.md), il [super admin](../../../apps/admin/src/features/site-cms/README.md), il [servizio](../../../services/checkout-api/src/site-cms/README.md) e la [registrazione per sede](restaurant-onboarding.md). Le [100 decisioni](../../design/2026-12-17-landing-cms/design.md) descrivono il lancio commerciale.
 
+## Prima apertura pubblica
+
+La landing pubblica usa il CMS di Produzione con segreto dedicato.
+La registrazione conduce al gestionale pubblico. Il modulo Contatti mantiene
+la validazione e salva il contatto senza emettere pass demo. La demo conserva il modulo e il POC.
+Il salvataggio del contatto nel CMS di Produzione precede il rilascio del
+pass per il POC Admin o Client del Pilot dedicato. Il pass non include il
+recapito raccolto. Nessun menu viene inviato automaticamente. Il cookie
+di assegnazione degli esperimenti usa un nome distinto sul dominio riutilizzato.
+Nessuna conversione viene inviata alle proprietà di misurazione del Pilot.
+
 ## Asporto e domicilio nella home
 
 Il titolo SEO, la descrizione, il sottotitolo comune della hero e le FAQ sono contenuti editoriali. Le varianti attive conservano titoli e pesi. In ciascuna la dicitura sopra il titolo e il confronto dei margini comprendono asporto e domicilio. Il ritiro al banco e le fasce esaurite sono spiegati nelle FAQ. La presentazione distingue i giri da confermare e le integrazioni in arrivo dalle funzioni disponibili.

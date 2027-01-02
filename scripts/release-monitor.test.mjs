@@ -74,7 +74,7 @@ function fixture(live = false) {
       assert.equal(opts.headers?.["x-vercel-protection-bypass"], undefined);
       const surface = host.startsWith("www.") ? "landing" : host.split(".")[0];
       if (pathname === "/health" || pathname === "/api/deploy-probe")
-        return Response.json({ target: "production", mode: "public", status: "ok", sha, surface });
+        return Response.json({ target: "production", mode: "public", status: "ok", paymentsDisabled: true, sha, surface });
       if (pathname === "/v1/pilot/session") return Response.json({}, { status: 403 });
       return new Response("<title>PizzaOS</title>", { headers: { "content-type": "text/html" } });
     }

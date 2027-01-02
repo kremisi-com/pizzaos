@@ -1,5 +1,12 @@
 # Ordinazione cliente e pagamento
 
+Nel profilo pubblico iniziale PIZZAOS_PAYMENTS_DISABLED=true impedisce
+nuovi ordini al banco, singoli e di gruppo, incassi anche in contanti e
+attivazioni delle offerte. Il catalogo mostra le sedi chiuse agli ordini.
+Le preferenze precedenti sopravvivono ai salvataggi indipendenti. Una nuova
+attivazione respinta non salva parzialmente le impostazioni. Nessun client
+Stripe viene configurato. La raccolta contatti della landing resta disponibile.
+
 Sul client generale del pilota, sia storico sia su client.pilot.pizzaos.app,
 un account con più ruoli opera come cliente. La sessione omette i permessi
 di gestione e gli ordini sono personali. Il servizio rifiuta l'accesso
