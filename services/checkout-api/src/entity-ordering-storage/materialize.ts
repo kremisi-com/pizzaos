@@ -103,7 +103,7 @@ export async function materializeOrdering(connection: OrderingSql, selection: Or
     else await loadRows("ordering-customerMemberships", "customer_id=$2", [selection.customerId]);
   }
   else if (selection.kind === "identity") {
-    if (selection.superadmin && reading) await projectStores(["id", "siteVisibility"]);
+    if (selection.superadmin && reading) await projectStores(["id", "siteVisibility", "cashAuthorization"]);
     else if (selection.superadmin) await loadRows("ordering-stores");
     else if (selection.actorEmail) await loadRows("ordering-memberships", "lower(document->'value'->>'email')=lower($2)", [selection.actorEmail]);
   } else if (reading && selection.kind === "site") {

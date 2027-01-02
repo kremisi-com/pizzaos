@@ -30,6 +30,7 @@ import { billingStatus } from "./billing-state";
 import { createRestaurantConnect } from "./connect";
 import type { RestaurantStripeConfiguration } from "./configuration";
 import type { RestaurantOnboardingPort } from "./http";
+import { missingStoreRequirements } from "../store-publication-requirements";
 import { provisionRestaurant, restaurantPublication } from "./ordering";
 import { billingState, inTransaction, listInvoices, registrationBy, type RegistrationRow } from "./repository";
 import { createRestaurantSelfServicePayments } from "./self-service-payments";
@@ -78,6 +79,12 @@ export function createRestaurantOnboarding(options: {
   const environment = options.releaseTarget === "production" || options.releaseTarget === "sandbox"
     ? options.releaseTarget : undefined;
   const transfers = environment === "production" ? options.transfers : undefined;
+  const cashControls = environment === "production";
+  const needsCashControl = (row?: RegistrationRow) => cashControls && !(stripe && row?.connect_ready && row.connect_account_id);
+  function cashStatus(store: import("../ordering-contract").OrderingState["stores"][string]) {
+    const grant = store.cashAuthorization;
+    return grant?.storeId === store.id ? { enabled: grant.enabled, revision: grant.revision } : { enabled: false, revision: "0" };
+  }
   function requireRegistration() {
     if (environment === "sandbox") throw new OrderingError("forbidden", "Registrazione non disponibile.");
   }
@@ -142,6 +149,8 @@ export function createRestaurantOnboarding(options: {
     const canManage = Boolean(session.superadmin || row?.owner_id === actor.id);
     const invoices = row && canManage ? (await listInvoices(pool, row.id)).map(value => value.document) : [];
     return {
+      ...(session.superadmin && needsCashControl(row) && { cashOrders: await readOrdering(repository, state => cashStatus(state.stores[storeId]),
+        { kind: "store", operation: "catalog", storeId, actorId: actor.id, actorEmail: actor.email }) }),
       ...overview(row, store, canManage, invoices, new Date(), session.superadmin,
         row && (await agreementSummaries(pool, actor, storeId)).get(storeId)),
       canManageBilling: Boolean(configuration && row?.provisioned && row.paid_initial
@@ -280,7 +289,7 @@ export function createRestaurantOnboarding(options: {
       const [registrations, stores, documents, visibility, agreements] = await Promise.all([
         pool.query<RegistrationRow>("SELECT * FROM pizzaos_restaurant_onboarding ORDER BY created_at DESC"),
         ordering.stores(actor), listInvoices(pool),
-        readOrdering(repository, state => new Map(Object.values(state.stores).map(store => [store.id, store.siteVisibility ?? initialVisibility])),
+        readOrdering(repository, state => new Map(Object.values(state.stores).map(store => [store.id, { siteVisibility: store.siteVisibility ?? initialVisibility, ...(cashControls && { cashOrders: cashStatus(store) }) }])),
           { kind: "identity", operation: "session", actorId: actor.id, superadmin: true }), agreementSummaries(pool, actor)
       ]);
       const invoices = new Map<string, RestaurantInvoice[]>();
@@ -302,7 +311,12 @@ export function createRestaurantOnboarding(options: {
       });
       for (const store of storeById.values()) restaurants.push(overview(undefined, store, true, [], now, true));
       const renewThrough = new Date(now.getTime() + 30 * 86400000);
-      for (const row of restaurants) if (row.storeId) row.siteVisibility = visibility.get(row.storeId) ?? initialVisibility;
+      const byStore = new Map(registrations.rows.map(row => [row.store_id, row]));
+      for (const row of restaurants) if (row.storeId) {
+        const flags = visibility.get(row.storeId);
+        row.siteVisibility = flags?.siteVisibility ?? initialVisibility;
+        if (flags?.cashOrders && needsCashControl(byStore.get(row.storeId))) row.cashOrders = flags.cashOrders;
+      }
       return { restaurants, collectedCents, outstandingCents,
         releaseTarget: options.releaseTarget,
         copyDestinations: options.copyDestinations ?? [],
@@ -313,6 +327,26 @@ export function createRestaurantOnboarding(options: {
         upcomingRenewals: registrations.rows.filter(row => row.renews && row.period_ends_at
           && row.period_ends_at > now && row.period_ends_at <= renewThrough && billingStatus(billingState(row), now) === "active").length };
     },
+    ...(cashControls && { cashOrders: async (actor: IndividualActor, storeId: string, input: { enabled: boolean; expectedRevision: string }) => {
+      superadmin(actor);
+      return repository.transact(state => {
+        const store = Object.hasOwn(state.stores, storeId) ? state.stores[storeId] : undefined;
+        if (!store) throw new OrderingError("not_found", "Sede non trovata.");
+        const current = cashStatus(store);
+        if (stripe && state.__context?.restaurantAccess?.[storeId]?.card || input.expectedRevision !== current.revision) {
+          throw new OrderingError("revision_conflict", "La configurazione è cambiata. Ricarica la sede e ripeti la modifica.");
+        }
+        if (current.enabled === input.enabled) return current;
+        if (input.enabled && (!state.__context?.cashActivationAllowed || !store.orderingSubdomain || store.siteVisibility?.hidden
+          || store.pendingCopySetup || store.cashAllowed === false || missingStoreRequirements(store).length)) {
+          throw new OrderingError("ordering_suspended", "La sede non accetta nuovi ordini in questo momento.");
+        }
+        const next = { enabled: input.enabled, revision: randomUUID() };
+        store.cashAuthorization = { ...next, storeId };
+        store.acceptingOrders = input.enabled;
+        return next;
+      }, { kind: "store", operation: "cash-orders", storeId, actorId: actor.id });
+    } }),
     async siteVisibility(actor, storeId, input) {
       superadmin(actor);
       return repository.transact(state => {

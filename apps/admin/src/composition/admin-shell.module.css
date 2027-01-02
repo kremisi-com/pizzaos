@@ -40,7 +40,11 @@
 
 .shellWithTopBar .nav {
   flex: none;
-  gap: 6px;
+  gap: 4px;
+}
+
+.shellWithTopBar .navButton {
+  padding-block: 8px;
 }
 
 .shellWithTopBar .sidebarFooter {

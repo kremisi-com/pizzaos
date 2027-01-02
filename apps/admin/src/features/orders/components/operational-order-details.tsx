@@ -1,5 +1,7 @@
 "use client";
 
+import { collectionMethods } from "../../collection-methods";
+
 import { formatOrderWindow, fulfillmentWindow } from "@pizzaos/domain";
 import type { DeliveryDispatchOptionsApi, GroupOperationalOrder, IndividualAction, IndividualOrder, IndividualOrderAction } from "@pizzaos/domain";
 import { useCallback, useEffect, useState } from "react";
@@ -179,7 +181,7 @@ export function OperationalOrderDetails({ onEdit, order, group, timeZone, busy, 
       ? <ExternalCancellation key={JSON.stringify([order.id, order.revision, order.quote.totalCents])}
           order={order} busy={busy} action={action} />
       : kind === "complete" && order.operator && order.payment === "cash_due"
-      ? (["cash", "external"] as const).map(method => <button key={method} type="button" disabled={busy}
+      ? collectionMethods(order.operator.cashOnly).map(method => <button key={method} type="button" disabled={busy}
           onClick={() => void action(order.id, { action: "complete", collection: { method, expectedRevision: order.revision } })}>
           {actionLabels.complete} · {method === "cash" ? "Contanti" : "Pagamento elettronico esterno"}
         </button>)

@@ -135,11 +135,12 @@ export function createOrderingCatalog(
     const instant = now().getTime();
     if (initializeCalendar) ensureCalendar(state, store, instant);
     const operatorView = !customerSurface && member(state, actor, store.id);
-    const { siteVisibility, operationalSettings, pendingCopySetup, ...visible } = copy(store);
+    const { siteVisibility, operationalSettings, pendingCopySetup, cashAuthorization, ...visible } = copy(store);
+    void cashAuthorization;
     void pendingCopySetup;
     void operationalSettings;
     if (operatorView) {
-      const operatorStore = { ...visible, ingredients: inventoryWithDoses(visible), reservedIngredients: ingredientsReserved(state, store.id), openingHours: store.orderSchedule?.days.map(day => ({
+      const operatorStore = { ...visible, ...(state.__context?.ordersSuspended && !state.__context.restaurantAccess?.[store.id]?.card && { cashOnly: true as const }), ingredients: inventoryWithDoses(visible), reservedIngredients: ingredientsReserved(state, store.id), openingHours: store.orderSchedule?.days.map(day => ({
         weekday: day.weekday, windows: day.windows.map(({ startMinute, endMinute }) => ({ startMinute, endMinute }))
       })), configurationRevision: storeConfigurationVersion(store) };
       return store.orderSchedule ? {
@@ -150,8 +151,8 @@ export function createOrderingCatalog(
     const reserved = ingredientsReserved(state, store.id);
     const publicStore = visible;
     const rules = individualClassification(state, store.id, actor?.id);
-    if (rules.blacklist || state.__context?.ordersSuspended) publicStore.cashAllowed = false;
     const restaurantAccess = state.__context?.restaurantAccess?.[store.id];
+    if (rules.blacklist || (state.__context?.ordersSuspended && !restaurantAccess?.open)) publicStore.cashAllowed = false;
     if (restaurantAccess) {
       if (!restaurantAccess.published) fail("not_found", "Sede non disponibile.");
       publicStore.acceptingOrders &&= restaurantAccess.open;

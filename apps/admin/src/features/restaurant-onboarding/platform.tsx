@@ -36,6 +36,7 @@ export interface PlatformActions extends CommercialActions, CopyActions, Transfe
   agentRun?(signal: AbortSignal, expectedId?: string | null): Promise<{ run: import("@pizzaos/domain").AgentRun | null }>;
   agentReports(signal?: AbortSignal): Promise<import("@pizzaos/domain").AgentReport[]>;
   aiUsage(signal?: AbortSignal): Promise<PlatformAiUsage>;
+  cashOrders(storeId: string, change: { enabled: boolean; expectedRevision: string }): Promise<NonNullable<RestaurantStoreOverview["cashOrders"]>>;
   siteVisibility(storeId: string, change: RestaurantSiteVisibilityChange): Promise<RestaurantSiteVisibility>;
   platform(from: string, to: string, signal?: AbortSignal): Promise<RestaurantPlatformOverview>;
   renewal(storeId: string, expected: boolean, enabled: boolean): Promise<RestaurantStoreOverview>;
@@ -89,6 +90,7 @@ const publicationLabels = {
 
 type Change =
   | { kind: "renewal"; expected: boolean; enabled: boolean }
+  | { kind: "cash"; enabled: boolean; expectedRevision: string }
   | ({ kind: "site" } & RestaurantSiteVisibilityChange)
   | { kind: "publish"; subdomain: string; approval: AgreementApproval };
 
@@ -96,6 +98,8 @@ type Feedback = { message: string; error: boolean; previousAttempt?: string | nu
 type PendingCheck = { key: string; change: Change; message: string; canConfirm: boolean; confirmedRevision?: string };
 
 function matchesChange(row: RestaurantStoreOverview | undefined, change: Change) {
+  if (change.kind === "cash") return row?.cashOrders?.enabled === change.enabled
+    && row.cashOrders.revision !== change.expectedRevision;
   if (change.kind === "site") return row?.siteVisibility?.hidden === change.hidden
     && row.siteVisibility.revision !== change.expectedRevision;
   return change.kind === "publish" ? Boolean(row?.publishedAt && row.subdomain === change.subdomain
@@ -104,6 +108,7 @@ function matchesChange(row: RestaurantStoreOverview | undefined, change: Change)
 }
 
 function successMessage(change: Change) {
+  if (change.kind === "cash") return ""; // The action switches only after the authoritative reread.
   if (change.kind === "site") return change.hidden ? "Sito oscurato." : "Sito riattivato.";
   return change.kind === "publish" ? "Pizzeria pubblicata."
     : change.enabled ? "Rinnovo automatico riattivato." : "Disdetta programmata a fine periodo.";
@@ -141,8 +146,9 @@ function usePlatformState(api: PlatformActions, actorId: string) {
       const check = pendingCheck.current;
       if (check) {
         const updated = result.restaurants.find(row => rowKey(row) === check.key);
+        const revision = check.change.kind === "cash" ? updated?.cashOrders?.revision : updated?.siteVisibility?.revision;
         const confirmed = check.canConfirm && matchesChange(updated, check.change)
-          && (!check.confirmedRevision || updated?.siteVisibility?.revision === check.confirmedRevision);
+          && (!check.confirmedRevision || revision === check.confirmedRevision);
         const message = confirmed ? successMessage(check.change) : check.message;
         setFeedback(previous => ({ ...previous, [check.key]: { message, error: !confirmed } }));
         pendingCheck.current = null;
@@ -174,6 +180,7 @@ function usePlatformState(api: PlatformActions, actorId: string) {
     setFeedback(previous => ({ ...previous, [key]: { message: "", error: false } }));
     try {
       const saved = await (change.kind === "publish" ? api.publish(storeId, change.subdomain, change.approval)
+        : change.kind === "cash" ? api.cashOrders(storeId, { enabled: change.enabled, expectedRevision: change.expectedRevision })
         : change.kind === "site" ? api.siteVisibility(storeId, { hidden: change.hidden, expectedRevision: change.expectedRevision })
         : api.renewal(storeId, change.expected, change.enabled));
       if (alive.current) {
@@ -404,6 +411,7 @@ function RestaurantDetail({ detail, environment, source, connected }: { connecte
   const heading = useRef<HTMLHeadingElement>(null);
   const displayed = useRef(false);
   const [confirmation, setConfirmation] = useState<Extract<Change, { kind: "renewal" }> | null>(null);
+  const [cashConfirmation, setCashConfirmation] = useState<Extract<Change, { kind: "cash" }> | null>(null);
   const [siteConfirmation, setSiteConfirmation] = useState<string | null>(null);
   const key = rowKey(detail);
   const subdomain = drafts[key] ?? detail.subdomain ?? "";
@@ -413,6 +421,9 @@ function RestaurantDetail({ detail, environment, source, connected }: { connecte
     previous.previousAttempt === invitation?.attemptId && !reading && !busy && !readError
   ) ? previous : undefined;
   const disabled = busy || reading || Boolean(readError);
+  const cash = detail.cashOrders;
+  const cashAction = (enable: boolean) => enable ? "Abilita ordini in contanti" : "Disabilita ordini in contanti";
+  const canEnable = Boolean(detail.subdomain && !detail.siteVisibility?.hidden);
   const changed = confirmation !== null && confirmation.expected !== detail.renews;
 
   useEffect(() => {
@@ -461,6 +472,22 @@ function RestaurantDetail({ detail, environment, source, connected }: { connecte
         Invita a configurare Stripe
       </Button>
     </>}
+    {cash && (cashConfirmation === null
+      ? <Button type="button" variant="secondary" disabled={disabled || (!cash.enabled && !canEnable)}
+          onClick={() => setCashConfirmation({ kind: "cash", enabled: !cash.enabled, expectedRevision: cash.revision })}>
+          {cashAction(!cash.enabled)}
+        </Button>
+      : <div className={styles.confirmation}>
+          <p>{cash.revision === cashConfirmation.expectedRevision
+            ? <>{cashAction(cashConfirmation.enabled)} · {detail.name}</>
+            : "La configurazione è cambiata. Ricarica la sede e ripeti la modifica."}</p>
+          <Button type="button" disabled={disabled || cash.revision !== cashConfirmation.expectedRevision
+            || (cashConfirmation.enabled && !canEnable)} onClick={() => {
+            void mutate(detail, cashConfirmation);
+            setCashConfirmation(null);
+          }}>Conferma</Button>
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => setCashConfirmation(null)}>Annulla</Button>
+        </div>)}
     {detail.siteVisibility && (siteConfirmation === null
       ? <Button type="button" variant="secondary" disabled={disabled} onClick={() => {
         const visibility = detail.siteVisibility;

@@ -181,13 +181,35 @@ La copia contiene solo il pubblicato. Non trasferisce contatti, accessi, storico
 
 Verifiche locali in `store-promotions.postgres.contract.test.ts`, `http-app.test.ts` e `restaurant-onboarding-ui.contract.test.tsx`. La duplicazione è riservata al pannello.
 
+## Ordini in contanti in Produzione
+
+Il SuperAdmin apre Pizzerie e sceglie una sede. Il comando è disponibile con
+Stripe disattivato e, dopo l'attivazione di Stripe, per le sedi senza Connect
+operativo. La configurazione della piattaforma conserva permessi e revoche.
+Quando Connect è pronto si applicano le regole ordinarie della sede.
+«Abilita ordini in contanti» richiede conferma per quella pizzeria. Il servizio
+verifica sotto lock sottodominio, sito visibile, copia completata, indirizzo,
+menu visibile, ammissione dei contanti e validità commerciale per le sedi
+registrate. Abilitazione e accettazione iniziale sono atomiche. Prima del
+collaudo configurare gli orari dei servizi e controllare dal menu cliente
+che ci sia una fascia prenotabile. Senza calendario il catalogo resta chiuso.
+Un gestore
+può poi sospendere o riprendere da «Accetta nuovi ordini» nel Profilo.
+«Disabilita ordini in contanti» revoca il permesso e chiude i nuovi ordini
+anche se il sito è oscurato. Una sede copiata non eredita il permesso.
+
+Il comando cambia dopo rilettura della stessa sede. Un conflitto richiede una
+nuova scelta. Una risposta persa non provoca un secondo invio. La conferma
+non si trasferisce a un'altra sede. Nessun comando MCP in Produzione.
+[Contratto e verifiche](../../design/2027-01-02-cash-superadmin/design.md).
+Per gli incassi elettronici serve un [controllo Stripe separato](../../../docs/stripe-production-preflight.md).
+
 ## Copia selettiva fra ambienti operativi
 
 In Pizzerie il SuperAdmin vede **Copia in Sandbox** e **Copia in Produzione** dal Pilot,
 solo **Copia in Produzione** dalla Sandbox operativa. Prima del trasferimento il ricevitore privato non espone il pannello.
 Il profilo pubblico permette al SuperAdmin di gestire le sedi senza
-attivarne alcuna al primo avvio. Il blocco globale degli incassi impedisce
-acquisti e ordini anche in contanti. La demo pubblica conserva il POC del Pilot
+attivarne alcuna al primo avvio. Il SuperAdmin può autorizzare i contanti per singola sede. La demo pubblica conserva il POC del Pilot
 dopo il salvataggio del contatto. Le sessioni non attraversano gli ambienti. Senza collegamento configurato l'azione remota è disattivata. Il simulatore
 Sandbox non contiene questa funzione. L'ambiente di destinazione deve consentire
 l'accesso a un SuperAdmin verificato con la stessa email. Nessuna sessione viene copiata.

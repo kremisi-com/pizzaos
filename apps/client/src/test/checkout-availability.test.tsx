@@ -65,6 +65,7 @@ describe("explicit quantity corrections at checkout", () => {
     const removeSacher = await domScreen.findByRole("button", { name: "Rimuovi 1 Sacher" }, { timeout: 5000 });
     expect(domScreen.getByRole("button", { name: "Rimuovi 3 Dolce" })).toBeTruthy();
     expect(confirm().disabled).toBe(true);
+    expect(domScreen.queryByText(/rimborso della carta/)).toBeNull();
     expect(domScreen.queryByRole("button", { name: "Riprova caricamento" })).toBeNull();
     domFireEvent.click(removeSacher);
     const corrected = { ...draft, lines: [{ ...draft.lines[0]!, quantity: 1 }, draft.lines[1]!] };

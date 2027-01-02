@@ -218,6 +218,7 @@ export interface RestaurantStoreOverview {
   publication?: RestaurantPublication;
   agreements?: AgreementSummary;
   siteVisibility?: RestaurantSiteVisibility;
+  cashOrders?: { enabled: boolean; revision: string };
   canManage: boolean;
   commercial?: RestaurantCommercial;
   canManageBilling?: boolean;

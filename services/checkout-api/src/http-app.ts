@@ -30,6 +30,7 @@ import { attachOfferPrincipals, offerPrincipals } from "./store-promotions/state
 export interface OrderingHttpOptions {
   publicReleaseSha?: string;
   paymentsDisabled?: boolean;
+  allowAuthorizedCash?: boolean;
   releaseControl?: ReturnType<typeof import("./release-control").configureReleases>;
   requestLimits?: ReturnType<typeof requestLimits>;
   environmentCopy?: ReturnType<typeof import("./restaurant-onboarding/environment-copy").environmentCopy>;
@@ -117,9 +118,9 @@ export function buildOrderingApp(options: OrderingHttpOptions) {
       return reply.code(403).send({ code: "forbidden", message: "Accesso non consentito." });
     }
     if (options.paymentsDisabled && request.method === "POST" && route &&
-      (route === "/v1/pilot/checkouts" || route === "/v1/pilot/operator/orders" ||
-        route.startsWith("/v1/pilot/groups") || route.startsWith("/v1/pilot/orders/") ||
-        route.startsWith("/v1/pilot/stores/:id/tips") || route.startsWith("/v1/pilot/stores/:id/customer-membership"))) {
+      (!options.allowAuthorizedCash && (route === "/v1/pilot/checkouts" || route === "/v1/pilot/operator/orders" ||
+        route.startsWith("/v1/pilot/groups") || route.startsWith("/v1/pilot/orders/")) ||
+        route.startsWith("/v1/pilot/orders/:id/tip") || route.startsWith("/v1/pilot/stores/:id/tips") || route.startsWith("/v1/pilot/stores/:id/customer-membership"))) {
       throw new OrderingError("service_unavailable", "Pagamenti non disponibili.");
     }
     const origin = request.headers["x-pizzaos-origin"];

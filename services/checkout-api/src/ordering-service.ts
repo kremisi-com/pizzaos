@@ -256,6 +256,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         : undefined;
       const result = await transact(state => {
         const order = getOrder(state, orderId);
+        if ((order.operator?.cashOnly || state.__context?.cashOnly) && collection?.method === "external") fail("payment_method_unavailable", "Pagamento non valido.");
       if (sandbox) {
         authorizeSandboxCustomer(state, sandbox.caller, sandbox.customer, sandbox.storeId);
         if (order.storeId !== sandbox.storeId || order.customerId !== sandbox.customer.id) fail("not_found", "Prova ordine non trovata.");
@@ -511,6 +512,9 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
           fail("invalid_transition", "Riconcilia le quote già pagate prima di incassare il saldo sul conto della sede.");
         }
         if (simulate !== Boolean(input.simulation)) fail("payment_method_unavailable", "Il pagamento con carta non è disponibile per questa sede.");
+        if (state.__context?.cashOnly && (input.method !== "cash" || context?.prepaidCents)) {
+          fail("payment_method_unavailable", "Il pagamento con carta non è disponibile per questa sede.");
+        }
         const stripeAccount = requireRestaurantOrderAccess(state, input.cart.storeId, !simulate && remainingCents > 0 ? input.method : undefined);
         if (expected && (expected.expiresAt <= now().getTime() || expected.seller !== getStore(state, input.cart.storeId).name
           || (input.method === "card" && remainingCents > 0 && (stripeAccount ?? null) !== expected.account))) {
@@ -782,6 +786,13 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         // Cash eligibility is not writable through store or profile configuration.
         if (existing?.cashAllowed === undefined) delete saved.cashAllowed;
         else saved.cashAllowed = existing.cashAllowed;
+        delete saved.cashOnly;
+        if (state.__context?.cashOnly && saved.acceptingOrders && !existing?.acceptingOrders &&
+          (!existing?.cashAuthorization?.enabled || existing.cashAuthorization.storeId !== saved.id)) {
+          fail("service_unavailable", "Pagamenti non disponibili.");
+        }
+        delete saved.cashAuthorization;
+        if (existing?.cashAuthorization) saved.cashAuthorization = existing.cashAuthorization;
         delete saved.siteVisibility;
         delete saved.plannedWindows;
         delete saved.operationalSettings;
@@ -947,6 +958,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (quote.fingerprint !== input.fingerprint) fail("price_changed", "Il riepilogo è cambiato: controlla e conferma nuovamente.");
         if (quote.operatorWarning && !confirmOverride) fail("slot_unavailable", "Conferma la deroga per questo orario.");
         if (!quote.operatorWarning && confirmOverride) fail("invalid_input", "Controlla i dati inseriti.");
+        if (external && state.__context?.cashOnly) fail("payment_method_unavailable", "Pagamento non valido.");
         if (input.edit) {
           const original = getOrder(state, orderId);
           applyOperatorEdit(state, original, { ...input, cart: { ...cart, ...(original.cart.benefits ? { benefits: original.cart.benefits } : {}) } }, quote, user.id, now().toISOString());
@@ -964,7 +976,7 @@ export function createOrderingService(options: OrderingServiceOptions): RiderOrd
         if (Object.hasOwn(state.orders, orderId)) fail("service_unavailable", "Identificatore ordine già esistente.");
         const createdAt = now().toISOString();
         const order: IndividualOrder = {
-          id: orderId, storeId, customerId: "guest:" + orderId, operator: { actorId: user.id, channel: input.channel, ...(confirmOverride ? { confirmOverride: true } : {}) },
+          id: orderId, storeId, customerId: "guest:" + orderId, operator: { actorId: user.id, channel: input.channel, ...(state.__context?.cashOnly && { cashOnly: true as const }), ...(confirmOverride ? { confirmOverride: true } : {}) },
           cart, contact, quote, notes: cart.notes, status: "accepted", createdAt, submittedAt: createdAt,
           method: external ? "external" : "cash", payment: external || quote.totalCents === 0 ? "paid" : "cash_due",
           acceptanceDeadline: null, reservationExpiresAt: null, reservationReleased: false,

@@ -84,6 +84,19 @@ describe("individual ordering HTTP boundary", () => {
     expect((await app.inject("/v1/pilot/session")).statusCode).toBe(200);
   });
 
+  it("keeps electronic tips blocked before dispatch even when cash is enabled", async () => {
+    const app = buildOrderingApp({ service: fakeService(), paymentsDisabled: true, allowAuthorizedCash: true,
+      authenticate: async () => customer, authorizeProxy: () => true });
+    openApps.push(app);
+    const handler = vi.fn(async () => ({}));
+    const actions = ["", "/reconcile", "/cancel"];
+    for (const action of actions) app.post("/v1/pilot/orders/:id/tip" + action, handler);
+    for (const action of actions) {
+      expect((await app.inject({ method: "POST", url: "/v1/pilot/orders/example/tip" + action })).statusCode).toBe(503);
+    }
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("reports the server-bound public release with zero stores and no caller-selected mode", async () => {
     const sha = "a".repeat(40);
     for (const publicReleaseSha of [sha, undefined]) {

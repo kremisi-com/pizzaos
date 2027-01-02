@@ -447,6 +447,19 @@ describe("salvataggio configurazione dalla bozza operatore", () => {
     expect(domScreen.queryByText("Configurazione salvata.")).toBeNull();
   });
 
+  it("sospende e riprende la sede in contanti senza inviare i permessi al Profilo", async () => {
+    window.history.replaceState(null, "", "/operazioni/profilo");
+    const f = fixture({ cashOnly: true, cashAllowed: true });
+    for (const acceptingOrders of [false, true]) {
+      domFireEvent.click(await domScreen.findByLabelText("Accetta nuovi ordini"));
+      await domWaitFor(() => expect(f.saveProfile.mock.lastCall?.[0].acceptingOrders).toBe(acceptingOrders));
+      expect(f.saveProfile.mock.lastCall?.[0]).not.toHaveProperty("cashOnly");
+      expect(f.saveProfile.mock.lastCall?.[0]).not.toHaveProperty("cashAllowed");
+      expect(f.snapshot().cashOnly).toBe(true);
+    }
+    expect(f.saveProfile).toHaveBeenCalledTimes(2);
+  });
+
   it("salva il Profilo senza ingredienti, prodotti o menu e conserva le scorte correnti", async () => {
     window.history.replaceState(null, "", "/operazioni/profilo");
     const f = fixture();

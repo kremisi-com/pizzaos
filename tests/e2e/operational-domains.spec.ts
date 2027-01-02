@@ -337,6 +337,44 @@ test("the super admin navigates the console, keeps a filtered selection and read
   await expect(detailTitle).toBeVisible();
 });
 
+test("il SuperAdmin abilita solo la sede scelta e riconcilia la risposta persa senza un secondo invio", async ({ context, page }) => {
+  let cashOrders = { enabled: false, revision: "0" };
+  let writes = 0;
+  await context.addCookies([{ name: "host-test-role", value: "superadmin", url: admin }]);
+  await context.route(new RegExp(`${onboardingApi}/platform(?:\\?.*)?$`), route => route.fulfill({
+    json: { restaurants: [
+      { ...restaurant, subdomain: "roma", cashOrders, publication: { status: "published", blockers: [] } },
+      { ...restaurant, name: "Milano", registrationId: "test-milano", storeId: "milano", cashOrders: { enabled: false, revision: "0" } }
+    ], collectedCents: 0, outstandingCents: 0, upcomingRenewals: 0 }
+  }));
+  await context.route(`${admin}${onboardingApi}/stores/roma/cash-orders`, async route => {
+    expect(route.request().method()).toBe("PATCH");
+    expect(route.request().postDataJSON()).toEqual({ expectedRevision: cashOrders.revision, enabled: !cashOrders.enabled });
+    cashOrders = { enabled: !cashOrders.enabled, revision: String(++writes) };
+    if (writes === 1) await route.abort("connectionreset");
+    else await route.fulfill({ json: cashOrders });
+  });
+  const enable = page.getByRole("button", { name: "Abilita ordini in contanti" });
+  const disable = page.getByRole("button", { name: "Disabilita ordini in contanti" });
+  const confirm = page.getByRole("button", { name: "Conferma", exact: true });
+  await page.goto(`${admin}/piattaforma/pizzerie`);
+  await page.getByRole("link", { name: "Roma", exact: true }).click();
+  await enable.click();
+  await page.getByRole("link", { name: "Milano", exact: true }).click();
+  await expect(enable).toBeDisabled();
+  await expect(confirm).toHaveCount(0);
+  expect(writes).toBe(0);
+  await page.getByRole("link", { name: "Roma", exact: true }).click();
+  await enable.click();
+  await confirm.click();
+  await expect(disable).toBeEnabled();
+  expect(writes).toBe(1);
+  await disable.click();
+  await confirm.click();
+  await expect(enable).toBeEnabled();
+  expect(writes).toBe(2);
+});
+
 test("il superadmin legge il consumo AI e riconcilia l’oscuramento se perde la risposta", async ({ context, page }) => {
   test.setTimeout(120_000);
   let visibility = { hidden: false, revision: "0" };

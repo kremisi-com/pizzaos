@@ -64,6 +64,8 @@ export const restaurantOnboardingApi = {
       expectedId === undefined ? "GET" : "POST", expectedId === undefined ? undefined : { expectedId }, signal),
   agentReports: (signal?: AbortSignal) => request<import("@pizzaos/domain").AgentReport[]>("/platform/agents", "GET", undefined, signal),
   aiUsage: (signal?: AbortSignal) => request<PlatformAiUsage>("/platform/ai-usage", "GET", undefined, signal),
+  cashOrders: (storeId: string, input: { enabled: boolean; expectedRevision: string }) =>
+    request<NonNullable<RestaurantStoreOverview["cashOrders"]>>(`${storePath(storeId)}/cash-orders`, "PATCH", input),
   siteVisibility: (storeId: string, input: RestaurantSiteVisibilityChange) =>
     request<RestaurantSiteVisibility>(`${storePath(storeId)}/site-visibility`, "PATCH", input),
   registration: (signal?: AbortSignal, trialId?: string) => request<RestaurantRegistrationView>(

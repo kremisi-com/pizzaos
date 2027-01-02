@@ -1,5 +1,7 @@
 "use client";
 
+import { collectionMethods } from "../collection-methods";
+
 import { DELIVERY_VEHICLES, type DeliveryVehicle, type RiderDelivery, type RiderDeliveryApi, type RiderLoad, type RiderSession, type RiderTrackingApi } from "@pizzaos/domain";
 import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from "react";
 import { useAdminToast } from "../notifications";
@@ -247,7 +249,7 @@ export function RiderDeliveriesScreen({ api, trackingApi, loginUrl, refreshVersi
               <>
                 <div className={styles.actions}>
                   {delivery.status === "out_for_delivery" && ( delivery.collectionRevision !== undefined ? (
-                    (["cash", "external"] as const).map(method => <button key={method} type="button" className={styles.button}
+                    collectionMethods(delivery.cashOnly).map(method => <button key={method} type="button" className={styles.button}
                       disabled={busy !== null} onClick={() => {
                         const expectedRevision = delivery.collectionRevision;
                         if (expectedRevision !== undefined) void perform(delivery.orderId, () => api.complete(delivery.orderId, { method, expectedRevision }));

@@ -49,6 +49,7 @@ export interface RiderDelivery {
   notes: string;
   items: { name: string; quantity: number }[];
   cashDueCents: number;
+  cashOnly?: true;
   collectionRevision?: number;
   issue: DeliveryIssue | null;
 }

@@ -103,6 +103,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     const customerContacts = createPostgresCustomerContacts(pool, { environment: config.environment, availableChannels: context.phoneVerificationChannels });
     const deliveryAddressAutocomplete = config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined;
     const app = buildOrderingApp({ service, ...auth, publicReleaseSha: config.publicReleaseSha,
+      allowAuthorizedCash: config.releaseTarget === "production" && config.paymentsDisabled === true,
       paymentsDisabled: config.paymentsDisabled === true && !stripe && !onboardingStripe && !stripeConfiguration,
       environmentCopy,
       releaseControl: configureReleases(pool,config.releaseTarget,environmentCopy?.probe,env),

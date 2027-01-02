@@ -1,5 +1,7 @@
 "use client";
 
+import { collectionMethods } from "../../collection-methods";
+
 import { OrderNoteLabel, OrderNoteInput } from "@pizzaos/ui";
 import {
   fulfillmentWindow, type DeliveryAddressSuggestion, type IndividualCart, type IndividualDeliveryAddress,
@@ -64,6 +66,7 @@ function Editor({ editing, store, surface, api, disabled, onCreated, discard, cl
   const [savedAddress, setSavedAddress] = useState(false);
   const [phone, setPhone] = useState("");
   const [external, setExternal] = useState(false);
+  const canCollectExternally = collectionMethods(store.cashOnly).includes("external");
   const [addressQuery, setAddressQuery] = useState(editing?.cart.address?.text ?? "");
   const [address, setAddress] = useState<IndividualDeliveryAddress | undefined>(editing?.cart.address);
   const [suggestions, setSuggestions] = useState<DeliveryAddressSuggestion[]>([]);
@@ -178,7 +181,7 @@ function Editor({ editing, store, surface, api, disabled, onCreated, discard, cl
     if (alive.current) { close(); onCreated(); }
   }
   async function submit() {
-    if (disabled || finding || writing.current || (!uncertain && !(request && quote))) return;
+    if (disabled || finding || writing.current || (!uncertain && (external && !canCollectExternally || !(request && quote)))) return;
     if (!uncertain && needsConfirmation && !acknowledged) {
       setAcknowledging(quote);
       return;
@@ -296,7 +299,7 @@ function Editor({ editing, store, surface, api, disabled, onCreated, discard, cl
         })}
         <OrderNoteLabel>Note ordine<OrderNoteInput value={notes} onChange={event => setNotes(event.target.value)} /></OrderNoteLabel>
         {mode === "delivery" && <OrderNoteLabel>Istruzioni per la consegna<OrderNoteInput maxLength={500} value={deliveryInstructions} onChange={event => setDeliveryInstructions(event.target.value)} /></OrderNoteLabel>}
-        {!editing && <label><input type="checkbox" checked={external} onChange={event => setExternal(event.target.checked)} /> Pagamento elettronico esterno</label>}
+        {!editing && (canCollectExternally || external) && <label><input type="checkbox" checked={external} onChange={event => setExternal(event.target.checked)} /> Pagamento elettronico esterno</label>}
       </section>
     </fieldset>
     <footer className={styles.row}>
@@ -323,7 +326,7 @@ function Editor({ editing, store, surface, api, disabled, onCreated, discard, cl
       </>}
       {quote && <strong>Totale {money(quote.totalCents)}</strong>}
       {acknowledged && !uncertain && <button type="button" disabled={pending} onClick={() => setAcknowledging(undefined)}>Annulla</button>}
-      <button key={acknowledged ? "override" : "ordinary"} type="button" disabled={disabled || finding || pending || (!uncertain && (!quote || missingSettlement || (!!editing && !dirty)))}
+      <button key={acknowledged ? "override" : "ordinary"} type="button" disabled={disabled || finding || pending || (!uncertain && (external && !canCollectExternally || !quote || missingSettlement || (!!editing && !dirty)))}
         className={styles.confirm} onClick={() => void submit()}>{uncertain ? "Riprova" : acknowledged ? "Conferma comunque" : "Conferma ordine"}</button>
     </footer>
   </dialog>;

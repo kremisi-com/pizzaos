@@ -1,9 +1,10 @@
 import { phoneVerificationSchemaSql } from "./phone-verification";
 // @vitest-environment node
+import { withoutPayments } from "./payments-disabled";
 import { buildOrderingApp } from "./http-app";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import type { IndividualActor, IndividualCart, IndividualCheckout, IndividualStore } from "@pizzaos/domain";
+import { createDefaultWeeklyOrderSchedule, type IndividualActor, type IndividualCart, type IndividualCheckout, type IndividualStore } from "@pizzaos/domain";
 import { Pool } from "pg";
 import type Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +15,7 @@ import { createOperationalEmailServices } from "./operational-emails";
 import { createStripeOrderingPayments } from "./stripe-payments";
 import type { GroupCanonicalContext, OrderingState } from "./ordering-contract";
 import { createGroupOrderingService } from "./group/group-service";
+import { registerRestaurantOnboardingRoutes } from "./restaurant-onboarding/http";
 import { createRestaurantOnboarding } from "./restaurant-onboarding/service";
 import { findOrderingSite } from "./ordering-sites";
 
@@ -48,7 +50,7 @@ function cart(storeId: string): IndividualCart {
   return { storeId, lines: [{ productId: "pizza", quantity: 1, optionIds: [], notes: "" }], mode: "pickup", slotId: "slot", notes: "" };
 }
 
-async function setup(published = true, adoption = false, cashAllowed?: boolean) {
+async function setup(published = true, adoption = false, cashAllowed?: boolean, calendar = false) {
   const schema = `merchant_fulfillment_${randomUUID().replaceAll("-", "")}`;
   const admin = new Pool({ connectionString: database, connectionTimeoutMillis: 2000 });
   const pools = [0, 1].map(() => new Pool({ connectionString: database, options: `-c search_path=${schema}`, max: 4, connectionTimeoutMillis: 2000 }));
@@ -61,6 +63,10 @@ async function setup(published = true, adoption = false, cashAllowed?: boolean) 
     await admin.query(`CREATE SCHEMA "${schema}"`);
     await writer.query(await readFile(new URL("./schema.sql", import.meta.url), "utf8"));
     const managed = store("managed");
+    if (calendar) managed.orderSchedule = { ...createDefaultWeeklyOrderSchedule(), services: {
+      week: Array.from({ length: 7 }, () => ({ kitchen: [{ from: 630, until: 720 }], pickup: [{ from: 660, until: 720 }], delivery: [] })),
+      exceptions: {}, ovens: [{ id: "oven", size: 1, cycle: 15 }], interval: 15, deliveryLead: 0, age: 30, reserve: 0
+    } };
     if (cashAllowed !== undefined) managed.cashAllowed = cashAllowed;
     if (!published) {
       managed.address = "Via Roma 12, Roma";
@@ -98,12 +104,15 @@ async function setup(published = true, adoption = false, cashAllowed?: boolean) 
 
     let remoteStatus = "requires_action";
     const response = () => ({ id: "pi_OriginalMerchant", status: remoteStatus, client_secret: "buyer-action-secret" });
-    const stripe = { paymentIntents: { create: vi.fn(async () => response()), retrieve: vi.fn(async () => response()) } };
+    const stripe = {
+      paymentIntents: { create: vi.fn(async () => response()), retrieve: vi.fn(async () => response()) },
+      refunds: { list: vi.fn(async () => ({ data: [], has_more: false })), create: vi.fn(async () => ({ id: "re_OriginalMerchant", status: "succeeded" })) }
+    };
     const repository = (pool: Pool) => createOrderingRuntimeRepository(pool, { admit: async () => ({ runId: randomUUID() }) });
     const payments = createStripeOrderingPayments(stripe as unknown as Stripe);
-    const runtime = (pool: Pool) => {
+    const runtime = (pool: Pool, storage = repository(pool), requireServiceCalendar = false) => {
       return createOperationalEmailServices({
-        repository: repository(pool),
+        repository: storage, requireServiceCalendar, activateOrderCalendar: requireServiceCalendar,
         payments, now: () => now, superadminEmails: [operator.email],
         email: { environment: "test", mode: "test_open", from: "noreply@example.test", retryBaseMs: 1000, leaseMs: 1000, batchSize: 1,
           sender: { send: async () => {} } }
@@ -432,6 +441,262 @@ describe("impegni della sede tra cambi di stato Stripe e del canone", { timeout:
       expect(await findOrderingSite(publicSites, losingName)).toBeNull();
       expect(await secondPlatform.store(operator, "managed")).toMatchObject({ subdomain: publication.subdomain, publishedAt: publication.publishedAt });
     } finally { await fixture.close(); }
+  });
+
+  it.each(["complete", "cancel"])("rifiuta le carte prima del blocco del gruppo e riconcilia il saldo in contanti (%s)", async action => {
+    const f = await setup(false);
+    try {
+      const repository = withoutPayments(f.repository(f.writer), true);
+      const ordering = f.runtime(f.writer, repository);
+      const port = createRestaurantOnboarding({ pool: f.writer, repository, ordering, stripe: undefined,
+        releaseTarget: "production", superadminEmails: [operator.email], orderingDomain: "pizzaos.example.test" }).port;
+      await port.publish(operator, "managed", "forno", await accepted(f.writer));
+      await port.cashOrders!(operator, "managed", { expectedRevision: "0", enabled: true });
+      const groups = createGroupOrderingService({ repository, ordering,
+        payments: createStripeOrderingPayments(f.stripe as unknown as Stripe), now: () => now });
+      const host = { actor: customer("balance-host") };
+      const guest = { actor: customer("balance-guest") };
+      const lines = cart("managed").lines;
+      const created = await groups.create(host, { storeId: "managed", lines, idempotencyKey: "create" });
+      await groups.join(guest, created.id, { inviteToken: created.inviteToken!, lines, idempotencyKey: "join" });
+      await f.other.query("UPDATE pizzaos_restaurant_onboarding SET billing_allowed_until=$1", [new Date(now.getTime() - 1)]);
+      expect((await groups.read(host, created.id)).prices?.catalog?.acceptingOrders).toBe(false);
+      await f.other.query("UPDATE pizzaos_restaurant_onboarding SET billing_allowed_until=period_ends_at");
+      const current = await groups.read(host, created.id);
+      expect(current.prices?.catalog?.acceptingOrders).toBe(true);
+      await expect(groups.payShare(host, created.id, { revision: current.revision, idempotencyKey: "share" })).rejects.toMatchObject({ statusCode: 503 });
+      const fulfillment = { mode: "pickup" as const, slotId: "slot", notes: "" };
+      const quote = await groups.quote(host, created.id, { revision: current.revision, fulfillment });
+      const input = { revision: quote.revision, fingerprint: quote.quote.fingerprint, fulfillment, phone: "+390000000000" };
+      await expect(groups.checkout(host, created.id, { ...input, method: "card", idempotencyKey: "denied" }))
+        .rejects.toMatchObject({ code: "payment_method_unavailable" });
+      expect((await groups.read(host, created.id)).checkoutPending).toBeFalsy();
+      const { order } = await groups.checkout(host, created.id, { ...input, method: "cash", idempotencyKey: "balance" });
+      expect(order.payment).toBe("cash_due");
+      await groups.reconcileJob("group-checkout", created.id);
+      if (action === "cancel") {
+        expect((await ordering.action(operator, order.id, { action: "cancel" })).status).toBe("cancelled");
+      } else {
+        for (const step of ["accept", "prepare", "ready", "complete"] as const) await ordering.action(operator, order.id, { action: step });
+      }
+      await groups.reconcileJob("group-settlement", created.id);
+      if (action === "complete") {
+        const refund = { idempotencyKey: "physical-return", cashReturned: true };
+        await expect(groups.refund(operator, created.id, { ...refund, cashReturned: false })).rejects.toMatchObject({ code: "invalid_input" });
+        const result = await groups.refund(operator, created.id, refund);
+        expect(result.payments).toContainEqual(expect.objectContaining({ method: "cash", status: "refunded" }));
+        expect((await groups.refund(operator, created.id, refund)).payments).toEqual(result.payments);
+      }
+      expect(f.stripe.paymentIntents.create).not.toHaveBeenCalled();
+    } finally { await f.close(); }
+  });
+
+  it("non concede contanti a una sede che li esclude anche se Connect risulta pronto", async () => {
+    const f = await setup(false, false, false);
+    try {
+      const repository = withoutPayments(f.repository(f.writer), true);
+      const ordering = f.runtime(f.writer, repository);
+      const port = createRestaurantOnboarding({ pool: f.writer, repository, ordering, stripe: undefined,
+        releaseTarget: "production", superadminEmails: [operator.email], orderingDomain: "pizzaos.example.test" }).port;
+      await port.publish(operator, "managed", "forno", await accepted(f.writer));
+      await expect(port.cashOrders!(operator, "managed", { expectedRevision: "0", enabled: true }))
+        .rejects.toMatchObject({ code: "ordering_suspended" });
+      expect((await port.store(operator, "managed")).cashOrders).toEqual({ enabled: false, revision: "0" });
+      expect((await ordering.catalog("managed", customer("alice"))).acceptingOrders).toBe(false);
+    } finally { await f.close(); }
+  });
+
+  it.each([false, true])("rispetta il calendario dei servizi in Produzione con contanti autorizzati (configurato %s)", async calendar => {
+    const f = await setup(false, false, true, calendar);
+    try {
+      const repository = withoutPayments(f.repository(f.writer), true);
+      const service = f.runtime(f.writer, repository, true);
+      const port = createRestaurantOnboarding({ pool: f.writer, repository, ordering: service, stripe: undefined,
+        releaseTarget: "production", superadminEmails: [operator.email], orderingDomain: "pizzaos.example.test" }).port;
+      await port.publish(operator, "managed", "forno", await accepted(f.writer));
+      await port.cashOrders!(operator, "managed", { expectedRevision: "0", enabled: true });
+      const alice = customer("alice");
+      const catalog = await service.catalog("managed", alice);
+      expect(catalog.acceptingOrders).toBe(calendar);
+      if (!calendar) {
+        expect(catalog.slots).toEqual([]);
+        await expect(service.quote(cart("managed"), alice)).rejects.toMatchObject({ code: "slot_unavailable" });
+        return;
+      }
+      const pickup = catalog.slots.find(slot => slot.service === "pickup");
+      if (!pickup) throw new Error("Ritiro non disponibile");
+      const value = { ...cart("managed"), slotId: pickup.id };
+      const quote = await service.quote(value, alice);
+      const result = await service.checkout(alice, { cart: value, method: "cash", fingerprint: quote.fingerprint,
+        phone: "+390000000000", idempotencyKey: randomUUID() });
+      expect(result.order.payment).toBe("cash_due");
+      expect(f.stripe.paymentIntents.create).not.toHaveBeenCalled();
+    } finally { await f.close(); }
+  });
+
+  it("rimborsa sul conto originario la quota già pagata anche dopo la sospensione di Connect", async () => {
+    const f = await setup();
+    try {
+      const repository = createOrderingRuntimeRepository(f.writer, { admit: async () => ({ runId: randomUUID() }) }, [], false, undefined, true);
+      const groups = createGroupOrderingService({ repository, ordering: f.runtime(f.writer, repository),
+        payments: createStripeOrderingPayments(f.stripe as unknown as Stripe), now: () => now });
+      const host = { actor: customer("balance-host") };
+      const guest = { actor: customer("balance-guest") };
+      const lines = cart("managed").lines;
+      const created = await groups.create(host, { storeId: "managed", lines, idempotencyKey: "create" });
+      await groups.join(guest, created.id, { inviteToken: created.inviteToken!, lines, idempotencyKey: "join" });
+      const current = await groups.read(host, created.id);
+      const pending = await groups.payShare(guest, created.id, { revision: current.revision, idempotencyKey: "share" });
+      f.settle();
+      const paid = await groups.reconcileShare(guest, created.id, pending.payment.id);
+      expect(paid.payment.status).toBe("paid");
+      await f.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=false, connect_account_id=NULL, connect_status='not_connected'");
+      await groups.refundShare(guest, created.id, { paymentId: paid.payment.id, idempotencyKey: "refund" });
+      expect(f.stripe.refunds.create).toHaveBeenCalledWith(expect.objectContaining({ payment_intent: "pi_OriginalMerchant" }),
+        expect.objectContaining({ stripeAccount: merchant }));
+      expect((await groups.read(host, created.id)).payments).toContainEqual(expect.objectContaining({ id: paid.payment.id, status: "refunded" }));
+    } finally { await f.close(); }
+  });
+
+  it("mantiene il permesso senza Connect dopo il passaggio a Stripe e protegge le comande in contanti", async () => {
+    const f = await setup(false);
+    try {
+      const repository = createOrderingRuntimeRepository(f.writer, { admit: async () => ({ runId: randomUUID() }) }, [], false, undefined, true);
+      const service = f.runtime(f.writer, repository);
+      const port = createRestaurantOnboarding({ pool: f.writer, repository, ordering: service, stripe: f.stripe as unknown as Stripe,
+        releaseTarget: "production", superadminEmails: [operator.email], orderingDomain: "pizzaos.example.test" }).port;
+      const before = withoutPayments(f.repository(f.other), true);
+      const prior = createRestaurantOnboarding({ pool: f.other, repository: before, ordering: f.runtime(f.other, before), stripe: undefined,
+        releaseTarget: "production", superadminEmails: [operator.email], orderingDomain: "pizzaos.example.test" }).port;
+      await f.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=false, connect_account_id=NULL, connect_status='not_connected'");
+      await prior.publish(operator, "managed", "forno", await accepted(f.writer));
+      const initial = await prior.cashOrders!(operator, "managed", { expectedRevision: "0", enabled: true });
+      const alice = customer("alice");
+      expect(await service.catalog("managed", alice)).toMatchObject({ acceptingCards: false, acceptingOrders: true });
+      expect((await port.store(operator, "managed")).cashOrders).toEqual(initial);
+      const revoked = await port.cashOrders!(operator, "managed", { expectedRevision: initial.revision, enabled: false });
+      await expect(service.quote(cart("managed"), alice)).rejects.toMatchObject({ code: "ordering_suspended" });
+      const closed = await service.catalog("managed", operator);
+      expect(closed.cashOnly).toBe(true);
+      await expect(service.saveStore(operator, { ...closed, acceptingOrders: true })).rejects.toMatchObject({ statusCode: 503 });
+      const grant = await port.cashOrders!(operator, "managed", { expectedRevision: revoked.revision, enabled: true });
+      const preview = { cart: cart("managed"), surface: "orders" as const };
+      const quote = await service.operatorQuote(operator, preview);
+      const input = { ...preview, channel: "counter" as const, fingerprint: quote.fingerprint, idempotencyKey: randomUUID() };
+      await expect(service.operatorOrder(operator, { ...input, collectedExternally: true })).rejects.toMatchObject({ code: "payment_method_unavailable" });
+      const order = await service.operatorOrder(operator, input);
+      expect(order.operator?.cashOnly).toBe(true);
+      await f.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=true, connect_account_id=$1, connect_status='ready'", [merchant]);
+      expect((await port.store(operator, "managed")).cashOrders).toBeUndefined();
+      await expect(port.cashOrders!(operator, "managed", { expectedRevision: grant.revision, enabled: false })).rejects.toMatchObject({ code: "revision_conflict" });
+      expect(await service.catalog("managed", alice)).toMatchObject({ acceptingCards: true, acceptingOrders: true });
+      expect(await service.catalog("legacy", alice)).toMatchObject({ acceptingCards: false, acceptingOrders: false });
+      await service.action(operator, order.id, { action: "prepare" });
+      const ready = await service.action(operator, order.id, { action: "ready" });
+      await expect(service.action(operator, order.id, { action: "complete", collection: { method: "external", expectedRevision: ready.revision } }))
+        .rejects.toMatchObject({ code: "payment_method_unavailable" });
+      await service.action(operator, order.id, { action: "complete", collection: { method: "cash", expectedRevision: ready.revision } });
+      expect(f.stripe.paymentIntents.create).not.toHaveBeenCalled();
+    } finally { await f.close(); }
+  });
+
+  it("autorizza solo la sede scelta in Produzione, conserva la pausa e chiude senza perdere ordini", async () => {
+    const f = await setup(false);
+    try {
+      const open = (pool: Pool) => {
+        const repository = withoutPayments(f.repository(pool), true);
+        const service = f.runtime(pool, repository);
+        const port = createRestaurantOnboarding({ pool, repository, ordering: service, stripe: undefined,
+          releaseTarget: "production", superadminEmails: [operator.email], orderingDomain: "pizzaos.example.test" }).port;
+        if (!port.cashOrders) throw new Error("Comando assente");
+        return { service, port, change: port.cashOrders };
+      };
+      const { service, port, change } = open(f.writer);
+      const other = open(f.other);
+      const alice = customer("alice");
+      const enable = { expectedRevision: "0", enabled: true };
+      const apply = () => change(operator, "managed", enable);
+      await expect(apply()).rejects.toMatchObject({ code: "ordering_suspended" });
+      await f.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=false, connect_account_id=NULL, connect_status='not_connected'");
+      await port.publish(operator, "managed", "forno", await accepted(f.writer));
+      await expect(change(customer("owner"), "managed", enable)).rejects.toMatchObject({ code: "forbidden" });
+      const closed = await service.catalog("managed", operator);
+      await expect(service.saveStore(operator, { ...closed, acceptingOrders: true })).rejects.toMatchObject({ statusCode: 503 });
+      await expect(service.quote(cart("managed"), alice)).rejects.toMatchObject({ code: "ordering_suspended" });
+      const hidden = await port.siteVisibility(operator, "managed", { expectedRevision: "0", hidden: true });
+      await expect(apply()).rejects.toMatchObject({ code: "ordering_suspended" });
+      await port.siteVisibility(operator, "managed", { expectedRevision: hidden.revision, hidden: false });
+      await f.other.query("UPDATE pizzaos_restaurant_onboarding SET billing_allowed_until=$1", [new Date(now.getTime() - 1)]);
+      await expect(apply()).rejects.toMatchObject({ code: "ordering_suspended" });
+      await f.other.query("UPDATE pizzaos_restaurant_onboarding SET billing_allowed_until=period_ends_at");
+      const attempts = await Promise.allSettled([apply(), other.change(operator, "managed", enable)]);
+      expect(attempts.filter(result => result.status === "fulfilled")).toHaveLength(1);
+      expect(attempts.find(result => result.status === "rejected")).toMatchObject({ reason: { code: "revision_conflict" } });
+      const readGrant = async () => (await other.port.platform(operator, {})).restaurants.find(row => row.storeId === "managed")?.cashOrders;
+      const grant = await readGrant();
+      expect((await other.port.store(operator, "managed")).cashOrders).toEqual(grant);
+      expect((await other.port.store(customer("owner"), "managed")).cashOrders).toBeUndefined();
+      if (!grant?.enabled) throw new Error("Abilitazione non confermata");
+      await expect(service.saveStore(operator, { ...closed, acceptingOrders: false })).rejects.toMatchObject({ code: "revision_conflict" });
+      const current = await service.catalog("managed", customer("owner"));
+      expect(current).not.toHaveProperty("cashAuthorization");
+      const profile = async (store: IndividualStore, acceptingOrders: boolean) => {
+        const input = { ...store, acceptingOrders };
+        for (const key of ["products", "ingredients", "menu", "cashAllowed", "cashOnly"]) Reflect.deleteProperty(input, key);
+        const app = buildOrderingApp({ service, authenticate: async () => customer("owner"), authorizeProxy: () => true,
+          paymentsDisabled: true, allowAuthorizedCash: true });
+        try {
+          const response = await app.inject({ method: "PUT", url: "/v1/pilot/stores/managed/profile", payload: input,
+            headers: { origin: "https://pizza.test", "x-pizzaos-origin": "https://pizza.test" } });
+          expect(response.statusCode).toBe(200);
+          return response.json<IndividualStore>();
+        } finally { await app.close(); }
+      };
+      const paused = await profile(current, false);
+      await expect(service.quote(cart("managed"), alice)).rejects.toMatchObject({ code: "slot_unavailable" });
+      await profile(paused, true);
+      expect(await readGrant()).toEqual(grant);
+      expect(await other.service.catalog("legacy", alice)).toMatchObject({ acceptingCards: false, acceptingOrders: false });
+      await f.other.query("UPDATE pizzaos_restaurant_onboarding SET connect_ready=true, connect_account_id=$1", [merchant]);
+      expect(await other.service.catalog("managed", alice)).toMatchObject({ acceptingCards: false, acceptingOrders: true });
+      const value = cart("managed");
+      const input = { cart: value, fingerprint: (await service.quote(value, alice)).fingerprint, phone: "+390000000000" };
+      for (const wallet of [undefined, "satispay"] as const) {
+        await expect(service.checkout(alice, { ...input, method: "card", wallet, idempotencyKey: randomUUID() }))
+          .rejects.toMatchObject({ code: "payment_method_unavailable" });
+      }
+      const cash = { ...input, method: "cash" as const, idempotencyKey: randomUUID() };
+      const app = buildOrderingApp({ service, authenticate: async () => alice, authorizeProxy: () => true,
+        paymentsDisabled: true, allowAuthorizedCash: true });
+      try {
+        const result = await app.inject({ method: "POST", url: "/v1/pilot/checkouts", payload: cash,
+          headers: { origin: "https://pizza.test", "x-pizzaos-origin": "https://pizza.test" } });
+        expect(result.json()).toMatchObject({ order: { payment: "cash_due" } });
+      } finally { await app.close(); }
+      const { order } = await other.service.checkout(alice, cash);
+      const admin = buildOrderingApp({ service, authenticate: async () => operator, authorizeProxy: () => true,
+        paymentsDisabled: true, allowAuthorizedCash: true });
+      const origin = "https://admin.pizzaos.app";
+      registerRestaurantOnboardingRoutes(admin, { onboarding: port, authenticate: async () => operator, adminOrigin: origin });
+      const patch = (payload: Record<string, unknown>, host = origin) => admin.inject({ method: "PATCH",
+        url: "/v1/pilot/restaurant-onboarding/stores/managed/cash-orders", payload, headers: { origin: host, "x-pizzaos-origin": host } });
+      try {
+        const disable = { enabled: false, expectedRevision: grant.revision };
+        expect((await patch(disable, "https://rider.pizzaos.app")).statusCode).toBe(403);
+        for (const payload of [{ enabled: false }, { ...disable, enabled: null }, { ...disable, hidden: true }]) {
+          expect((await patch(payload)).statusCode).toBe(400);
+        }
+        expect((await patch(disable)).statusCode).toBe(200);
+        expect((await readGrant())?.enabled).toBe(false);
+        expect((await patch(disable)).statusCode).toBe(409);
+      } finally { await admin.close(); }
+      await expect(apply()).rejects.toMatchObject({ code: "revision_conflict" });
+      await expect(service.checkout(alice, { ...cash, idempotencyKey: randomUUID() })).rejects.toMatchObject({ code: "ordering_suspended" });
+      expect((await service.checkout(alice, cash)).order.id).toBe(order.id);
+      for (const action of ["accept", "prepare", "ready", "complete"] as const) await service.action(operator, order.id, { action });
+      expect((await service.checkout(alice, cash)).order.payment).toBe("cash_paid");
+      expect(f.stripe.paymentIntents.create).not.toHaveBeenCalled();
+    } finally { await f.close(); }
   });
 
   it("pubblica senza Connect, lascia sospesi gli ordini e ammette solo contanti dopo apertura", async () => {

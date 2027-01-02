@@ -1,6 +1,7 @@
 import {
   createDefaultWeeklyOrderSchedule, type IndividualStore, type RestaurantPublication, type RestaurantPublicationBlocker
 } from "@pizzaos/domain";
+import { missingStoreRequirements } from "../store-publication-requirements";
 import type { PoolClient } from "pg";
 import type { OrderingRepository } from "../ordering-contract";
 import { OrderingError } from "../ordering-error";
@@ -8,14 +9,6 @@ import type { OrderingTransactionContext } from "../postgres-repository";
 import { beginPrivateTrial } from "./proposal-billing";
 import { attestRegister } from "./agreements";
 import type { RegistrationRow } from "./repository";
-
-function missingStoreRequirements(store: IndividualStore): RestaurantPublicationBlocker[] {
-  const blockers: RestaurantPublicationBlocker[] = [];
-  const visibleProducts = new Set(store.menu?.sections.filter(section => !section.hidden).flatMap(section => section.productIds));
-  if (!store.address) blockers.push("address");
-  if (!store.products.some(product => product.available && visibleProducts.has(product.id))) blockers.push("menu");
-  return blockers;
-}
 
 export function restaurantPublication(
   row: RegistrationRow | undefined, store: IndividualStore | undefined, orderingDomain: string | undefined, now: Date,
