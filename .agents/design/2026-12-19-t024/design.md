@@ -204,3 +204,24 @@ l'operazione senza DDL parziale. Schema e privilegi nella stessa
 transazione. Con risposta incerta usare verify in sola lettura.
 La preparazione delle risorse è distinta dalla promozione commerciale
 che resta disabilitata. Il pilota mantiene la procedura originale.
+
+## T024 · Controllo delle destinazioni a regime
+
+### Requisiti e prove indipendenti
+
+Prima della cessione degli indirizzi storici, Operations deve poter verificare
+offline il piano finale dei tre ambienti. La configurazione approvata usa i
+cinque ingressi permanenti del Pilot, i cinque Sandbox e quelli storici per
+Produzione. Sostituire anche un solo ingresso, progetto, endpoint database,
+ambiente o coda GitHub deve fallire anche se inventario e osservazione concordano.
+Un piano valido non autorizza alcuna pubblicazione. Continuare a rifiutare
+risorse condivise, cookie di dominio e modalità dei provider errate.
+
+### Contratto e progetto interno
+
+Il comando commercial-release mantiene input, uscita e assenza di scritture.
+Gli identificativi pubblici già verificati dal preflight GitHub vincolano
+anche il piano offline. Gli host descrivono lo stato finale desiderato.
+Il controllo dei domini attivi e il consenso al passaggio restano separati.
+Per correggere un errore ripetere il confronto con un inventario verificato.
+Nessuna capacità applicativa o modifica del contratto MCP.

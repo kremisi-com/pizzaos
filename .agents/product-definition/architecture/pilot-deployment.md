@@ -235,6 +235,12 @@ inventory contiene pilot, sandbox e production con host DNS canonici, ID fisici
 delle risorse e impronte SHA-256 di credenziali ad alta entropia. Usare ID stabili
 dei provider, non alias o nomi delle variabili. observed descrive la candidata
 redatta, inclusi profilo effettivo, modalità dei provider, origini e cookie host-only.
+Il piano descrive gli ingressi finali. Pilot usa pilot.pizzaos.app, Sandbox
+sandbox.pizzaos.app e Produzione www.pizzaos.app per la landing e i quattro
+host storici per API, admin, rider e client. Gli alias attuali rimangono invariati.
+Anche se la rilevazione concorda, il comando rifiuta progetti Vercel, host Neon,
+ambienti e code GitHub diversi dalle destinazioni predisposte. Gli altri ID,
+inclusi media e provider, richiedono riscontro esterno.
 L’inventario approvato e la rilevazione devono provenire da fonti indipendenti.
 La CLI confronta i dati forniti, non certifica la loro provenienza. Un errore
 blocca il piano. Anche un confronto riuscito restituisce enabled=false.

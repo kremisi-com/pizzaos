@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { destinations } from "./commercial-preflight.mjs";
 import { pilotProjects } from "./pilot-release.mjs";
 
 const pilotHost = "ep-twilight-firefly-bge9si4x.c-9.eu-central-1.aws.neon.tech";
@@ -66,9 +67,20 @@ export function planCommercialRelease(target, sha, inventory, observed) {
     pilot.resources.releaseEnvironment === "Production" &&
     pilot.resources.releaseQueue === "pizzaos-pilot-release" &&
     pilot.resources.googleTag === "G-6SN8XE5KY1" &&
-    projects.every((key, index) => pilot.resources[key] === pilotProjects[index].id) &&
-    ["admin", "client", "api", "rider", "landing"].every(key =>
-      pilot.hosts[key] === (key === "landing" ? "www" : key) + ".pizzaos.app"));
+    projects.every((key, index) => pilot.resources[key] === pilotProjects[index].id));
+  for (const [name, destination] of Object.entries(destinations)) {
+    const { resources, databaseHost } = inventory[name];
+    requireBinding(databaseHost === destination.databaseHost &&
+      resources.releaseEnvironment === "pizzaos-" + name &&
+      resources.releaseQueue === "pizzaos-" + name + "-release" &&
+      projects.every(key => resources[key] === destination[key.slice(0, -"Project".length)]));
+  }
+  // Final topology only. The existing Pilot aliases stay in place until explicit cutover.
+  for (const [name, profile] of Object.entries(inventory)) {
+    const domain = name === "production" ? "pizzaos.app" : name + ".pizzaos.app";
+    requireBinding(profile.hosts.landing === (name === "production" ? "www." : "") + domain &&
+      ["admin", "client", "api", "rider"].every(key => profile.hosts[key] === key + "." + domain));
+  }
   const live = target === "production";
   const profile = inventory[target];
   const origin = key => "https://" + profile.hosts[key];
