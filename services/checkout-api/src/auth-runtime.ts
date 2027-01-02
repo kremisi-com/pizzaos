@@ -152,7 +152,7 @@ export function createOrderingAuth(options: OrderingAuthOptions) {
       const origin = originOf(request);
       return !tenantOrigin(origin) && demo.isActive(typeof request.headers.cookie === "string" ? request.headers.cookie : "", origin);
     },
-    authorizeProxy(request: FastifyRequest) {
+    authorizeProxy(request: Pick<FastifyRequest, "headers" | "method"> & { routeOptions: { url?: string } }) {
       const origin = request.headers["x-pizzaos-origin"];
       if (!knownOrigin(origin)) return false;
       if (equalSecret(request.headers["x-pizzaos-proxy-secret"], options.proxySecret)) return true;

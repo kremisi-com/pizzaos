@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { createHmac, generateKeyPairSync } from "node:crypto";
-import Fastify from "fastify";
 import { Pool } from "pg";
 import { describe, expect, it } from "vitest";
 import { readRuntimeConfiguration } from "./runtime-config";
@@ -125,22 +124,20 @@ describe("public production with no enabled restaurants", () => {
 
   it("limits the independent landing credential to anonymous acquisition on the configured origin", async () => {
     const pool = new Pool();
-    const app = Fastify();
     try {
       const config = readRuntimeConfiguration(env);
       const auth = createOrderingAuth({ ...config, secret: config.authSecret, pool });
-      app.addHook("onRequest", async (req, reply) => {
-        if (!auth.authorizeProxy(req)) return reply.code(403).send();
-      });
-      app.get("/v1/site", async () => "ok");
-      app.get("/v1/pilot/stores", async () => "ok");
+      const allowed = (url: string, headers: Record<string, string>, method = "GET") =>
+        auth.authorizeProxy({ method, routeOptions: { url }, headers });
       const key = createHmac("sha256", env.PIZZAOS_SITE_PROXY_SECRET).update("pizzaos:site-proxy:v1").digest("hex");
       const headers = { "x-pizzaos-origin": origins[1], "x-pizzaos-proxy-secret": key };
-      expect((await app.inject({ url: "/v1/site", headers })).statusCode).toBe(200);
-      expect((await app.inject({ url: "/v1/pilot/session" })).statusCode).toBe(403);
-      expect((await app.inject({ url: "/v1/site", headers: { ...headers, cookie: "session=fixture" } })).statusCode).toBe(403);
-      expect((await app.inject({ url: "/v1/site", headers: { ...headers, "x-pizzaos-origin": origins[0] } })).statusCode).toBe(403);
-      expect((await app.inject({ url: "/v1/pilot/stores", headers })).statusCode).toBe(403);
-    } finally { await app.close(); await pool.end(); }
+      expect(allowed("/v1/site", headers)).toBe(true);
+      expect(allowed("/v1/site/leads", headers, "POST")).toBe(true);
+      expect(allowed("/v1/site/leads", headers)).toBe(false);
+      expect(allowed("/v1/pilot/session", {})).toBe(false);
+      expect(allowed("/v1/site", { ...headers, cookie: "session=fixture" })).toBe(false);
+      expect(allowed("/v1/site", { ...headers, "x-pizzaos-origin": origins[0] })).toBe(false);
+      expect(allowed("/v1/pilot/stores", headers)).toBe(false);
+    } finally { await pool.end(); }
   });
 });

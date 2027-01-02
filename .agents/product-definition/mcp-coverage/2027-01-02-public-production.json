@@ -21,7 +21,7 @@
         },
         {
           "path": "apps/admin/app/microsoft-clarity.tsx",
-          "digest": "7ec86e25103f1c9aa1f67cfd3dec7ab4a6a52e4d000889c2c84273300e339894"
+          "digest": "805f7e7fcaa329f989f15a2fc3bdbdac628383ed47d5fbd6a963ee47fe1bfe79"
         },
         {
           "path": "apps/admin/src/composition/active-store.ts",
@@ -69,7 +69,7 @@
         },
         {
           "path": "apps/client/app/microsoft-clarity.tsx",
-          "digest": "7ec86e25103f1c9aa1f67cfd3dec7ab4a6a52e4d000889c2c84273300e339894"
+          "digest": "805f7e7fcaa329f989f15a2fc3bdbdac628383ed47d5fbd6a963ee47fe1bfe79"
         },
         {
           "path": "apps/client/src/composition/food-profile-shell.tsx",
@@ -125,7 +125,7 @@
         },
         {
           "path": "apps/landing/app/microsoft-clarity.tsx",
-          "digest": "7ec86e25103f1c9aa1f67cfd3dec7ab4a6a52e4d000889c2c84273300e339894"
+          "digest": "805f7e7fcaa329f989f15a2fc3bdbdac628383ed47d5fbd6a963ee47fe1bfe79"
         },
         {
           "path": "apps/landing/src/features/home/acquisition-analytics.ts",
@@ -160,8 +160,16 @@
           "digest": "fbf57ce51d81fd8911163a5c053752d76bafd411c32d65fe242ad5c49c824780"
         },
         {
+          "path": "packages/ui/src/clarity.tsx",
+          "digest": "3daf4bfbe68be1a360587043403c8145ae8a5ad68feac816812da2a05712b40d"
+        },
+        {
+          "path": "packages/ui/src/index.tsx",
+          "digest": "b588d04fd803bc9b34519d679651b27fb57d446991c29d31423d654094c0b5cf"
+        },
+        {
           "path": "services/checkout-api/src/auth-runtime.ts",
-          "digest": "a3f56247afdb164de547d351a297e6cf884db86ca57bd5ac36841d284ab6ce8b"
+          "digest": "ccfea96ff42892418a1cb8431fda0e73934631f4d561887ef255ad675beb0af2"
         },
         {
           "path": "services/checkout-api/src/commercial-binding.ts",
