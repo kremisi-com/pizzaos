@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Notifiche dei contatti commerciali in Produzione",
+      "reason": "Invio automatico dopo il salvataggio. I contatti restano consultabili dal SuperAdmin nel gestionale, senza lettura o invio tramite MCP.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/runtime.ts",
+          "digest": "b1faf4b6ff1689b648b6f7dd71db22827a624dd478e58f3447e603b07f720e00"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/index.ts",
+          "digest": "484023888cc53d31483a9a49ee3f7b1c322ca5031e3386d19b87051ba1ba9105"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/notify-lead.ts",
+          "digest": "8686fef2cfd5b7700dd4f0d8b1896c42608f4ea4bf24e62f9274f559a38ccb39"
+        }
+      ]
+    }
+  ]
+}

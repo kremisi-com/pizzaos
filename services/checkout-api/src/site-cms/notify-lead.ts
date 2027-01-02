@@ -1,4 +1,17 @@
-import type { SiteLeadInput } from "@pizzaos/domain";
+import { randomUUID } from "node:crypto";
+import type { ReleaseTarget, SiteLeadInput } from "@pizzaos/domain";
+import { createSmtpOperationalEmailSender, EmailNotSubmittedError } from "../operational-emails";
+
+type LeadSmtp = { smtpUrl: string; emailFrom: string };
+export function leadDelivery(config: LeadSmtp & { releaseTarget?: ReleaseTarget }, env: NodeJS.ProcessEnv) {
+  if (config.releaseTarget === "sandbox") return undefined;
+  if (config.releaseTarget === "production") {
+    return env.VERCEL_ENV === "production"
+      ? { smtpUrl: config.smtpUrl, emailFrom: config.emailFrom }
+      : undefined;
+  }
+  return env.KREMISI_MAIL_ENDPOINT ?? (env.VERCEL_ENV === "production" ? "https://api.kremisi.com/pizzaos-mail.php" : undefined);
+}
 
 const kinds = {
   contact: "Contatti",
@@ -50,7 +63,7 @@ function field(label: string, value?: string) {
 
 export async function notifyLead(
   lead: SiteLeadInput,
-  endpoint: string,
+  endpoint: string | LeadSmtp,
 ): Promise<boolean> {
   const { cta, source, medium, campaign } = lead.attribution ?? {};
   const message = [
@@ -67,6 +80,31 @@ export async function notifyLead(
   ]
     .filter(Boolean)
     .join("\n");
+  if (typeof endpoint !== "string") {
+    const from = endpoint.emailFrom;
+    const subject = "Nuovo messaggio contatti PizzaOS";
+    const text = [
+      subject + ":\n",
+      lead.name && "Nome completo: " + lead.name,
+      "Email o telefono: " + lead.contact,
+      "Messaggio:\n" + message,
+      "Timestamp: " + new Date().toISOString(),
+      "Sorgente: PizzaOS landing contatti",
+    ].filter(Boolean).join("\n");
+    try {
+      const sender = createSmtpOperationalEmailSender({ smtpUrl: endpoint.smtpUrl, from, sendTimeoutMs: 2000 });
+      const mail = { to: "info@pizzaos.app", from, messageId: "<" + randomUUID() + "@pizzaos.app>", subject, text };
+      try {
+        await sender.send(mail);
+      } catch (error) {
+        if (!(error instanceof EmailNotSubmittedError)) return false;
+        await sender.send(mail);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
   const body = new URLSearchParams({
     requestType: "contact",
     name: lead.name,

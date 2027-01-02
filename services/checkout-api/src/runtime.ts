@@ -43,7 +43,7 @@ import { registerCustomerMcp } from "./mcp/customer/http";
 import { createAssistedOrdering } from "./mcp/customer/ordering";
 import { createAssistedCartRepository } from "./mcp/customer/repository";
 import { configureSandboxOrders } from "./mcp/sandbox-runtime";
-import { createSiteEditor, registerSiteRoutes } from "./site-cms";
+import { createSiteEditor, leadDelivery, registerSiteRoutes } from "./site-cms";
 import { registerPlatformIntegrationRoutes } from "./platform-integrations";
 import { registerPhoneVerificationRoutes } from "./phone-verification";
 import { warehouseAnalytics } from "./analytics-warehouse/service";
@@ -156,7 +156,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       }
     }
     registerSiteRoutes(app, { pool,
-      mailEndpoint: env.KREMISI_MAIL_ENDPOINT ?? (env.VERCEL_ENV === "production" && config.releaseTarget !== "production" ? "https://api.kremisi.com/pizzaos-mail.php" : undefined),
+      mailEndpoint: leadDelivery(config, env),
       authenticate: auth.authenticate, superadminEmails: config.superadminEmails, mediaOrigin: env.PIZZAOS_SITE_MEDIA_ORIGIN ??
         (env.PIZZAOS_PILOT_ALIASES === "dedicated" ? "https://api.pilot.pizzaos.app" : env.VERCEL ? "https://api.pizzaos.app" : undefined) });
     registerPlatformIntegrationRoutes(app, { integrations: context.integrations, authenticate: auth.authenticate });
