@@ -66,7 +66,7 @@ describe("landing shell", () => {
         expect(markup).toContain('href="#richiedi-demo"');
         expect(markup).toContain('href="#faq"');
         expect(markup).toContain(
-            'href="https://www.iubenda.com/privacy-policy/45209498"',
+            'href="/privacy"',
         );
         expect(markup).toContain(
             'href="https://www.iubenda.com/privacy-policy/45209498/cookie-policy"',

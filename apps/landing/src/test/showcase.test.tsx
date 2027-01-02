@@ -191,7 +191,8 @@ describe("landing pubblicata", () => {
       }),
     );
     expect(html).toContain('href="/funzionalita?utm_source=roma"');
-    for(const policy of Object.values(POLICY_LINKS))expect(html).toContain('href="'+policy.href+'"');
+    expect(html).toContain('href="/privacy"');
+    expect(html).toContain(`href="${POLICY_LINKS.cookie.href}"`);
     expect(html).toContain('href="tel:+390123456789"');
     expect(html).toContain('href="https://wa.me/399876543210"');
     expect(html).toContain("Gestionale per pizzerie d’asporto e a domicilio");

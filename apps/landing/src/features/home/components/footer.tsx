@@ -118,16 +118,16 @@ export function Footer({
             © {year} PizzaOS. Tutti i diritti riservati.
           </span>
           <div className={styles.legalLinks} aria-label="Link legali">
-            {Object.values(POLICY_LINKS).map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className={`${styles.legalLink} ${IUBENDA_EMBED_CLASS}`}
-                title={link.title}
-              >
-                {link.label}
-              </a>
-            ))}
+            <a href="/privacy" className={styles.legalLink} title={POLICY_LINKS.privacy.title}>
+              {POLICY_LINKS.privacy.label}
+            </a>
+            <a
+              href={POLICY_LINKS.cookie.href}
+              className={`${styles.legalLink} ${IUBENDA_EMBED_CLASS}`}
+              title={POLICY_LINKS.cookie.title}
+            >
+              {POLICY_LINKS.cookie.label}
+            </a>
           </div>
         </div>
       </div>

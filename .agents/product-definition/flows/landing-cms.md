@@ -19,6 +19,19 @@ Il titolo SEO, la descrizione, il sottotitolo comune della hero e le FAQ sono co
 
 Il JSON-LD della home usa la stessa pubblicazione della pagina. Ogni piano visibile riporta il proprio canone mensile per sede in euro, inclusi i centesimi. La lista d'attesa non è acquistabile. Se i prezzi sono nascosti o assenti dalla pagina, mancano anche le offerte strutturate. L'anteprima rimane esclusa. Nessuna modifica alle condizioni di acquisto, alle assegnazioni A/B o alle scritture CMS.
 
+## Privacy Policy
+
+Il link Privacy Policy del footer apre `/privacy` sulla landing anche senza sessione.
+La pagina offre il widget gratuito di Iubenda per consultare sul sito lo stesso
+documento del modulo. Se lo script non arriva, rimane il collegamento HTML al
+documento originale. Il testo resta sotto il controllo di Iubenda e non viene
+copiato nel CMS. Cookie Policy, consenso, moduli e POC mantengono il comportamento
+precedente. La Sandbox rimane su invito e non espone questa pagina.
+
+Il servizio del CMS riserva lo slug `privacy` come gli altri percorsi fissi.
+Il salvataggio di una pagina tematica su quel percorso deve fallire senza
+cambiare la bozza. Si applicano gli stessi controlli anche agli aggiornamenti MCP.
+
 ## Pagine Tematiche
 
 In Sito e marketing il superadmin seleziona una delle otto pagine per asporto, ordini, forno, ordini online, consegne, delivery, intelligenza artificiale e marketing. Può cambiare indirizzo, visibilità, metadati, titolo, introduzione, sezioni, immagini, FAQ e pagine correlate. I titoli e le descrizioni delle funzioni devono rispettare il catalogo pubblicato. Le versioni storiche si aprono con pagine iniziali nascoste. L’anteprima nel frame mostra anche la pagina nascosta senza invio di moduli o indicizzazione.

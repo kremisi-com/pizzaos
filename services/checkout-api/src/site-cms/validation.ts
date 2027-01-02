@@ -37,7 +37,7 @@ const page = z.strictObject({
   id: topicId,
   visible: z.boolean(),
   slug: z.string().max(100).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-    .refine(value => !["api", "funzionalita", "confronta-piani"].includes(value)),
+    .refine(value => !["api", "funzionalita", "confronta-piani", "privacy"].includes(value)),
   title: required,
   seoTitle: required,
   description: paragraph,

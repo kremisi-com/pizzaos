@@ -113,6 +113,7 @@ From repository root:
 - `NEXT_PUBLIC_SITE_URL`: optional canonical public URL used for SEO metadata, social sharing, sitemap, and robots. Defaults to `https://www.pizzaos.app`.
 - `NEXT_PUBLIC_CLARITY_PROJECT_ID`: optional Microsoft Clarity project ID. When unset, the Clarity tracking script is not rendered.
 - Google tag measurement ID is currently configured as `G-6SN8XE5KY1` in `app/google-tag.tsx`.
+- The footer links to `/privacy`. It opens the existing Iubenda widget once after loading. If the widget is unavailable or late, visitors can still follow the original policy link. The route is reserved in the CMS and unavailable on Sandbox.
 - Iubenda policy embeds are loaded outside preview by `src/features/showcase/route.tsx` using the policy URLs and script sources in `src/features/home/policy-links.ts`. The demo request form requires explicit Privacy Policy and Cookie Policy consent before submission.
 
 ## Vercel
