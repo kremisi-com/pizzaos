@@ -51,6 +51,39 @@ it("mantiene CMS e registrazione in Produzione, demo solo sulla Sandbox", async 
   await expect(readSite()).rejects.toThrow("Listino non disponibile");
   expect(fetch).not.toHaveBeenCalled();
 });
+const contact = { requestType: "contact", emailOrPhone: "info@example.test", message: "Domanda", name: "Mario",
+  requestId: "5fb55aa7-fe4a-4165-926d-ebaca303e22f" };
+function submission(fields: Record<string, string>, origin = "https://" + host) {
+  return new NextRequest("https://" + host + "/api/demo-request", {
+    method: "POST", headers: { host, origin }, body: new URLSearchParams(fields),
+  });
+}
+
+it("inoltra il contatto FAQ al solo CMS pubblico, senza concedere un pass", async () => {
+  vi.stubEnv("PIZZAOS_DEMO_HANDOFF_SECRET", "x".repeat(32));
+  const save = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ ok: true }));
+  vi.stubGlobal("fetch", save);
+  const request = submission(contact);
+  expect(middleware(request).status).toBe(200);
+  const response = await POST(request);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ success: true });
+  expect(save).toHaveBeenCalledTimes(1);
+  const [url, options] = save.mock.calls[0];
+  expect(String(url)).toBe("https://api.pizzaos.app/v1/site/leads");
+  expect(options?.headers).toMatchObject(serviceHeaders());
+  expect(JSON.parse(new TextDecoder().decode(options?.body as Uint8Array))).toEqual({
+    kind: "contact", name: contact.name, contact: contact.emailOrPhone, requestId: contact.requestId, message: contact.message,
+  });
+});
+
+it("rifiuta demo, dati di contatto mancanti e mittenti estranei prima di inoltrare", async () => {
+  expect((await POST(submission({ ...contact, emailOrPhone: "" }))).status).toBe(400);
+  expect((await POST(submission({ ...contact, requestType: "demo", email: contact.emailOrPhone,
+    pizzeriaName: "Sede", policyConsent: "accepted" }))).status).toBe(404);
+  expect((await POST(submission(contact, "https://pilot.pizzaos.app"))).status).toBe(403);
+  expect(fetch).not.toHaveBeenCalled();
+});
 it("rifiuta configurazioni miste, ingressi Pilot e accessi diretti alle demo", () => {
   for (const patch of [{ NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_live_invalid" }, { PIZZAOS_COPY_RECEIVER: "private" }, { PIZZAOS_SANDBOX_MODE: "demo" },
     { PIZZAOS_PRODUCTION_MODE: undefined }, { PIZZAOS_ENVIRONMENT: "test" }, { PIZZAOS_SERVICE_URL: "https://api.pilot.pizzaos.app" },

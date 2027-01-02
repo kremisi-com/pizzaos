@@ -7,7 +7,7 @@ export function middleware(request: NextRequest) {
   if (publicLandingRequested() || process.env.PIZZAOS_PILOT_ALIASES === "dedicated") {
     try {
       deployedDestinations(host);
-      if (publicLandingRequested() && request.nextUrl.pathname === "/api/demo-request") {
+      if (publicLandingRequested() && request.nextUrl.pathname === "/api/demo-request" && request.method !== "POST") {
         return new NextResponse(null, { status: 404 });
       }
       return NextResponse.next();

@@ -10,7 +10,9 @@ da `PIZZAOS_RELEASE_SHA`. Le proprietà di misurazione del Pilot sono escluse.
 
 Su `www.pizzaos.app` il CMS usa `PIZZAOS_SITE_PROXY_SECRET` dedicato di almeno 32 caratteri,
 con origine Admin. La registrazione punta ad Admin e l’accesso dimostrativo al Client Sandbox,
-che applica il suo invito personale. Nessun pass o dato di contatto passa dalla Produzione.
+che applica il suo invito personale. Nessun pass o dato di contatto viene trasferito alla Sandbox.
+La FAQ invia solo contatti validati alla propria API pubblica tramite POST /api/demo-request.
+Le richieste demo sullo stesso endpoint rimangono bloccate.
 Lasciare vuoti LINK_ADMIN e LINK_CLIENT oppure indicare solo le origini Sandbox corrispondenti.
 Non configurare la chiave pubblicabile Stripe sulla landing.
 

@@ -6,12 +6,17 @@ import {
 import { createDemoAccess, signDemoPasses } from "@/features/home/demo-handoff";
 import { POLICY_CONSENT_MESSAGE } from "@/features/home/policy-links";
 import { forwardSite, postSite } from "@/features/showcase/post-site";
-import { publicLandingRequested } from "@/features/showcase/destinations";
+import { deployedDestinations, publicLandingRequested } from "@/features/showcase/destinations";
 import { isSandbox, sandbox, sandboxAuthority, sandboxCredentials } from "@/features/showcase/sandbox";
 
 export async function POST(request: Request): Promise<Response> {
-  if (publicLandingRequested()) return new Response(null, { status: 404 });
   const host = request.headers.get("host");
+  const production = publicLandingRequested();
+  if (production) {
+    if (request.method !== "POST") return new Response(null, { status: 404 });
+    try { deployedDestinations(host); } catch { return new Response(null, { status: 404 }); }
+    if (request.headers.get("origin") !== "https://www.pizzaos.app") return new Response(null, { status: 403 });
+  }
   const credentials = isSandbox() ? sandboxCredentials(host) : null;
   const reply = (status: number, demo = false) =>
     Response.json(
@@ -31,6 +36,8 @@ export async function POST(request: Request): Promise<Response> {
   const fields = await request.formData().catch(() => null);
   if (!fields) return reply(400);
   const data = readDemoRequestFormData(fields);
+  // FAQ contacts share this endpoint, but public production must never grant a demo handoff.
+  if (production && (data.requestType !== "contact" || fields.getAll("requestType").length !== 1)) return reply(404);
   if (credentials && (fields.has("requestType") || fields.has("attribution") ||
     data.message !== createDemoRequestMessage("demo-access"))) return reply(400);
   if (validateDemoRequestData(data).length) return reply(400);
