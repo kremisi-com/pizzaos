@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Disponibilità della Produzione nel gestionale",
+      "reason": "Il SuperAdmin usa il selettore e vede il profilo nella conferma. Nessuna nuova azione di rilascio o modifica ai permessi MCP.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/admin/src/features/production-available.ts",
+          "digest": "e2b83b35b45092778dae82cdb706fa494bb466b46f38fdc1244cf687df8f1fee"
+        },
+        {
+          "path": "apps/admin/src/features/release-control/index.tsx",
+          "digest": "7ccbf2691d0e009ea19c6914bd0be540d979248aa7e81c67f3466197907d63e2"
+        },
+        {
+          "path": "apps/admin/src/features/restaurant-onboarding/platform-environment.tsx",
+          "digest": "5c2d0a6fa7d03755b40a7fad7c7627dfca9bcaa2d5b6b51479fcbf2025e9b1cf"
+        }
+      ]
+    }
+  ]
+}

@@ -19,6 +19,11 @@ Solo una richiesta di attivazione dell’utente può rinnovare una sottoscrizion
 Il Pilot con `PIZZAOS_PILOT_ALIASES=dedicated` richiede target pilot, ambiente test e lo stesso
 schema di indirizzi sotto `pilot.pizzaos.app`, incluso il dominio degli ordini.
 
+Dopo il trasferimento verificato, impostare `NEXT_PUBLIC_PIZZAOS_PRODUCTION_AVAILABLE=true`
+nelle build Admin di Pilot e Sandbox. Il selettore del SuperAdmin collega la dashboard di
+Produzione senza trasferire la sessione. In Pilot lo stesso valore aggiorna la descrizione
+e la conferma in Ambienti e rilasci. Il comando e le autorizzazioni restano invariati.
+
 ## Sandbox operativa
 
 Su admin.sandbox.pizzaos.app e rider.sandbox.pizzaos.app il profilo

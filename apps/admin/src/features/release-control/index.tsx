@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ManagedTarget, ReleaseApi, ReleaseEntry, ReleaseReport, ReleaseRequest } from "@pizzaos/domain";
+import { productionAvailable } from "../production-available";
 import styles from "./releases.module.css";
 
 const targets = ["sandbox", "production"] as const;
@@ -72,6 +73,7 @@ function Details({ data, target }: { data: ReleaseReport; target: keyof typeof n
   );
 }
 export default function Releases({ api }: { api: ReleaseApi }) {
+  const publicProduction = productionAvailable();
   const [data, setData] = useState<ReleaseReport>();
   const [draft, setDraft] = useState<ReleaseRequest>();
   const [failure, setFailure] = useState("");
@@ -206,7 +208,7 @@ export default function Releases({ api }: { api: ReleaseApi }) {
                   </strong>
                   <p>
                     {target === "production"
-                      ? "Solo ricezione privata"
+                      ? publicProduction ? "Piattaforma pubblica" : "Solo ricezione privata"
                       : pilot
                         ? "Collaudo interno"
                         : "Ordini di prova"}
@@ -287,7 +289,8 @@ export default function Releases({ api }: { api: ReleaseApi }) {
                         checked={draft.confirmProduction}
                         onChange={(e) => setDraft({ ...draft, confirmProduction: e.target.checked })}
                       />{" "}
-                      Confermo l’aggiornamento della sola API privata di Produzione alla versione v{selected.version}.
+                      Confermo l’aggiornamento della {publicProduction ? "piattaforma pubblica" : "sola API privata"} di
+                      Produzione alla versione v{selected.version}.
                     </label>
                   )}
                 </>
