@@ -18,6 +18,7 @@ export interface OrderingAuthOptions {
   orderingAuthOrigin?: string;
   googleClientId: string; googleClientSecret: string; smtpUrl: string; emailFrom: string;
   siteProxySecret?: string;
+  pocPublicKey?: import("node:crypto").KeyObject;
   demoPassword?: string;
   demoHandoff?: { secret: string; origin: string };
   diagnostics?: Diagnostics;
@@ -45,7 +46,7 @@ function authenticatedActor(id: string, user?: { email: string; name: string | n
 /** Auth.js owns identity in this service, independently of the application UIs. */
 export function createOrderingAuth(options: OrderingAuthOptions) {
   const adapter = PostgresAdapter(options.pool);
-  const demo = createDemoAccess({ secret: options.secret, password: options.demoPassword, handoff: options.demoHandoff });
+  const demo = createDemoAccess({ secret: options.secret, password: options.demoPassword, handoff: options.demoHandoff, pocPublicKey: options.pocPublicKey });
   const pairs = [pilotOrigins.admin, pilotOrigins.rider, pilotOrigins.client]
     .filter(pair => options.origins.includes(pair.original) && options.origins.includes(pair.pilot));
   const tenantOrigin = (origin: string) => !!options.orderingDomain && !options.origins.includes(origin) && !!orderingSubdomainForOrigin(origin, options.orderingDomain);

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { createHmac } from "node:crypto";
+import { createHmac, generateKeyPairSync } from "node:crypto";
 import Fastify from "fastify";
 import { Pool } from "pg";
 import { describe, expect, it } from "vitest";
@@ -106,6 +106,13 @@ describe("public production with no enabled restaurants", () => {
       PIZZAOS_ENVIRONMENT: "test", STRIPE_SECRET_KEY: "sk_test_fixture", PIZZAOS_PILOT_ALIASES: "dedicated",
       PIZZAOS_ORDERING_DOMAIN: "pilot.pizzaos.app", PIZZAOS_ALLOWED_ORIGINS: dedicated.join(","),
       PIZZAOS_ORDERING_AUTH_ORIGIN: dedicated[0] };
+    const keys = generateKeyPairSync("ed25519");
+    const key = Buffer.from(keys.publicKey.export({ type: "spki", format: "pem" })).toString("base64");
+    const secret = Buffer.from(keys.privateKey.export({ type: "pkcs8", format: "pem" })).toString("base64");
+    expect(readRuntimeConfiguration({ ...pilot, PIZZAOS_POC_PUBLIC_KEY: key }).pocPublicKey?.type).toBe("public");
+    expect(() => readRuntimeConfiguration({ ...pilot, PIZZAOS_POC_PUBLIC_KEY: secret })).toThrow();
+    expect(() => readRuntimeConfiguration({ ...pilot, PIZZAOS_POC_PRIVATE_KEY: secret })).toThrow();
+    expect(() => readRuntimeConfiguration({ ...env, PIZZAOS_POC_PUBLIC_KEY: key })).toThrow();
     const config = readRuntimeConfiguration(pilot);
     expect(config.origins).toEqual(dedicated);
     expect(restaurantStripeConfiguration(pilot, config).adminOrigin).toBe(dedicated[1]);

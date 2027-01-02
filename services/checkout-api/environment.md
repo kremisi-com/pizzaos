@@ -231,6 +231,12 @@ i pagamenti. Ordini, contanti, checkout, incassi e webhook restano bloccati
 anche con una sede configurata. Per l'attivazione occorre un nuovo rilascio
 con credenziali operative dedicate e senza il flag.
 
+Per il passaggio alla demo da https://www.pizzaos.app, configurare solo
+sull’API Pilot dedicata PIZZAOS_POC_PUBLIC_KEY (Ed25519 SPKI PEM in base64).
+La chiave privata rimane sulla landing pubblica. Il pass firmato vale fino
+a dieci minuti solo sul relativo host admin o client del Pilot e richiede
+che la demo sia abilitata. Gli inviti dalla landing tecnica conservano HMAC.
+
 Per Pilot dopo il passaggio, PIZZAOS_PILOT_ALIASES=dedicated richiede solo
 https://admin.pilot.pizzaos.app, https://rider.pilot.pizzaos.app e
 https://client.pilot.pizzaos.app, con dominio ordini pilot.pizzaos.app e

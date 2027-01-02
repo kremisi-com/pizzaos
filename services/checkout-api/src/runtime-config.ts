@@ -1,3 +1,4 @@
+import { createPublicKey, type KeyObject } from "node:crypto";
 import { checkDedicatedOrigins, checkProductionProfile } from "./public-production";
 import { classifyReleaseTarget, pilotOrigins, type ReleaseTarget } from "@pizzaos/domain";
 
@@ -21,11 +22,28 @@ export interface RuntimeConfiguration {
   stripeWebhookSecret?: string;
   environment: "test" | "production";
   reservationMs: number;
+  pocPublicKey?: KeyObject;
   demoPassword?: string;
   demoHandoff?: { secret: string; origin: string };
   geoapifyApiKey?: string;
   googleMapsApiKey?: string;
   realtime?: { url: string; secret: string; database: string };
+}
+
+function pilotPocKey(env: NodeJS.ProcessEnv, target: ReleaseTarget | null) {
+  const encoded = env.PIZZAOS_POC_PUBLIC_KEY;
+  if (env.PIZZAOS_POC_PRIVATE_KEY !== undefined) throw new Error("Chiave privata POC non ammessa.");
+  if (encoded === undefined) return;
+  try {
+    if (target === "pilot" && env.PIZZAOS_PILOT_ALIASES === "dedicated") {
+      const pem = Buffer.from(encoded, "base64");
+      if (pem.toString("base64") === encoded && pem.toString().startsWith("-----BEGIN PUBLIC KEY-----")) {
+        const key = createPublicKey(pem);
+        if (key.asymmetricKeyType === "ed25519" && key.export({ type: "spki", format: "pem" }).toString().trim() === pem.toString().trim()) return key;
+      }
+    }
+  } catch { /* No key material in diagnostics. */ }
+  throw new Error("Configurazione della chiave pubblica POC non valida.");
 }
 
 /** Validate server configuration without opening resources or revealing values. */
@@ -34,6 +52,7 @@ export function readRuntimeConfiguration(env: Record<string, string | undefined>
   if (!releaseTarget && (env.PIZZAOS_RELEASE_TARGET !== undefined || env.VERCEL_ENV === "production")) {
     throw new Error("PIZZAOS_RELEASE_TARGET non coerente con PIZZAOS_ENVIRONMENT.");
   }
+  const pocPublicKey = pilotPocKey(env, releaseTarget);
   const production = checkProductionProfile(env, releaseTarget);
   if (releaseTarget === "sandbox") {
     throw new Error("Rilascio commerciale non abilitato.");
@@ -102,6 +121,7 @@ export function readRuntimeConfiguration(env: Record<string, string | undefined>
     ...(env.GOOGLE_MAPS_API_KEY?.trim() ? { googleMapsApiKey: env.GOOGLE_MAPS_API_KEY.trim() } : {}),
     ...(realtime ? { realtime } : {}),
     ...(env.PIZZAOS_DEMO_PASSWORD ? { demoPassword: env.PIZZAOS_DEMO_PASSWORD } : {}),
+    ...(pocPublicKey && { pocPublicKey }),
     ...(demoHandoff ? { demoHandoff } : {})
   };
 }

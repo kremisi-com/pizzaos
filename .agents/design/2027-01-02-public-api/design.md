@@ -67,3 +67,14 @@ Dopo la rimozione del blocco vale nuovamente la preferenza registrata.
 Il catalogo delle offerte applica la stessa sospensione. Nella transazione
 di attivazione il recupero della ricevuta precede il controllo del blocco.
 Una nuova richiesta viene rifiutata senza generare diritti nel carrello.
+
+## Accesso POC dalla landing pubblica
+
+Il solo Pilot dedicato riceve una chiave pubblica Ed25519 SPKI PEM in base64.
+Accetta POST dalla landing https://www.pizzaos.app verso client e admin
+Pilot con pass firmato sul primo segmento base64url UTF-8. Solo purpose
+landing-demo, origin esatto e expires entro dieci minuti sono ammessi.
+Nessuna identità reale, persistenza o segreto condiviso. La verifica della
+firma precede la sessione. Chiave assente, origine diversa, pass scaduto
+o firma non valida non producono cookie. Restano separati gli inviti HMAC
+del Pilot tecnico e della Sandbox.

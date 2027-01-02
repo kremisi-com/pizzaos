@@ -110,7 +110,7 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     const auth = createOrderingAuth({ pool, secret: config.authSecret, proxySecret: config.proxySecret, origins: config.origins,
       orderingDomain: config.orderingDomain, orderingAuthOrigin: config.orderingAuthOrigin,
       googleClientId: config.googleClientId, googleClientSecret: config.googleClientSecret,
-      smtpUrl: config.smtpUrl, emailFrom: config.emailFrom, siteProxySecret: config.siteProxySecret, demoPassword: config.demoPassword, demoHandoff: config.demoHandoff, diagnostics: reporting, onSessionEnded: sessionId => push.deactivateSession(sessionId) });
+      smtpUrl: config.smtpUrl, emailFrom: config.emailFrom, siteProxySecret: config.siteProxySecret, pocPublicKey: config.pocPublicKey, demoPassword: config.demoPassword, demoHandoff: config.demoHandoff, diagnostics: reporting, onSessionEnded: sessionId => push.deactivateSession(sessionId) });
     const push = createOrderPushService({ repository: operational.repository, configuration: pushConfiguration, sender: createWebPushSender(pushConfiguration), isSessionActive: auth.isSessionActive, diagnostics: reporting });
     const memberships = createCustomerMembershipService({ requireRegisteredCustomer: true, repository: operational.repository, provider: stripe
       ? guardMembershipProvider(createStripeMembershipProvider(stripe), integrations)

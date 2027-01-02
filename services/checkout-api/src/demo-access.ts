@@ -1,5 +1,5 @@
 import { pilotOrigins } from "@pizzaos/domain";
-import { createHmac, randomBytes, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scrypt, scryptSync, timingSafeEqual, verify, type KeyObject } from "node:crypto";
 
 function deriveKey(password: string, salt: Buffer) {
   return new Promise<Buffer>((resolve, reject) => {
@@ -25,26 +25,34 @@ function cookieValues(header: string): Map<string, string> {
   }));
 }
 
-function validHandoff(pass: string, origin: string, secret: string): boolean {
+function validHandoff(pass: string, origin: string, credential: string | KeyObject): boolean {
   if (pass.length > 2048) return false;
   const [payload, signature, extra] = pass.split(".");
   if (!payload || !signature || extra !== undefined) return false;
-  const expected = createHmac("sha256", secret).update(payload).digest("base64url");
-  if (!equal(signature, expected)) return false;
   try {
+    if (typeof credential === "string") {
+      const expected = createHmac("sha256", credential).update(payload).digest("base64url");
+      if (!equal(signature, expected)) return false;
+    } else {
+      const bytes = Buffer.from(signature, "base64url");
+      if (bytes.length !== 64 || bytes.toString("base64url") !== signature ||
+        Buffer.from(payload, "base64url").toString("base64url") !== payload ||
+        !verify(null, Buffer.from(payload), credential, bytes)) return false;
+    }
     const grant = JSON.parse(Buffer.from(payload, "base64url").toString()) as Partial<{
       purpose: string;
       origin: string;
       expires: number;
     }>;
     const now = Date.now();
+    if (typeof credential !== "string" && (Object.keys(grant).length !== 3 || !Number.isSafeInteger(grant.expires))) return false;
     return grant.purpose === "landing-demo" && grant.origin === origin && typeof grant.expires === "number"
       && grant.expires > now && grant.expires <= now + HANDOFF_MILLISECONDS;
   } catch { return false; }
 }
 
 /** Separate, origin-bound demo identity. It never creates a production actor or queries persistence. */
-export function createDemoAccess(options: { secret: string; password?: string; handoff?: { secret: string; origin: string }; handoffOnly?: boolean }) {
+export function createDemoAccess(options: { secret: string; password?: string; handoff?: { secret: string; origin: string }; handoffOnly?: boolean; pocPublicKey?: KeyObject }) {
   const salt = createHmac("sha256", options.secret).update("pizzaos/demo/session").digest();
   const verifier = options.handoffOnly ? createHmac("sha256", salt).update("sandbox:handoff").digest()
     : options.password ? scryptSync(options.password, salt, 32) : randomBytes(32);
@@ -92,11 +100,15 @@ export function createDemoAccess(options: { secret: string; password?: string; h
       const handoff = options.handoff;
       const pilot = origin === pilotOrigins.client.pilot || origin === pilotOrigins.admin.pilot;
       const landing = pilot && handoff?.origin === pilotOrigins.landing.original ? pilotOrigins.landing.pilot : handoff?.origin;
-      if (!handoff || request.headers.get("origin") !== landing) {
+      const source = request.headers.get("origin");
+      const credential = pilot && source === pilotOrigins.landing.original
+        ? options.pocPublicKey
+        : source === landing ? handoff?.secret : undefined;
+      if (!credential) {
         return Response.json({ code: "forbidden", message: "Origine richiesta non consentita." }, { status: 403, headers });
       }
       const form = new URLSearchParams(await request.text());
-      return enabled && validHandoff(form.get("pass") ?? "", origin, handoff.secret)
+      return enabled && validHandoff(form.get("pass") ?? "", origin, credential)
         ? startSession("/poc") : redirect("/poc?errore=invito");
     }
     if (url.pathname === "/api/pilot/auth/mode" && request.method === "GET") {
