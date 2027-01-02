@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { collectionMethods } from "../features/collection-methods";
 import { GoogleTag } from "../../app/google-tag";
 import { MicrosoftClarity } from "../../app/microsoft-clarity";
 import { NextRequest } from "next/server";
@@ -7,6 +8,18 @@ import { middleware } from "../../middleware";
 import { GET as probe } from "../../app/api/deploy-probe/route";
 import { GET, POST } from "../../app/api/pilot/[...path]/route";
 import { getExperienceMode } from "../composition/session-mode";
+
+it("limita l’incasso fisico ai contanti solo in Produzione senza Stripe", () => {
+  vi.stubEnv("NEXT_PUBLIC_PIZZAOS_PRODUCTION", "1");
+  vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", undefined);
+  expect(collectionMethods()).toEqual(["cash"]);
+  vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "pk_live_example");
+  expect(collectionMethods()).toEqual(["cash", "external"]);
+  expect(collectionMethods(true)).toEqual(["cash"]);
+  vi.stubEnv("NEXT_PUBLIC_PIZZAOS_PRODUCTION", undefined);
+  vi.stubEnv("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", undefined);
+  expect(collectionMethods()).toEqual(["cash", "external"]);
+});
 
 const sha = "a".repeat(40);
 const host = "admin.pizzaos.app";

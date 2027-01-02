@@ -43,7 +43,7 @@ export type OrderingSelection = SelectionIdentity & (
   | { kind: "customer-membership"; requireRegisteredCustomer?: boolean; operation: "plans" | "save-plan" | "publish" | "current" | "purchase" | "reconcile" | "cancel" | "memberships" | "refund"; storeId: string; customerId?: string }
   | { kind: "site"; operation: "lookup"; subdomain: string }
   | { kind: "stores"; operation: "catalogs" | "boundaries"; storeIds?: readonly string[] }
-  | { kind: "store"; operation: "catalog" | "menu-read" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-published" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "image" | "image-upload" | "invite" | "site-visibility" | "duplicate"; sourceStoreId?: string; storeId: string; ingredientId?: string; sandboxActivation?: true; restaurantOnboarding?: "provision" | "publish"; agreementApproval?: import("@pizzaos/domain").AgreementApproval }
+  | { kind: "store"; operation: "catalog" | "menu-read" | "workspace" | "save" | "save-draft" | "remove-draft" | "publish" | "update-published" | "update-suggestions" | "ingredient-preview" | "ingredient-remove" | "access" | "image" | "image-upload" | "invite" | "site-visibility" | "cash-orders" | "duplicate"; sourceStoreId?: string; storeId: string; ingredientId?: string; sandboxActivation?: true; restaurantOnboarding?: "provision" | "publish"; agreementApproval?: import("@pizzaos/domain").AgreementApproval }
   | { kind: "pricing"; operation: "quote" | "preflight" | "cart-prices"; orderId?: string; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "checkout"; operation: "lookup" | "reserve"; orderId?: string; storeId: string; cart?: IndividualCart; groupId?: string }
   | { kind: "order"; operation: "read" | "authorize" | "notes" | "transition" | "reconcile" | "addition-quote" | "addition" | "refund"; orderId: string; additionId?: string; action?: string; dispatchRiderIds?: readonly string[]; providerIds?: readonly string[] }
@@ -111,6 +111,7 @@ export interface OrderingQueueContext {
   active?: boolean;
 }
 export interface RestaurantOrderAccess {
+  billingAllowedUntil?: number;
   published: boolean;
   open: boolean;
   stripeAccount: string | null;
@@ -125,7 +126,10 @@ export interface OrderingContext {
   readonly classificationCustomerLinked?: boolean;
   selection: OrderingSelection;
   simulatedCardStores?: ReadonlySet<string>;
+  paymentsDisabled?: boolean;
   ordersSuspended?: boolean;
+  cashOnly?: boolean;
+  cashActivationAllowed?: boolean;
   restaurantAccess?: Readonly<Record<string, RestaurantOrderAccess>>;
   loadedOrderIds: ReadonlySet<string>;
   loadedGroupIds: ReadonlySet<string>;

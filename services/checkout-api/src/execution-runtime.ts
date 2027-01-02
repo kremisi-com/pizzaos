@@ -51,8 +51,9 @@ export async function createExecutionRuntime(env: Record<string,string | undefin
     if (config.releaseTarget === "production") await assertCommercialStorage(pool, env);
     const admission = createWorkflowAdmission();
     const demoStores = await commercialDemoStores(env, pool);
-    const storage = createOrderingRuntimeRepository(pool, admission, config.superadminEmails, env.ANALYTICS_WAREHOUSE_CAPTURE === "true", demoStores);
-    const repository = config.paymentsDisabled ? withoutPayments(storage) : storage;
+    const storage = createOrderingRuntimeRepository(pool, admission, config.superadminEmails, env.ANALYTICS_WAREHOUSE_CAPTURE === "true", demoStores,
+      config.releaseTarget === "production" && !config.paymentsDisabled);
+    const repository = config.paymentsDisabled ? withoutPayments(storage, config.releaseTarget === "production") : storage;
     if (!repository.read) throw new Error("Letture canoniche non configurate.");
     await repository.read(() => true, { kind: "identity", operation: "session" });
     const sandboxEnabled = config.environment === "test" && env.PIZZAOS_MCP_ENABLED === "true"

@@ -1,11 +1,23 @@
 # Ordinazione cliente e pagamento
 
-Nel profilo pubblico iniziale PIZZAOS_PAYMENTS_DISABLED=true impedisce
-nuovi ordini al banco, singoli e di gruppo, incassi anche in contanti e
-attivazioni delle offerte. Il catalogo mostra le sedi chiuse agli ordini.
-Le preferenze precedenti sopravvivono ai salvataggi indipendenti. Una nuova
-attivazione respinta non salva parzialmente le impostazioni. Nessun client
-Stripe viene configurato. La raccolta contatti della landing resta disponibile.
+Nel profilo pubblico con PIZZAOS_PAYMENTS_DISABLED=true Stripe resta disattivato.
+Il SuperAdmin può [autorizzare la singola sede](restaurant-onboarding.md#ordini-in-contanti-in-produzione)
+agli ordini in contanti. Senza autorizzazione il catalogo resta chiuso, anche
+se la sede aveva già attiva l'accettazione. Con autorizzazione, indirizzo,
+menu, visibilità, canone, preferenza operativa e regole cliente restano vincolanti.
+Si possono attivare offerte e inviare ordini individuali, di gruppo e al banco.
+Una carta rifiutata non congela il gruppo. Sono esclusi anticipi online, incasso
+esterno e abbonamenti. Dopo la revoca si possono completare o annullare gli
+ordini accettati, senza richiedere un pagamento elettronico. Una conferma
+ripetuta con la stessa chiave ritrova l'ordine già salvato.
+La raccolta contatti della landing resta disponibile.
+
+Anche con Stripe Live, in Produzione una sede senza Connect operativo ha
+bisogno del permesso per i contanti. Una sede con Connect pronto mantiene
+il proprio flusso. Il vincolo di incasso di una comanda manuale resta valido
+per cassa e rider anche dopo un cambio del conto. Il checkout in contanti
+omette l'avviso sul rimborso elettronico. Una quota carta già pagata resta
+rimborsabile sul conto originale se Connect diventa indisponibile.
 
 Sul client generale del pilota, sia storico sia su client.pilot.pizzaos.app,
 un account con più ruoli opera come cliente. La sessione omette i permessi

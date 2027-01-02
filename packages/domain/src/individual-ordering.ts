@@ -160,6 +160,8 @@ export interface IndividualStore {
   acceptsSatispay?: boolean;
   /** Omission preserves legacy platform checkout behavior. */
   acceptingCards?: boolean;
+  /** Operator projection only, never a store permission. */
+  cashOnly?: true;
   cashAllowed?: boolean;
   menu?: PublishedMenu;
   id: string; name: string; latitude: number; longitude: number; acceptingOrders: boolean;
@@ -300,7 +302,7 @@ export interface IndividualOrder {
   /** Server-owned provenance, retained across store payment configuration changes. */
   simulatedCard?: true;
   externalReturn?: { actorId: string; amountCents: number; expectedRevision: number; returnedAt: string };
-  operator?: { actorId: string; channel: OperatorOrderInput["channel"]; confirmOverride?: true };
+  operator?: { actorId: string; channel: OperatorOrderInput["channel"]; cashOnly?: true; confirmOverride?: true };
   /** Confirmed operational window after a reschedule. Original quote stays immutable. */
   fulfillmentWindow?: IndividualFulfillmentWindow;
   operationalWorkManaged?: boolean;

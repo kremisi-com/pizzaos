@@ -283,6 +283,7 @@ export function createGroupOrderingService(options: { requireCoordinateTime?: bo
     return { previous, save(paymentIds: string[]) { requests[key] = { fingerprint, paymentIds }; } };
   }
   function requestRefund(group: RecordGroup, state: GroupState, payment: Charge, cashReturned: boolean, retainParticipant = false) {
+    if (state.__context?.paymentsDisabled && payment.method !== "cash") fail("service_unavailable", 503, "Pagamenti non disponibili.");
     if (["refunded", "refund_pending"].includes(payment.status)) return;
     if (!["paid", "refund_failed"].includes(payment.status)) fail("checkout_pending", 409, "Attendi la conferma del pagamento.");
     if (payment.method === "cash" ? !cashReturned : !payment.simulatedCard && !payment.providerId) invalid();
@@ -675,7 +676,7 @@ export function createGroupOrderingService(options: { requireCoordinateTime?: bo
         if (group.payments!.some(payment => ["processing", "requires_action"].includes(payment.status))) fail("checkout_pending", 409, "Attendi la conferma delle quote.");
         if (!group.confirmed || group.confirmed.revision !== group.revision || group.confirmed.fingerprint !== input.fingerprint || group.confirmed.fulfillmentHash !== hash(input.fulfillment)) fail("price_changed", 409, "Verifica nuovamente il totale.");
         if (unpaidLines(group).length && (!group.priceWindow || now().getTime() >= group.priceWindow.expiresAt)) pricesChanged();
-        requireRestaurantOrderAccess(state, group.storeId);
+        requireRestaurantOrderAccess(state, group.storeId, state.__context?.cashOnly ? input.method : undefined);
         group.frozen = { input: structuredClone(input), cart: cart(group, input.fulfillment), actor: structuredClone(access.actor), pricing: pricing(group) };
         return selectAttempt(group);
       }, groupSelection(access, groupId, "checkout"));

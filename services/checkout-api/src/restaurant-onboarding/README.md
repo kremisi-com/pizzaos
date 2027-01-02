@@ -111,6 +111,18 @@ pilota conserva il registro. Dopo risposta incerta usare status con lo stesso
 UUID prima di riprovare. Riferimenti nel [contratto](../../../../.agents/design/2026-12-19-demo-conversion/design.md)
 e nelle [prove PostgreSQL](demo-transfer-adapter.postgres.test.ts).
 
+## Apertura in contanti
+
+PATCH `/stores/:id/cash-orders` è riservato al SuperAdmin della Produzione pubblica
+quando Stripe è disattivato o la sede è senza Connect operativo. Il controllo
+di Connect avviene anche sotto lock. Input obbligatorio con enabled booleano ed expectedRevision del
+campo cashOrders nel dettaglio o nell'elenco della piattaforma. Nessun campo
+aggiuntivo o nullo. La risposta restituisce enabled e revision. Il permesso
+è privato della sede. La prima abilitazione e la revoca aggiornano anche
+acceptingOrders nella stessa transazione. Una ripetizione a parità di stato
+e revisione preserva la pausa del gestore. Rileggere dopo conflitto o errore
+incerto. [Contratto](../../../../.agents/design/2027-01-02-cash-superadmin/design.md).
+
 ## Configurazione sandbox
 
 1. Applicare la migrazione PostgreSQL della release prima di avviare API e worker. Con `PIZZAOS_ENVIRONMENT=test`, impostare `PIZZAOS_ONBOARDING_ORIGIN` sull'origine HTTPS esatta già ammessa da `PIZZAOS_ALLOWED_ORIGINS`. L'app admin usa la stessa origine.

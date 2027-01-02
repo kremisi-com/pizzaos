@@ -36,6 +36,50 @@ async function setup() {
 }
 
 describe("promozioni attivabili: amministrazione e precondizioni", () => {
+  it("ammette offerte per una sede autorizzata ai contanti solo con accesso commerciale valido", async () => {
+    const f = await setup();
+    const offer = await f.published();
+    const menu = f.service.menu!;
+    const initial = await menu.workspace(operator, "store-a");
+    const visible = { ...initial.published, id: "visible" };
+    const first = await menu.saveDraft(operator, "store-a", initial.revision, visible);
+    await menu.publish(operator, "store-a", first.revision, visible.id);
+    let open = true;
+    const repository = withoutPayments({
+      async transact(work, selection) {
+        return f.options.repository.transact(state => {
+          state.stores["store-a"].orderingSubdomain = "forno";
+          state.stores["store-a"].address = "Via Roma 1";
+          state.stores["store-a"].cashAuthorization = { storeId: "store-a", enabled: true, revision: "1" };
+          Object.defineProperty(state, "__context", { configurable: true, value: {
+            selection, loadedOrderIds: new Set(), loadedGroupIds: new Set(), createdOrderIds: new Set(), createdGroupIds: new Set(),
+            restaurantAccess: { "store-a": { published: true, open, billingAllowedUntil: Date.now() + 60000 } },
+            availability: { storeId: "store-a", ingredientIds: new Set(), slotIds: new Set(),
+              reservedIngredients: {}, ownReservations: {}, slotOccupancy: {}, occupiedSlots: [] }
+          } });
+          return work(state, state.__context);
+        });
+      }
+    }, true);
+    const offers = createStorePromotionsService({ ...f.options, repository });
+    let view = await offers.context("store-a", offer.id);
+    expect(view.catalog.acceptingOrders).toBe(true);
+    const activate = (requestId: string) => offers.activate({ actor: customer }, "store-a", offer.id, {
+      requestId, line, expectedRevision: view.promotion.revision, expectedCatalogRevision: view.catalogRevision
+    });
+    await activate("cash");
+    open = false;
+    await expect(activate("expired")).rejects.toMatchObject({ code: "slot_unavailable" });
+    open = true;
+    const workspace = await menu.workspace(operator, "store-a");
+    const draft = { ...workspace.published, id: "hidden", sections: workspace.published.sections.map(section => ({ ...section, hidden: true })) };
+    const saved = await menu.saveDraft(operator, "store-a", workspace.revision, draft);
+    await menu.publish(operator, "store-a", saved.revision, draft.id);
+    view = await offers.context("store-a", offer.id);
+    expect(view.catalog.acceptingOrders).toBe(false);
+    await expect(activate("hidden")).rejects.toMatchObject({ code: "slot_unavailable" });
+  });
+
   it("nega le nuove attivazioni a incassi sospesi e conserva la ricevuta originale", async () => {
     const f = await setup();
     const offer = await f.published();
