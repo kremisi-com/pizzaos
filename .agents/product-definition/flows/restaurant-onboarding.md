@@ -35,6 +35,15 @@ Un errore o una destinazione sconosciuta non identifica l'ambiente.
 Il filtro commerciale delle pizzerie è indipendente. Nessuna selezione
 trasferisce sessioni, sedi o dati. [Ingressi T024](../architecture/pilot-deployment.md#ingressi-permanenti-del-pilota-tecnico).
 
+Da Sandbox, Pilot apre nella stessa scheda la dashboard
+`https://admin.pizzaos.app/piattaforma`, senza parametri, frammento,
+referrer o invito. La sessione Sandbox resta sul suo dominio. Il Pilot verifica
+la propria sessione e i permessi, richiedendo l'accesso se necessario.
+Da Pilot resta disponibile l'ingresso in Sandbox tramite invito personale
+quando abilitato. Produzione resta inattiva nel selettore.
+Prove del [selettore](../../../apps/admin/src/test/sandbox-link.test.tsx) e del
+[ritorno nel browser con sessioni simulate](../../../tests/e2e/individual-ordering.spec.ts).
+
 F20 e F26. Il servizio Checkout API gestisce registrazioni, canoni, Stripe Connect e abilitazione agli ordini. L'admin gestisce il percorso del titolare, il lavoro sulla singola sede e la dashboard della piattaforma.
 
 Il percorso [proposte private](restaurant-proposals.md) copre gli inviti prima e dopo la registrazione. Le condizioni della prova pubblica descritte sotto valgono per la registrazione autonoma.
