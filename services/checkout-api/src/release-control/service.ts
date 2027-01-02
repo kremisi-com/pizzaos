@@ -20,6 +20,7 @@ import { getRequest, list, locked, save, update } from "./storage";
 type Options = {
   pool: Pool;
   pilot: string;
+  publicProduction?: boolean;
   actions: ReturnType<typeof github>;
   keys: Record<ManagedTarget | "monitor", string | undefined>;
   probe: (target: ManagedTarget) => Promise<Omit<ReleaseHealth, "sha"> & { release: string }>;
@@ -36,7 +37,7 @@ function latestSha(entries: ReleaseEntry[], obs: Observation | undefined, target
   return obs?.deployments[target].api?.sha;
 }
 
-export function releases({ pool, pilot, actions, keys, probe }: Options) {
+export function releases({ pool, pilot, actions, keys, probe, publicProduction = false }: Options) {
   const credentials = Object.values(keys);
   const ready = credentials.every((k) => k && k.length >= 40) && new Set(credentials).size === 3;
   async function health(target: ManagedTarget): Promise<ReleaseHealth> {
@@ -234,7 +235,7 @@ export function releases({ pool, pilot, actions, keys, probe }: Options) {
         const { deployments, outcome } = parse(result, body);
         if (
           outcome === "success" &&
-          (Object.keys(deployments).length !== (input.target === "sandbox" ? 4 : 1) ||
+          (Object.keys(deployments).length !== (input.target === "sandbox" || publicProduction ? 4 : 1) ||
             e.probedSha !== expected ||
             !deployments.api ||
             new Set(Object.values(deployments).map((d) => d.id)).size !== Object.keys(deployments).length ||

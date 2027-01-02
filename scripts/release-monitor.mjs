@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url";
-import { projectsFor, repository, requireValid, snapshot } from "./release-control.mjs";
-import { checkApi, checkProductionAlias, checkWeb, readProvider } from "./release-provider.mjs";
+import { projectsFor, publicProduction, repository, requireValid, snapshot } from "./release-control.mjs";
+import { checkApi, checkPublic, checkProductionAlias, checkWeb, readProvider } from "./release-provider.mjs";
 
 const pilot = {
   "api.pilot.pizzaos.app": null,
@@ -43,7 +43,7 @@ async function checkPilot(host, title, request) {
     html.includes("<title>" + title) && !html.includes('id="__next_error__"'));
 }
 
-export async function observe(ports, read, request = fetch, now = Date.now(), productionBypass) {
+export async function observe(ports, read, request = fetch, now = Date.now(), productionBypass, live = false) {
   const warnings = [];
   const deployments = {};
   async function check(message, action) {
@@ -55,16 +55,18 @@ export async function observe(ports, read, request = fetch, now = Date.now(), pr
     ...Object.entries(pilot).map(([host, title]) =>
       check("Pilot · Verifica online non riuscita per " + host, () => checkPilot(host, title, request))),
     ...["sandbox", "production"].map(async target => {
-      const projects = projectsFor(target);
+      const publicMode = live && target === "production";
+      const projects = projectsFor(target, publicMode);
       const label = target === "sandbox" ? "Sandbox" : "Produzione";
-      const observed = await snapshot({ target }, ports);
+      const observed = await snapshot({ target, publicMode }, ports);
       deployments[target] = observed;
       if (new Set(Object.values(observed).map(item => item.sha)).size > 1)
         warnings.push(label + " · I componenti attivi riportano revisioni diverse.");
       for (const p of projects) if (!observed[p.name])
         warnings.push(label + " · Progetto, deployment o domini da verificare per " + p.name + ".");
-      await Promise.all(projects.flatMap(p => p.hosts.map(host =>
-        check(label + " · Verifica online non riuscita per " + host, () => target === "production"
+      await Promise.all(projects.flatMap(p => p.hosts.filter(host => !host.startsWith("*.")).map(host =>
+        check(label + " · Verifica online non riuscita per " + host, () => publicMode
+          ? checkPublic(p.name, host, observed[p.name]?.sha, request) : target === "production"
           ? checkProductionAlias(ports, productionBypass, request) : p.name === "api"
           ? checkApi(target, host, "", request) : checkWeb(p, host, request)))));
     })
@@ -83,7 +85,7 @@ export async function monitor(env, request = fetch) {
     requireValid(response.ok);
     return response.json();
   };
-  const report = await observe(readProvider(env, request), read, request, Date.now(), env.VERCEL_BYPASS_PRODUCTION_API);
+  const report = await observe(readProvider(env, request), read, request, Date.now(), env.VERCEL_BYPASS_PRODUCTION_API, publicProduction(env));
   const response = await request("https://api.pilot.pizzaos.app/v1/internal/releases/monitor", {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(60000),
     headers: { authorization: "Bearer " + env.PIZZAOS_RELEASE_MONITOR_AUTH, "content-type": "application/json" },

@@ -10,7 +10,7 @@ function read(path) { return JSON.parse(exec("gh", "api", "repos/" + repo + "/" 
 export async function checkTargets(targets, request = fetch) {
   for (const target of targets) {
     const path = target.id ? "execution" : "sentry";
-    const response = await request("https://api.pizzaos.app/v1/pilot/" + path + "/check", {
+    const response = await request("https://api.pilot.pizzaos.app/v1/pilot/" + path + "/check", {
       method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
       headers: { "content-type": "application/json" }, body: JSON.stringify(target)
     });

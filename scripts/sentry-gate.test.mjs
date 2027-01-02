@@ -25,7 +25,7 @@ test("incarichi del pilota vincolati a ID, PR e SHA anche nei rilasci cumulativi
     command => command === "merge-base" ? base : fix));
   assert.deepEqual(releaseTargets(fix, api, command => command === "merge-base" ? base : fix), expected);
   await checkTargets(expected, async (url, init) => {
-    assert.equal(url, "https://api.pizzaos.app/v1/pilot/execution/check");
+    assert.equal(url, "https://api.pilot.pizzaos.app/v1/pilot/execution/check");
     assert.deepEqual(JSON.parse(init.body), expected[0]);
     return { status: 204 };
   });

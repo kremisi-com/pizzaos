@@ -17,6 +17,20 @@ export function requireValid(condition) {
 const validSha = value => typeof value === "string" && /^[a-f0-9]{40}$/.test(value);
 const validId = value => typeof value === "string" && /^dpl_[A-Za-z0-9]+$/.test(value);
 
+const publicHosts = {
+  api: ["api.pizzaos.app"],
+  admin: ["admin.pizzaos.app", "rider.pizzaos.app"],
+  client: ["client.pizzaos.app", "*.pizzaos.app"],
+  landing: ["www.pizzaos.app"]
+};
+
+export function publicProduction(env) {
+  const mode = env.PIZZAOS_PRODUCTION_MODE;
+  requireValid((!mode && env.PIZZAOS_PILOT_ALIASES !== "dedicated") ||
+    (mode === "public" && env.PIZZAOS_PILOT_ALIASES === "dedicated"));
+  return mode === "public";
+}
+
 export function releaseRequest(env) {
   requireValid(env.GITHUB_REPOSITORY === repository && env.GITHUB_REF === "refs/heads/main" &&
     env.GITHUB_EVENT_NAME === "workflow_dispatch" && env.GITHUB_RUN_ATTEMPT === "1" &&
@@ -25,6 +39,7 @@ export function releaseRequest(env) {
     validSha(env.EXPECTED_SHA) && /^[1-9]\d{0,17}$/.test(env.SOURCE_RUN) &&
     /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(env.REQUEST_ID));
   return {
+    ...(env.TARGET === "production" && publicProduction(env) && { publicMode: true }),
     requestId: env.REQUEST_ID, target: env.TARGET, operation: env.OPERATION, sourceRun: env.SOURCE_RUN,
     expectedSha: env.EXPECTED_SHA, runId: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT
   };
@@ -52,18 +67,21 @@ export function verifyBinding(command, binding, role) {
   return profile;
 }
 
-export function projectsFor(target) {
+export function projectsFor(target, publicMode = false) {
+  requireValid(!publicMode || target === "production");
   requireValid(["production", "sandbox"].includes(target));
-  const names = target === "sandbox" ? Object.keys(components) : ["api"];
+  const names = target === "sandbox" || publicMode ? Object.keys(components) : ["api"];
   return names.map(name => ({
     name, id: destinations[target][name], directory: components[name][0],
-    hosts: target === "sandbox" ? components[name].slice(1) : ["pizzaos-production-api.vercel.app"]
+    ...(publicMode && { publicMode: true }),
+    hosts: publicMode ? publicHosts[name].slice() : target === "sandbox" ? components[name].slice(1) : ["pizzaos-production-api.vercel.app"]
   }));
 }
 
 export function deployment(project, raw, expectedId) {
   requireValid(validId(raw.id) && raw.id === expectedId && raw.projectId === project.id &&
     (raw.teamId ?? raw.ownerId) === pilotTeam && raw.target === "production" && raw.readyState === "READY" &&
+    (!project.publicMode || raw.meta?.pizzaosProfile === "public") &&
     validSha(raw.meta?.githubCommitSha) && /^[a-z0-9-]+\.vercel\.app$/.test(raw.url) &&
     (raw.crons == null || (Array.isArray(raw.crons) && raw.crons.length === 0)));
   return { id: raw.id, sha: raw.meta.githubCommitSha };
@@ -87,15 +105,15 @@ export async function active(project, ports) {
 
 // Unknown or partially switched components must not be presented as confirmed.
 export async function snapshot(command, ports) {
-  const rows = await Promise.all(projectsFor(command.target).map(async project => {
+  const rows = await Promise.all(projectsFor(command.target, command.publicMode).map(async project => {
     try { return [project.name, await active(project, ports)]; }
     catch { return null; }
   }));
   return Object.fromEntries(rows.filter(Boolean));
 }
 
-function validateSet(target, set, sha) {
-  const projects = projectsFor(target);
+function validateSet(command, set, sha) {
+  const projects = projectsFor(command.target, command.publicMode);
   requireValid(validSha(sha) && Object.keys(set).length === projects.length &&
     projects.every(({ name }) => validId(set[name]?.id) && set[name].sha === sha) &&
     new Set(Object.values(set).map(d => d.id)).size === projects.length);
@@ -107,22 +125,22 @@ async function confirm(command, expected, ports) {
 
 export async function prepare(command, source, ports) {
   const before = await snapshot(command, ports);
-  validateSet(command.target, before, command.expectedSha);
+  validateSet(command, before, command.expectedSha);
   await ports.record("prima", before);
   if (command.operation === "verify") {
     requireValid(command.expectedSha === source.sha);
     return { before, after: before };
   }
   const after = {};
-  for (const project of projectsFor(command.target)) {
+  for (const project of projectsFor(command.target, command.publicMode)) {
     const id = await ports.stage(project, source.sha);
     const raw = await ports.inspect(id);
     after[project.name] = deployment(project, raw, id);
     requireValid(raw.meta.pizzaosRelease === command.requestId &&
       after[project.name].sha === source.sha && id !== before[project.name].id);
-    if (project.name === "api") await ports.checkApi(raw.url, true);
+    if (project.name === "api") await ports.checkApi(raw.url, source.sha);
   }
-  validateSet(command.target, after, source.sha);
+  validateSet(command, after, source.sha);
   await confirm(command, before, ports);
   await ports.record("preparata", after);
   return { before, after };
@@ -142,9 +160,9 @@ async function promote(command, project, desired, expected, ports) {
 }
 
 export async function activate(command, source, { before, after }, ports) {
-  validateSet(command.target, before, command.expectedSha);
-  validateSet(command.target, after, source.sha);
-  const projects = projectsFor(command.target);
+  validateSet(command, before, command.expectedSha);
+  validateSet(command, after, source.sha);
+  const projects = projectsFor(command.target, command.publicMode);
   const changed = [];
   let expected = before;
   let uncertain = false;
@@ -166,7 +184,7 @@ export async function activate(command, source, { before, after }, ports) {
         changed.push(project);
       }
     }
-    await ports.checkOnline(projects);
+    await ports.checkOnline(projects, source.sha);
     await ports.probe();
     await confirm(command, after, ports);
     return "success";
@@ -179,7 +197,7 @@ export async function activate(command, source, { before, after }, ports) {
       for (const project of changed.reverse()) {
         expected = await promote(command, project, before[project.name], expected, ports);
       }
-      await ports.checkOnline(projects);
+      await ports.checkOnline(projects, command.expectedSha);
       await confirm(command, before, ports);
       return "recovered";
     } catch { return "uncertain"; }
