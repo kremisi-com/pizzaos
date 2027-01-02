@@ -220,6 +220,7 @@ describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
     const assignment = { experiment: "hero", variant: "A" };
     const attribution = {
       revision: 0,
+      cta: "pricing", medium: "referral",
       assignments: [assignment, assignment, { ...assignment, variant: "D" }],
     };
     const payload = {
@@ -239,6 +240,11 @@ describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
       expect((await send()).statusCode).toBe(200);
       expect(mail).toHaveBeenCalledTimes(2);
       expect(mail.mock.calls[0][1]?.body?.toString()).toContain("emailOrPhone=test%40example.org");
+      for (const [, init] of mail.mock.calls) {
+        expect(new URLSearchParams(init?.body?.toString()).get("message")).toBe(
+          "Tipo di richiesta — Lista d’attesa Complete\nProvenienza — Sezione prezzi\nMezzo — referral",
+        );
+      }
     } finally { mail.mockRestore(); }
     const event = { requestId: "view", kind: "view", attribution };
     for (let i = 0; i < 2; i++) expect((await post(event, "/v1/site/events")).statusCode).toBe(200);
@@ -265,6 +271,19 @@ describe.skipIf(!connectionString)("CMS PostgreSQL", () => {
     expect((await post(edit)).statusCode).toBe(200);
     expect((await post({ ...edit, notes: "Altro" })).statusCode).toBe(409);
     expect(JSON.stringify(await live())).not.toContain("test@example.org");
+  });
+  it("non comunica una provenienza scartata al salvataggio", async () => {
+    const mail = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ success: true }));
+    try {
+      const request = {
+        requestId: randomUUID(), kind: "contact", name: "", contact: "test@example.org", message: "",
+        attribution: { revision: 999999, assignments: [], cta: "contact", source: "sito" },
+      };
+      expect((await post(request, "/v1/site/leads")).statusCode).toBe(200);
+      expect(mail).toHaveBeenCalledTimes(1);
+      expect(new URLSearchParams(mail.mock.calls[0][1]?.body?.toString()).get("message"))
+        .toBe("Tipo di richiesta — Contatti");
+    } finally { mail.mockRestore(); }
   });
   it("strips unpublished sections, their FAQ and their experiments from the public response", async () => {
     const expected = (await state()).draft;

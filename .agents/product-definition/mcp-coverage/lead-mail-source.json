@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "F21 · Provenienza nelle notifiche dei contatti",
+      "reason": "La notifica è automatica dopo il salvataggio. I contatti e la loro attribuzione restano consultabili nel pannello super admin senza esporre dati personali o azioni di invio via MCP.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/site-cms/acquisition.ts",
+          "digest": "f3e47254c6076a5425d891fe3d8d6cdde384b705607a44819f3adf29f506e807"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/index.ts",
+          "digest": "36dbd2632c87608755b2a3a328d0246cb5e7f016f3e5d6b6a7489b858480fb1d"
+        },
+        {
+          "path": "services/checkout-api/src/site-cms/notify-lead.ts",
+          "digest": "bd79166a895c728133d5828a8a451cdef91cb7753113079ab6b5963a21419ecb"
+        }
+      ]
+    }
+  ]
+}
