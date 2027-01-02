@@ -205,7 +205,8 @@ Vercel, database, ruolo, TLS, revisione PIZZAOS_RELEASE_SHA e collegamenti firma
 a Pilot e Sandbox del ricevitore. Il profilo pubblico controlla ruolo, database e
 stato dello storage prima di accettare richieste anche quando non esistono sedi.
 La lettura iniziale non installa dati di prova. Restano necessari i parametri
-ordinari di autenticazione, SMTP e Stripe live. Il segreto webhook di Connect
+ordinari di autenticazione e SMTP. Stripe live è obbligatorio salvo nel profilo
+esplicitamente privo di incassi descritto sotto. Il segreto webhook di Connect
 deve essere diverso da quello della piattaforma. Nessun cron pubblico automatico.
 Le funzioni Workflow restano disponibili per le operazioni applicative.
 
@@ -218,9 +219,17 @@ Nessun invio implicito dei contatti all'endpoint del Pilota. Non impostare
 variabili demo, Sandbox, alias Pilot, MCP attivo o ANALYTICS_WAREHOUSE_*.
 
 Il controllo GET /health restituisce in Produzione pubblica status ok,
-target production, mode public e sha senza cache. Verificare anche la risposta
+target production, mode public, sha e paymentsDisabled senza cache. Verificare anche la risposta
 403 JSON a GET /v1/pilot/session senza autorizzazione proxy. In caso di errore
 ripristinare insieme configurazione e artefatto precedenti prima di spostare i domini.
+
+Per pubblicare senza incassi impostare PIZZAOS_PAYMENTS_DISABLED=true solo
+nel profilo pubblico. Omettere tutte le variabili Stripe, anche Connect,
+prezzo e chiavi pubblicabili. La loro presenza impedisce l'avvio. Verificare
+paymentsDisabled=true su /health. La policy del pannello non può riattivare
+i pagamenti. Ordini, contanti, checkout, incassi e webhook restano bloccati
+anche con una sede configurata. Per l'attivazione occorre un nuovo rilascio
+con credenziali operative dedicate e senza il flag.
 
 Per Pilot dopo il passaggio, PIZZAOS_PILOT_ALIASES=dedicated richiede solo
 https://admin.pilot.pizzaos.app, https://rider.pilot.pizzaos.app e

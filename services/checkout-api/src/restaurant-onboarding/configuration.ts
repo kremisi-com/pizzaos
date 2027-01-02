@@ -17,7 +17,7 @@ export function restaurantStripeConfiguration(env: Record<string, string | undef
   const connectClientId = env.PIZZAOS_STRIPE_CONNECT_CLIENT_ID?.trim();
   const connectWebhookSecret = env.PIZZAOS_STRIPE_CONNECT_WEBHOOK_SECRET?.trim();
   if (adminOrigin && !allowedOrigins.has(adminOrigin)) throw new Error("Origine onboarding non consentita.");
-  if (!priceId && !connectClientId && !connectWebhookSecret) return { adminOrigin, stripeConfiguration: undefined };
+  if (runtime.paymentsDisabled || (!priceId && !connectClientId && !connectWebhookSecret)) return { adminOrigin, stripeConfiguration: undefined };
   if (!adminOrigin || !priceId?.startsWith("price_") || !connectClientId?.startsWith("ca_") || !connectWebhookSecret?.startsWith("whsec_")) {
     throw new Error("Configurazione Stripe onboarding incompleta.");
   }

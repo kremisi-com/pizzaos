@@ -16,8 +16,9 @@ export interface RuntimeConfiguration {
   googleClientSecret: string;
   smtpUrl: string;
   emailFrom: string;
-  stripeSecretKey: string;
-  stripeWebhookSecret: string;
+  paymentsDisabled?: boolean;
+  stripeSecretKey?: string;
+  stripeWebhookSecret?: string;
   environment: "test" | "production";
   reservationMs: number;
   demoPassword?: string;
@@ -77,9 +78,9 @@ export function readRuntimeConfiguration(env: Record<string, string | undefined>
   if (superadminEmails.some(email => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email === "poc@pizzaos.app")) throw new Error("PIZZAOS_SUPERADMIN_EMAILS non valida.");
   const environment = env.PIZZAOS_ENVIRONMENT?.trim() ?? "production";
   if (environment !== "test" && environment !== "production") throw new Error("PIZZAOS_ENVIRONMENT non valido.");
-  const stripeSecretKey = required("STRIPE_SECRET_KEY");
-  if (environment === "test" && !stripeSecretKey.startsWith("sk_test_")) throw new Error("STRIPE_SECRET_KEY deve essere una chiave test.");
-  if (environment === "production" && !stripeSecretKey.startsWith("sk_live_")) throw new Error("STRIPE_SECRET_KEY deve essere una chiave operativa.");
+  const stripeSecretKey = production?.paymentsDisabled ? undefined : required("STRIPE_SECRET_KEY");
+  if (environment === "test" && !stripeSecretKey?.startsWith("sk_test_")) throw new Error("STRIPE_SECRET_KEY deve essere una chiave test.");
+  if (environment === "production" && !production?.paymentsDisabled && !stripeSecretKey?.startsWith("sk_live_")) throw new Error("STRIPE_SECRET_KEY deve essere una chiave operativa.");
   const reservationMs = Number(env.PAYMENT_RESERVATION_MINUTES ?? 10) * 60_000;
   if (!Number.isFinite(reservationMs) || reservationMs <= 0) throw new Error("PAYMENT_RESERVATION_MINUTES non valido.");
   const geoapifyApiKey = env.GEOAPIFY_API_KEY?.trim();
@@ -95,8 +96,8 @@ export function readRuntimeConfiguration(env: Record<string, string | undefined>
     ...production, ...(releaseTarget && { releaseTarget }),
     databaseUrl, authSecret, proxySecret, origins, orderingDomain, orderingAuthOrigin, superadminEmails, environment, reservationMs,
     googleClientId: required("AUTH_GOOGLE_ID"), googleClientSecret: required("AUTH_GOOGLE_SECRET"),
-    smtpUrl: required("SMTP_URL"), emailFrom: required("AUTH_EMAIL_FROM"), stripeSecretKey,
-    stripeWebhookSecret: required("STRIPE_WEBHOOK_SECRET"),
+    smtpUrl: required("SMTP_URL"), emailFrom: required("AUTH_EMAIL_FROM"),
+    ...(stripeSecretKey && { stripeSecretKey, stripeWebhookSecret: required("STRIPE_WEBHOOK_SECRET") }),
     ...(geoapifyApiKey ? { geoapifyApiKey } : {}),
     ...(env.GOOGLE_MAPS_API_KEY?.trim() ? { googleMapsApiKey: env.GOOGLE_MAPS_API_KEY.trim() } : {}),
     ...(realtime ? { realtime } : {}),

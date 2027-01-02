@@ -57,7 +57,7 @@ for (const target of ["sandbox", "production"] as const) {
   it(target + " binds isolated runtime to its own project, role, database and profile", () => {
     expect(copyRuntimeConfiguration(env).target).toBe(target);
     for (const change of [
-      { PIZZAOS_PRODUCTION_MODE: "public" }, { VERCEL_PROJECT_ID: "pilot" }, { VERCEL_ENV: "preview" }, { PIZZAOS_RELEASE_SHA: "" },
+      { PIZZAOS_PAYMENTS_DISABLED: "true" }, { PIZZAOS_PRODUCTION_MODE: "public" }, { VERCEL_PROJECT_ID: "pilot" }, { VERCEL_ENV: "preview" }, { PIZZAOS_RELEASE_SHA: "" },
       { PIZZAOS_SANDBOX_MODE: "demo" }, { PIZZAOS_SUPERADMIN_EMAILS: "" }, { STRIPE_SECRET_KEY: "test" },
       { DATABASE_URL: env.DATABASE_URL.replace(role, "owner") }, { DATABASE_URL: env.DATABASE_URL + "&host=other" },
       { DATABASE_URL: env.DATABASE_URL.replace(host, "localhost") }, { PIZZAOS_DATABASE_APPLICATION_ROLE: "other" },

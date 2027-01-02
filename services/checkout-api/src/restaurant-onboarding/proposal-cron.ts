@@ -17,6 +17,7 @@ export default async function proposalsCron(request: IncomingMessage, response: 
   const runtime = await createExecutionRuntime();
   try {
     const { config, pool, stripe, integrations, email } = runtime;
+    if (!stripe) { response.writeHead(503).end(); return; }
     const { adminOrigin, stripeConfiguration } = restaurantStripeConfiguration(process.env, config);
     const billing = createRestaurantBilling(pool, stripe, stripeConfiguration, integrations);
     await runProposalSchedule({

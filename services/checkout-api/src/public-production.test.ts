@@ -4,6 +4,8 @@ import Fastify from "fastify";
 import { Pool } from "pg";
 import { describe, expect, it } from "vitest";
 import { readRuntimeConfiguration } from "./runtime-config";
+import { runtimeIntegrationDefinitions } from "./platform-integrations/configuration";
+import { withoutPayments } from "./payments-disabled";
 import { createOrderingAuth } from "./auth-runtime";
 import { restaurantStripeConfiguration } from "./restaurant-onboarding/configuration";
 
@@ -25,6 +27,50 @@ const env = {
 };
 
 describe("public production with no enabled restaurants", () => {
+  it("requires an explicit, isolated deployment to run without Stripe or payment channels", () => {
+    const locked = { ...env, PIZZAOS_PAYMENTS_DISABLED: "true", STRIPE_SECRET_KEY: undefined, STRIPE_WEBHOOK_SECRET: undefined };
+    const config = readRuntimeConfiguration(locked);
+    expect(config.paymentsDisabled).toBe(true);
+    expect(config.stripeSecretKey).toBeUndefined();
+    expect(config.stripeWebhookSecret).toBeUndefined();
+    expect(restaurantStripeConfiguration(locked, config)).toEqual({ adminOrigin: origins[1], stripeConfiguration: undefined });
+    const unexpected = { ...env, PIZZAOS_GROW_STRIPE_PRICE_ID: "price_fixture", PIZZAOS_STRIPE_PUBLISHABLE_KEY: "pk_live_fixture",
+      PIZZAOS_STRIPE_CONNECT_CLIENT_ID: "ca_fixture", PIZZAOS_STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_other" };
+    const policy = runtimeIntegrationDefinitions(unexpected, config).find(item => item.id === "stripe");
+    expect(policy?.defaults.mode).toBe("disabled");
+    expect(policy?.requirements).toContain("PIZZAOS_PAYMENTS_DISABLED");
+    expect(restaurantStripeConfiguration(unexpected, config).stripeConfiguration).toBeUndefined();
+    for (const change of [
+      { PIZZAOS_PAYMENTS_DISABLED: undefined }, { PIZZAOS_PAYMENTS_DISABLED: "1" }, { PIZZAOS_PAYMENTS_DISABLED: "false" },
+      { PIZZAOS_PRODUCTION_MODE: undefined }, { PIZZAOS_COPY_RECEIVER: "private" }, { AUTH_GOOGLE_SECRET: undefined }, { SMTP_URL: undefined },
+      { PIZZAOS_RELEASE_TARGET: "pilot", PIZZAOS_ENVIRONMENT: "test", VERCEL_PROJECT_ID: "pilot" },
+      { STRIPE_SECRET_KEY: "sk_live_fixture" }, { STRIPE_WEBHOOK_SECRET: "whsec_fixture" },
+      { NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_live_fixture" }, { PIZZAOS_STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_fixture" },
+      { PIZZAOS_GROW_STRIPE_PRICE_ID: "price_fixture" }, { PIZZAOS_STRIPE_CONNECT_CLIENT_ID: "ca_fixture" }
+    ]) expect(() => readRuntimeConfiguration({ ...locked, ...change }), Object.keys(change).join()).toThrow();
+  });
+
+  it("refuses economic writes before the transaction even for jobs and staff, keeping store administration", async () => {
+    let calls = 0;
+    const repository = withoutPayments({ async transact() { calls++; throw new Error("storage"); } });
+    for (const selection of [
+      { kind: "checkout", operation: "reserve", storeId: "s" },
+      { kind: "order", operation: "transition", action: "complete", orderId: "o" },
+      { kind: "order", operation: "addition", orderId: "o" },
+      { kind: "group-context", operation: "create", storeId: "s" },
+      { kind: "group", operation: "pay-share", groupId: "g" },
+      { kind: "group", operation: "checkout", groupId: "g" },
+      { kind: "customer-membership", operation: "purchase", storeId: "s" },
+      { kind: "operational-board", operation: "work", storeId: "s" },
+      { kind: "delivery", operation: "assign", storeId: "s" }
+    ] as const) {
+      await expect(repository.transact(() => true, selection)).rejects.toMatchObject({ statusCode: 503 });
+    }
+    expect(calls).toBe(0);
+    await expect(repository.transact(() => true, { kind: "store", operation: "save", storeId: "s" })).rejects.toThrow("storage");
+    expect(calls).toBe(1);
+  });
+
   it("binds the deployment before acquiring resources and never enables a demo", () => {
     const config = readRuntimeConfiguration(env);
     expect(config).toMatchObject({ releaseTarget: "production", environment: "production",

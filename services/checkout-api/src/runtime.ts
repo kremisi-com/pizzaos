@@ -85,7 +85,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       || !config.orderingDomain || !adminOrigin || !config.origins.includes(adminOrigin))) {
       throw new Error("Configurazione del server MCP PizzaOS non valida.");
     }
-    const onboardingStripe = stripeConfiguration ? new Stripe(config.stripeSecretKey, { timeout: 4000, maxNetworkRetries: 0 }) : stripe;
+    const onboardingStripe = stripe && stripeConfiguration && config.stripeSecretKey ? new Stripe(config.stripeSecretKey, { timeout: 4000, maxNetworkRetries: 0 }) : stripe;
     const environmentCopy = configureEnvironmentCopy(pool, config, env);
     if (config.releaseTarget === "production" && !environmentCopy) throw new Error("Collegamento commerciale non disponibile.");
     const onboarding = createRestaurantOnboarding({ pool, copyDestinations: environmentCopy?.destinations, proposalSecret: config.authSecret, adminOrigin, releaseTarget: config.releaseTarget, demoStores: context.demoStores, email: context.email, stripe: onboardingStripe, configuration: stripeConfiguration, orderingDomain: config.orderingDomain,
@@ -103,6 +103,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
     const customerContacts = createPostgresCustomerContacts(pool, { environment: config.environment, availableChannels: context.phoneVerificationChannels });
     const deliveryAddressAutocomplete = config.googleMapsApiKey ? createGoogleAddressAutocomplete(config.googleMapsApiKey) : undefined;
     const app = buildOrderingApp({ service, ...auth, publicReleaseSha: config.publicReleaseSha,
+      paymentsDisabled: config.paymentsDisabled === true && !stripe && !onboardingStripe && !stripeConfiguration,
       environmentCopy,
       releaseControl: configureReleases(pool,config.releaseTarget,environmentCopy?.probe,env),
       suggestQuantities: createQuantitySuggestions(pool, env.OPENAI_API_KEY),
@@ -112,7 +113,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
       orderingSites: config.orderingDomain ? { domain: config.orderingDomain, origins: config.origins, repository: operational.repository } : undefined,
       deliveryAddressAutocomplete,
       deliveryAddressLocation: config.googleMapsApiKey ? createGoogleDeliveryAddressLocation(config.googleMapsApiKey) : undefined,
-      ...createStripeWebhookHandlers({
+      ...stripe && config.stripeWebhookSecret && createStripeWebhookHandlers({
         stripe,
         live: config.environment === "production",
         secret: config.stripeWebhookSecret,
@@ -139,7 +140,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
         resource, issuer: identity.issuer, verify: identity.verify, service, images: storeImages, generation: context.imageGeneration,
         generationEnabled: Boolean(env.OPENAI_API_KEY?.trim()), offers: operational.offers, orderingDomain: config.orderingDomain,
         addressSearchEnabled: Boolean(config.geoapifyApiKey), analytics: warehouse ? analytics : undefined,
-        sandboxOrders: configureSandboxOrders(config, env, pool, stripe, operational.delivery),
+        sandboxOrders: stripe && configureSandboxOrders(config, env, pool, stripe, operational.delivery),
         buildRevision: env.PIZZAOS_RELEASE_SHA ?? env.VERCEL_GIT_COMMIT_SHA
       });
       if (assistedOrdering && customerIssuer) {
@@ -159,7 +160,7 @@ export async function createOrderingRuntime(env:Record<string,string | undefined
         (env.PIZZAOS_PILOT_ALIASES === "dedicated" ? "https://api.pilot.pizzaos.app" : env.VERCEL ? "https://api.pizzaos.app" : undefined) });
     registerPlatformIntegrationRoutes(app, { integrations: context.integrations, authenticate: auth.authenticate });
     registerPhoneVerificationRoutes(app, { verifications: context.verifications, authenticate: auth.authenticate });
-    registerRestaurantOnboardingRoutes(app, { authenticate: auth.authenticate, onboarding: onboarding.port, callback: onboarding.callback, adminOrigin,
+    registerRestaurantOnboardingRoutes(app, { authenticate: auth.authenticate, onboarding: onboarding.port, callback: stripe && onboarding.callback, adminOrigin,
       pilotAdminOrigin: pilotOrigin("admin", adminOrigin, config.releaseTarget) });
     registerOrderPushRoutes(app, { push: context.push, authenticate: auth.authenticate, sessionId: auth.sessionId });
     registerCustomerPrivacy(app, { pool, authenticate: auth.authenticate, superadmins: config.superadminEmails, admission: createWorkflowAdmission() });

@@ -4,6 +4,7 @@ import { commercialDatabase, productionProject } from "./commercial-binding";
 function invalid(): never { throw new Error("Rilascio commerciale non abilitato o incoerente."); }
 
 export function checkProductionProfile(env: NodeJS.ProcessEnv, target: ReleaseTarget | null) {
+  if (env.PIZZAOS_PAYMENTS_DISABLED !== undefined && (target !== "production" || env.PIZZAOS_PAYMENTS_DISABLED !== "true")) invalid();
   if (target !== "production") {
     if (env.PIZZAOS_PRODUCTION_MODE !== undefined || productionProject(env)) invalid();
     return;
@@ -19,8 +20,12 @@ export function checkProductionProfile(env: NodeJS.ProcessEnv, target: ReleaseTa
     || !env.PIZZAOS_COPY_PILOT_PRIVATE_ORIGIN || !env.PIZZAOS_COPY_SANDBOX_PRIVATE_ORIGIN) invalid();
   const siteProxySecret = env.PIZZAOS_SITE_PROXY_SECRET?.trim();
   if (!siteProxySecret || siteProxySecret.length < 32 ||
-    [env.AUTH_SECRET?.trim(), env.PIZZAOS_PROXY_SECRET?.trim()].includes(siteProxySecret)
-    || !env.STRIPE_WEBHOOK_SECRET?.trim().startsWith("whsec_")
+    [env.AUTH_SECRET?.trim(), env.PIZZAOS_PROXY_SECRET?.trim()].includes(siteProxySecret)) invalid();
+  if (env.PIZZAOS_PAYMENTS_DISABLED === "true") {
+    if (Object.keys(env).some(key => /(^|_)STRIPE(_|$)/.test(key) && env[key] !== undefined)) invalid();
+    return { siteProxySecret, publicReleaseSha: env.PIZZAOS_RELEASE_SHA, paymentsDisabled: true };
+  }
+  if (!env.STRIPE_WEBHOOK_SECRET?.trim().startsWith("whsec_")
     || env.PIZZAOS_STRIPE_PUBLISHABLE_KEY !== undefined && !env.PIZZAOS_STRIPE_PUBLISHABLE_KEY.startsWith("pk_live_")
     || env.PIZZAOS_STRIPE_CONNECT_WEBHOOK_SECRET?.trim() === env.STRIPE_WEBHOOK_SECRET.trim()) invalid();
   return { siteProxySecret, publicReleaseSha: env.PIZZAOS_RELEASE_SHA };

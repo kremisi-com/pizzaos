@@ -10,7 +10,7 @@ function invalid(): never { throw new Error("Ambiente di copia non verificato.")
 export function copyRuntimeConfiguration(env: NodeJS.ProcessEnv) {
   const target = env.PIZZAOS_RELEASE_TARGET;
   if (target !== "sandbox" && target !== "production") invalid();
-  if (env.PIZZAOS_PRODUCTION_MODE !== undefined
+  if (env.PIZZAOS_PAYMENTS_DISABLED !== undefined || env.PIZZAOS_PRODUCTION_MODE !== undefined
     || (target === "sandbox" ? env.PIZZAOS_SANDBOX_MODE !== "operational" || env.PIZZAOS_COPY_RECEIVER !== undefined
       : env.PIZZAOS_COPY_RECEIVER !== "private" || env.PIZZAOS_SANDBOX_MODE !== undefined)) invalid();
   const database = commercialDatabase(env, target);

@@ -32,3 +32,24 @@ Su errore sospendere il cambio degli host, ripristinare il rilascio precedente
 con la sua configurazione e verificare nuovamente /health. Non ripetere
 scritture o copiare dati. I controlli locali non certificano la pubblicazione.
 MCP resta disattivato in Produzione. Nessuna nuova operazione da esporre.
+
+## Estensione · Produzione senza incassi
+
+L'operatore può visitare e amministrare la piattaforma prima dell'attivazione
+di Stripe. Solo il profilo pubblico ammette PIZZAOS_PAYMENTS_DISABLED=true.
+Questa scelta esplicita vieta tutte le credenziali Stripe, comprese quelle
+Connect. Valori ambigui o chiavi presenti devono impedire l'avvio. Senza il
+flag valgono i requisiti ordinari di produzione. Non creare Stripe né fornire
+chiavi fittizie. Una policy modificata non deve riabilitare il trasporto.
+
+Il servizio Checkout API nega webhook, canoni e pagamenti elettronici prima
+di chiamare provider, ricevere bonifici o registrare effetti. Sulle scritture
+di ordini individuali, da banco e di gruppo, incassi in contanti e abbonamenti,
+la verifica precede la mutazione nella transazione di dominio. Non cambiano
+autorizzazioni su identità, configurazione delle sedi o CMS. Nessuna nuova
+scrittura o esenzione dalle verifiche di concorrenza. In caso di errore
+ripristinare lo stesso profilo chiuso, riconciliare il rilascio, non tentare
+pagamenti. Il passaggio a Stripe richiede un altro rilascio esplicito.
+Le prove devono includere contanti e carte, assenza di credenziali e callback,
+impossibilità di usare credenziali introdotte per errore, policy che tenta
+di attivare i pagamenti, e avvio Pilot e Sandbox invariato.
