@@ -1,6 +1,5 @@
 import { classifyReleaseTarget, pilotOrigins } from "@pizzaos/domain";
 import { createDemoSuccessLinks } from "../home/demo-links";
-import { sandbox } from "./sandbox";
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -43,10 +42,11 @@ export function landingDestinations(env: Environment, host?: string | null) {
     if (target !== "production" || env.PIZZAOS_PRODUCTION_MODE !== "public" || dedicated || env.PIZZAOS_COPY_RECEIVER ||
       env.PIZZAOS_SANDBOX_MODE || env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || env.PIZZAOS_SERVICE_URL !== "https://api.pizzaos.app" ||
       (host !== undefined && host?.toLowerCase() !== "www.pizzaos.app") ||
-      (env.LINK_ADMIN && env.LINK_ADMIN !== sandbox.admin) || (env.LINK_CLIENT && env.LINK_CLIENT !== sandbox.client)) {
+      (env.LINK_ADMIN && env.LINK_ADMIN !== pilotOrigins.admin.pilot + "/poc") ||
+      (env.LINK_CLIENT && env.LINK_CLIENT !== pilotOrigins.client.pilot + "/poc")) {
       throw new Error("Destinazioni landing non verificate.");
     }
-    return { client: sandbox.client, admin: sandbox.admin, cms: "https://admin.pizzaos.app",
+    return { client: pilotOrigins.client.pilot, admin: pilotOrigins.admin.pilot, cms: "https://admin.pizzaos.app",
       registration: "https://admin.pizzaos.app", api: env.PIZZAOS_SERVICE_URL };
   }
   if (dedicated) {

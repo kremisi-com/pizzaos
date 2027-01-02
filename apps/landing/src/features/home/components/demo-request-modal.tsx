@@ -213,7 +213,7 @@ export function DemoRequestModal({
       });
       const result = await readSubmitResponse(response);
 
-      if (!response.ok || !result.success || (standalone && !hasBothPasses(result.demoAccess, demoLinks))) {
+      if (!response.ok || !result.success || ((standalone || process.env.PIZZAOS_RELEASE_TARGET === "production") && !hasBothPasses(result.demoAccess, demoLinks))) {
         if (standalone && response.status === 409) leadRequest.reset();
         setUncertain(![400, 409, 413].includes(response.status));
         setSubmitError(getSubmitErrorMessage(result));
