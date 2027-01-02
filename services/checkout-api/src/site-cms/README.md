@@ -18,6 +18,8 @@ POST /v1/site/leads richiede proxy autorizzato e requestId stabile. Per contact 
 
 Configurare KREMISI_MAIL_ENDPOINT nel runtime API. In produzione Vercel il valore predefinito è https://api.kremisi.com/pizzaos-mail.php. In locale e anteprima senza endpoint non si inviano email. Timeout di due secondi per tentativo.
 
+La notifica usa il contenuto inserito da recordLead. Il messaggio distingue tipo di richiesta, nome pizzeria e provenienza sul sito. Traduce i pulsanti noti della landing e omette quelli sconosciuti. Sorgente, mezzo e campagna provengono dall’attribuzione salvata e compaiono solo se valorizzati. Restano indicazioni dichiarate dal browser. Il servizio di posta conserva la gestione di intestazione, mittente e destinatario.
+
 Il profilo Sandbox simulato espone esclusivamente saveSandboxLead.
 Accetta i sei campi del modulo demo, controlla il consenso e riusa la
 transazione idempotente senza attribuzione o invio. La chiave server

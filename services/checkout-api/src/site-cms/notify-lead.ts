@@ -7,13 +7,59 @@ const kinds = {
   waitlist: "Lista d’attesa Complete",
 };
 
+const origins = new Map([
+  ["nav-demo", "Pulsante demo del menu di navigazione"],
+  ["nav", "Menu di navigazione"],
+  ["hero", "Sezione iniziale"],
+  ["hero-demo", "Pulsante demo della sezione iniziale"],
+  ["ai", "Sezione intelligenza artificiale"],
+  ["before", "Sezione prima e dopo PizzaOS"],
+  ["capacity", "Sezione capacità produttiva"],
+  ["operations", "Sezione visualizzazione operativa"],
+  ["builder", "Sezione Pizza Builder"],
+  ["group", "Sezione ordini di gruppo"],
+  ["inventory", "Sezione magazzino"],
+  ["delivery", "Sezione consegne"],
+  ["marketing", "Sezione marketing"],
+  ["analytics", "Sezione statistiche"],
+  ["photos", "Sezione importazione menu e fotografie"],
+  ["fiscal", "Sezione gestione fiscale"],
+  ["savings", "Sezione risparmio"],
+  ["catalog", "Catalogo funzionalità"],
+  ["faq", "Domande frequenti"],
+  ["final", "Sezione finale"],
+  ["footer", "Pulsante demo a fondo pagina"],
+  ["contact", "Modulo contatti"],
+  ["personalized", "Dimostrazione personalizzata"],
+  ["pricing", "Sezione prezzi"],
+  ["chains", "Sezione catene"],
+  ["topic-asporto", "Pagina asporto"],
+  ["topic-ordini", "Pagina ordini"],
+  ["topic-forno", "Pagina forno"],
+  ["topic-online", "Pagina ordini online"],
+  ["topic-consegne", "Pagina consegne"],
+  ["topic-delivery", "Pagina delivery"],
+  ["topic-ai", "Pagina intelligenza artificiale"],
+  ["topic-marketing", "Pagina marketing"],
+]);
+
+function field(label: string, value?: string) {
+  const line = value?.trim().replace(/\s+/gu, " ");
+  return line && `${label} — ${line}`;
+}
+
 export async function notifyLead(
   lead: SiteLeadInput,
   endpoint: string,
 ): Promise<boolean> {
+  const { cta, source, medium, campaign } = lead.attribution ?? {};
   const message = [
-    kinds[lead.kind],
-    lead.store,
+    field("Tipo di richiesta", kinds[lead.kind]),
+    field("Nome pizzeria", lead.store),
+    field("Provenienza", cta && origins.get(cta)),
+    field("Sorgente", source),
+    field("Mezzo", medium),
+    field("Campagna", campaign),
     lead.phone,
     lead.stores && "Sedi " + lead.stores,
     lead.interests,

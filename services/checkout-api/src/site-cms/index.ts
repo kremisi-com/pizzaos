@@ -95,7 +95,7 @@ export function registerSiteRoutes(
   app.post("/v1/site/leads", { bodyLimit: 32768 }, async (request) => {
     const input = parse(lead, request.body);
     const inserted = await transaction(pool, (db) => recordLead(db, input));
-    if (inserted && options.mailEndpoint && !(await notifyLead(input, options.mailEndpoint))) {
+    if (inserted && options.mailEndpoint && !(await notifyLead(inserted, options.mailEndpoint))) {
       request.log.warn("Notifica email del contatto non confermata");
     }
     return { ok: true };
