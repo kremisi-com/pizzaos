@@ -44,7 +44,7 @@ it("keeps the shipped offer valid and blocks scripts, duplicate slots and Comple
 it("valida anche URL, immagini e correlazioni delle pagine nascoste", () => {
   const pages = structuredClone(initialSiteDraft.pages);
   const valid = () => content.safeParse({ ...initialSiteDraft, pages }).success;
-  for (const slug of ["api", "funzionalita", "confronta-piani", "../demo", "a?b", pages[1].slug]) {
+  for (const slug of ["api", "funzionalita", "confronta-piani", "privacy", "../demo", "a?b", pages[1].slug]) {
     pages[0].slug = slug;
     expect(valid()).toBe(false);
   }

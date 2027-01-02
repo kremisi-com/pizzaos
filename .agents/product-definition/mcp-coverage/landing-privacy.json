@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "decisions": [
+    {
+      "feature": "Privacy Policy",
+      "reason": "Il documento si consulta direttamente nella landing. Iubenda mantiene il testo e il collegamento al documento originale, senza nuove operazioni di gestione PizzaOS.",
+      "coverage": "panel",
+      "tools": [],
+      "changes": [
+        {
+          "path": "apps/landing/app/privacy/page.module.css",
+          "digest": "ae4a1baefc31a976c876bb1af6b8a3e1a9f09463311bf5dba618297f93fdc2f9"
+        },
+        {
+          "path": "apps/landing/app/privacy/page.tsx",
+          "digest": "5f1d9448645c25e512938a0e4f22266ce80a00b7638a1f6a29e3275e1f1bc27a"
+        },
+        {
+          "path": "apps/landing/app/privacy/privacy-document.tsx",
+          "digest": "639a8031ddc443158a65d0d9602c542e8016dafff25ef9d3c22b3311341c4bf8"
+        },
+        {
+          "path": "apps/landing/src/features/home/components/footer.tsx",
+          "digest": "5ba424157ba64a760c23edc7898e4525594b0c0def204239441b933aa169cf9f"
+        }
+      ]
+    },
+    {
+      "feature": "Indirizzo riservato della Privacy Policy",
+      "reason": "La stessa validazione del CMS impedisce di salvare una pagina tematica su privacy anche tramite i comandi editoriali esistenti.",
+      "coverage": "exposed",
+      "tools": [
+        "site_save"
+      ],
+      "changes": [
+        {
+          "path": "services/checkout-api/src/site-cms/validation.ts",
+          "digest": "5c26005c8d62c357b788492cd19062e0af275afd7200d93a5809bfedee0b4f46"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+.page {
+  display: grid;
+  min-height: 100svh;
+  align-content: center;
+  justify-items: center;
+  gap: 2rem;
+  padding: 2rem 1rem;
+  text-align: center;
+  background: var(--color-bg-soft);
+  color: var(--color-dark);
+}
+
+.page h1 {
+  font-size: clamp(2.4rem, 7vw, 4rem);
+  letter-spacing: -0.04em;
+}
+
+.page a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
