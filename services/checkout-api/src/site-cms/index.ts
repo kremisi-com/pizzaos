@@ -1,4 +1,4 @@
-import { notifyLead } from "./notify-lead";
+import { leadDelivery, notifyLead } from "./notify-lead";
 import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Pool, PoolClient } from "pg";
@@ -71,12 +71,14 @@ async function saveImage(pool: Pool, raw: unknown) {
   return id;
 }
 
+export { leadDelivery };
+
 export function registerSiteRoutes(
   app: FastifyInstance,
   options: {
     pool: Pool;
     superadminEmails: readonly string[];
-    mailEndpoint?: string;
+    mailEndpoint?: ReturnType<typeof leadDelivery>;
     mediaOrigin?: string;
     authenticate(request: FastifyRequest): Promise<IndividualActor | null>;
   },
