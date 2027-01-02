@@ -41,7 +41,7 @@ export function PlatformEnvironment({ target, operational, sandboxAvailable = fa
       {Object.entries(destinations).map(([id, { label, domain }]) => (
         <li key={id} aria-current={id === target ? "true" : undefined}>
           {target === "sandbox" && id === "pilot"
-            ? <a href={`${pilotOrigins.admin.original}/piattaforma`} rel="noreferrer">
+            ? <a href={`${pilotOrigins.admin.pilot}/piattaforma`} rel="noreferrer">
                 <strong>{label}</strong><small>{domain}</small>
               </a>
             : target === "pilot" && id === "sandbox" && operational

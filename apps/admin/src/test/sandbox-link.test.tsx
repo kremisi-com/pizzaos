@@ -7,7 +7,7 @@ it("da Sandbox propone solo il ritorno alla dashboard Pilot senza invito", () =>
   menu.innerHTML = renderToStaticMarkup(<PlatformEnvironment target="sandbox" operational sandboxAvailable />);
   const links = menu.querySelectorAll("a");
   expect(links).toHaveLength(1);
-  expect(links[0].href).toBe("https://admin.pizzaos.app/piattaforma");
+  expect(links[0].href).toBe("https://admin.pilot.pizzaos.app/piattaforma");
   expect(links[0].relList.contains("noreferrer")).toBe(true);
   expect(menu.querySelector("button")).toBeNull();
   expect(menu.querySelector("[aria-current]")?.textContent).toContain("Sandbox");
